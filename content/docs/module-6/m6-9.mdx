@@ -1,0 +1,46 @@
+---
+title: "Using `as const` Instead of Enums"
+description: "Lesson 6.9: Using `as const` Instead of Enums."
+---
+
+```ts
+const Roles = {
+  Admin: "Admin",
+  Editor: "Editor",
+  Guest: "Guest",
+} as const;
+
+const canEdit = (role: keyof typeof Roles) => {
+  if (role === Roles.Admin || role === Roles.Editor) {
+    return true;
+  } else {
+    return false;
+  }
+};
+
+console.log(canEdit(Roles.Admin));
+```
+
+<Callout type="warning">
+  An `as const` object can represent a fixed set of values without TypeScript's enum transformation. Choose it when an ordinary object plus literal types fits the API; it is not automatically preferable in every case.
+</Callout>
+
+If the value and the key are not exactly the same then it won't work, so for that:
+
+```ts
+const Roles = {
+  Admin: "ADMIN", // [!code highlight]
+  Editor: "EDITOR", // [!code highlight]
+  Guest: "GUEST", // [!code highlight]
+} as const;
+
+const canEdit = (role: (typeof Roles)[keyof typeof Roles]) => { // [!code highlight]
+  if (role === Roles.Admin || role === Roles.Editor) {
+    return true;
+  } else {
+    return false;
+  }
+};
+
+console.log(canEdit(Roles.Admin));
+```

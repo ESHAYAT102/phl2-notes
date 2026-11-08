@@ -1,0 +1,52 @@
+@import "tailwindcss";
+@import "fumadocs-ui/css/neutral.css";
+@import "fumadocs-ui/css/preset.css";
+@import "./fonts.css";
+
+@theme inline {
+  --font-sans: "Inter", "Inter Fallback", sans-serif;
+}
+
+html {
+  font-family: var(--font-sans);
+}
+
+.search-dialog-content {
+  overflow: visible;
+  border: 0;
+  border-radius: initial;
+  background: transparent;
+  box-shadow: none;
+}
+
+.search-dialog-beam {
+  width: 100%;
+}
+
+.search-dialog-surface {
+  overflow: hidden;
+  border: 1px solid var(--color-fd-border);
+  border-radius: inherit;
+  background: var(--color-fd-popover);
+  box-shadow: 0 24px 64px rgb(0 0 0 / 0.35);
+}
+
+.shiki > .fd-scroll-container {
+  max-height: none;
+}
+
+a[data-card="true"] {
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  transition-property: transform, border-color, background-color, color, box-shadow;
+  transition-duration: 200ms;
+}
+
+a[data-card="true"]:hover {
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  transform: translateY(-0.25rem);
+}
+
+a[data-card="true"]:active {
+  box-shadow: none;
+  transform: translateY(0.25rem) scale(0.96);
+}

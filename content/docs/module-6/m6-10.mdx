@@ -1,0 +1,11 @@
+---
+title: "Conditional Types"
+description: "Lesson 6.10: Conditional Types."
+---
+
+```ts
+type a = null;
+type b = undefined;
+
+type isNullish = a | b extends null | undefined ? true : false;
+```

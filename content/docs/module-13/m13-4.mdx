@@ -1,0 +1,50 @@
+---
+title: "Implementing Business Logic in user.service.ts"
+description: "Lesson 13.4: Implementing Business Logic in user.service.ts."
+---
+
+Move database and business operations into the user service. The controller can then call the service and translate its result into an HTTP response without containing the query itself.
+
+```ts title="./src/modules/user/user.controller.ts"
+import { Request, Response } from "express";
+import { userServices } from "./user.service";
+
+const createUser = async (req: Request, res: Response) => {
+  const { name, email, password } = req.body;
+
+  try {
+    const result = await userServices.createUser(req.body);
+
+    res.status(201).json({
+      success: true,
+      message: "Data Inserted Successfully",
+      data: result.rows[0],
+    });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      message: err.message,
+    });
+  }
+};
+
+export const userControllers = {
+  createUser,
+};
+```
+
+```ts title="./src/modules/user/user.service.ts"
+import { pool } from "../../config/DB";
+
+const createUser = async (name: string, email: string) => {
+  const result = await pool.query(
+    `INSERT INTO users(name, email) VALUES($1, $2) RETURNING *`,
+    [name, email]
+  );
+  return result;
+};
+
+export const userServices = {
+  createUser,
+};
+```

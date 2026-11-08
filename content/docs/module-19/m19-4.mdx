@@ -1,0 +1,12 @@
+---
+title: "Deleting Data"
+description: "Lesson 19.4: Deleting Data."
+---
+
+DELETE removes rows selected by WHERE. Without that filter, every row in the target table is eligible for deletion; the statement does not merely remove the first match.
+
+The delete command can destroy the whole table if a proper condition is not given, so be careful.
+
+```sql
+delete from users where u_id = 8
+```

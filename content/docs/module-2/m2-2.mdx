@@ -1,0 +1,44 @@
+---
+title: "The Core Transformation Toolkit (Map, Filter, Sort, Slice)"
+description: "Lesson 2.2: The Core Transformation Toolkit (Map, Filter, Sort, Slice)."
+---
+
+# Array [#array]
+
+## Useful methods [#useful-methods]
+
+`filter(callback)` creates an array containing the elements for which the callback returns a truthy value.
+
+`sort(compareFn)` reorders the original array. The comparator receives two elements, `a` and `b`; they are not necessarily adjacent. Return a negative number to place `a` before `b`, a positive number to place it after `b`, or zero to keep their relative order.
+
+`slice(start, end)` returns a shallow copy of part of an array. The start index is included and the end index is excluded, so `slice(0, 3)` selects indexes 0, 1, and 2.
+
+`map(callback)` creates a new array from the value returned for each element.
+
+## Confusion with `map` [#confusion-with-map]
+
+An arrow function with an expression body returns that expression. A block body, enclosed in braces, needs an explicit `return`. This depends on the body syntax, not the number of lines.
+
+<CodeBlockTabs defaultValue="with return">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="with return">
+      with return
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="without return">
+      without return
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="with return">
+    ```js
+    array.map((item) => value);
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="without return">
+    ```js
+    array.map((item) => {return value});
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>

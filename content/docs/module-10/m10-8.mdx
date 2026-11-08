@@ -1,0 +1,44 @@
+---
+title: "Hashing Data with the crypto Module"
+description: "Lesson 10.8: Hashing Data with the crypto Module."
+---
+
+Hashing maps input bytes to a digest. A hash is not encryption: it is not intended to be decrypted back into the original input. Compare the digests produced for identical inputs and for an input with one changed character.
+
+<CodeBlockTabs defaultValue="sha256">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="sha256">
+      sha256
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="sha512">
+      sha512
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="sha256">
+    ```js
+    const crypto = require("crypto");
+
+    const sha256hash = crypto
+      .createHash("sha256")
+      .update("password123")
+      .digest("hex");
+
+    console.log("Input: password123\nSHA256:", sha256hash);
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="sha512">
+    ```js
+    const crypto = require("crypto");
+
+    const sha512hash = crypto
+      .createHash("sha512")
+      .update("password123")
+      .digest("hex");
+
+    console.log("Input: password123\nSHA256:", sha512hash);
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>

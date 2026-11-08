@@ -1,0 +1,24 @@
+---
+title: "Scoped If Else"
+description: "Lesson 64.4: Scoped If Else."
+---
+
+An `if` statement can include an initializer before the condition. The initialized variable is available in the condition and the associated `if` and `else` blocks, keeping temporary values out of the surrounding scope.
+
+Example:
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	if score := 82; score >= 80 {
+		fmt.Println("💯💥")
+	} else if score >= 50 {
+		fmt.Println("🙌🔥")
+	} else if score < 50 {
+		fmt.Println("👍")
+	}
+}
+```

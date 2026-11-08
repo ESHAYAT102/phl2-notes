@@ -1,0 +1,36 @@
+---
+title: "Type Assertion"
+description: "Lesson 6.1: Type Assertion."
+---
+
+## Type assertion [#type-assertion]
+
+# What is type assertion [#what-is-type-assertion]
+
+A type assertion tells TypeScript to treat a value as a particular type. It does not convert or validate the value at runtime. Use an assertion only when the surrounding code establishes a fact the compiler cannot infer.
+
+Example code:
+
+```ts
+let value: any = "apple";
+
+value = 3;
+```
+
+`any` disables type checking for the operations performed on that value. An accepted operation can still fail at runtime.
+
+***
+
+Consider a function whose return type is broader than the value expected by its caller:
+
+```ts
+const func = (input: number): number | undefined => {
+  return input * input;
+};
+```
+
+The `as` syntax changes the compiler's view of the value. Prefer runtime checks when the value comes from an untrusted or unknown source:
+
+```ts
+const result = func(2) as boolean;
+```

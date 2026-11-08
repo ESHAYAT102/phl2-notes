@@ -1,0 +1,18 @@
+---
+title: "Generics with Function"
+description: "Lesson 6.5: Generics with Function."
+---
+
+# Generics [#generics]
+
+## Code [#code]
+
+```ts
+const tupleArrayWithGeneric = <X, Y>(value1: X, value2: Y) => [value1, value2];
+```
+
+## Usage [#usage]
+
+```ts
+const output = tupleArrayWithGeneric("apple", 32);
+```

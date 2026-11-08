@@ -1,0 +1,61 @@
+---
+title: "Static Members in TypeScript"
+description: "Lesson 7.7: Static Members in TypeScript."
+---
+
+```ts
+class Count {
+  static number: number = 0;
+
+  increment() {
+    return (Count.number += 1);
+  }
+
+  decrement() {
+    return (Count.number -= 1);
+  }
+
+  show() {
+    return Count.number;
+  }
+}
+
+const counter1 = new Count();
+
+counter1.increment();
+counter1.increment();
+counter1.increment();
+counter1.increment();
+
+console.log(counter1.show());
+
+const counter2 = new Count();
+
+counter2.increment();
+
+console.log(counter2.show());
+```
+
+A static member belongs to the class constructor rather than an individual instance. Access it through the class name; creating an instance is unnecessary.
+
+```ts
+class Counter {
+  static number: number = 0;
+
+  static increment() {
+    return (Counter.number += 1);
+  }
+
+  static decrement() {
+    return (Counter.number -= 1);
+  }
+
+  static show() {
+    return Counter.number;
+  }
+}
+
+Counter.increment();
+```
+
+Using the methods without any instances require the access type to be `static`.

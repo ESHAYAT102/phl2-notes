@@ -1,0 +1,117 @@
+---
+title: "Cross-Matching Arrays and Using Array.from()"
+description: "Lesson 2.4: Cross-Matching Arrays and Using Array.from()."
+---
+
+# Array [#array]
+
+## Useful methods [#useful-methods]
+
+`some` - ((param) => ...) // Returns true if it finds one element in the array that satisfies the provided testing function. Otherwise, it returns false.
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const currentUserRoles = ["user", "editor"];
+
+    const featureAccessRoles = ["admin", "manager"];
+
+    const canAccess = currentUserRoles.some((role) =>
+      featureAccessRoles.includes(role)
+    );
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    false
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+`fill(value)` writes a value into the existing slots of an array. It does not set the length: create an array of the required length first.
+
+`Array.from(source, mapFn)` creates an array from an iterable or an array-like object. An object such as `{ length: 4 }` supplies the length; the optional mapping function supplies each element. That function receives the current value and index.
+
+Example with array and object as the first parameter:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    Array.from(["apple", "banana", "mango", "orange"], (v, i) => `${i + 1}. ${v}`);
+    ```
+
+    ```js
+    Array.from({ length: 4 }, (_, i) => i);
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    1. apple
+    2. banana
+    3. mango
+    4. orange
+    ```
+
+    ```bash
+    [0, 1, 2, 3]
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+The second parameter can take two parameters itself, first one as the value and the second one as the index of the array element.
+
+## Practice code [#practice-code]
+
+Creating `range` from Python in JavaScript:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const range = (start, stop, step) =>
+      Array.from(
+        { length: Math.ceil((stop - start) / step) },
+        (_, i) => start + i * step
+      );
+
+    console.log(range(0, 11, 2));
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    [0, 2, 4, 6, 8, 10]
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>

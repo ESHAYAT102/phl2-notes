@@ -1,0 +1,38 @@
+---
+title: "Anonymous and IIFE Functions"
+description: "Lesson 64.1: Anonymous and IIFE Functions."
+---
+
+## Nested Function [#nested-function]
+
+Named function declarations belong at package scope. Inside another function, use a function literal and assign it to a variable when it needs a local name.
+
+Example:
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	coffee := func() {
+		fmt.Println("Making Coffee...")
+	}
+
+	coffee()
+}
+```
+
+## IIFE (Immediately Invoked Function Expression) [#iife-immediately-invoked-function-expression]
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	func() {
+		fmt.Println("Making Coffee...")
+	}()
+}
+```

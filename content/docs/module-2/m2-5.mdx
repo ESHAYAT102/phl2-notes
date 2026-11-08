@@ -1,0 +1,72 @@
+---
+title: "From Simple Totals to Powerful Aggregation (Reduce)"
+description: "Lesson 2.5: From Simple Totals to Powerful Aggregation (Reduce)."
+---
+
+# Array [#array]
+
+## `reduce` method [#reduce-method]
+
+`reduce(callback, initialValue)` combines array elements into one result. The callback receives the accumulator and current element; its return value becomes the accumulator for the next iteration. The initial value determines the starting state and also lets an empty array return a defined result.
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const cartItems = [
+      { id: "p-002", name: "iPhone 15 Pro", price: 1000, quantity: 1 },
+      { id: "p-002", name: "iPhone Charger", price: 40, quantity: 1 },
+      { id: "p-002", name: "MagSafe Charger for iPhone", price: 50, quantity: 1 },
+      { id: "p-001", name: "iPhone 15 case", price: 80, quantity: 3 },
+      { id: "p-003", name: "14 inch M5 MacBook Pro", price: 2000, quantity: 1 },
+    ];
+
+    const subtotal = cartItems.reduce((subtotal, product) => {
+      // [!code highlight]
+      return subtotal + product.price * product.quantity; // [!code highlight]
+    }, 0); // [!code highlight]
+
+    console.log(subtotal);
+    ```
+
+    ```js
+    const driver = [
+      { name: "Lewis Hamilton", score: 105 },
+      { name: "Michael Schumacher", score: 91 },
+      { name: "Max Verstappen", score: 68 },
+      { name: "Sebastian Vettel", score: 53 },
+      { name: "Alain Prost", score: 51 },
+    ];
+
+    const bestScorer = driver.reduce((bestDriver, driver) => {
+      // [!code highlight]
+      if (bestDriver.score > driver.score) {
+        // [!code highlight]
+        return bestDriver; // [!code highlight]
+      } // [!code highlight]
+      return driver; // [!code highlight]
+    }, driver[0]); // [!code highlight]
+
+    console.log(bestScorer);
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    3330
+    ```
+
+    ```bash
+    { name: "Lewis Hamilton", score: 105 }
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>

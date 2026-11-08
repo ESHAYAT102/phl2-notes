@@ -1,0 +1,23 @@
+---
+title: "LIMIT, OFFSET Pagination"
+description: "Lesson 19.2: LIMIT, OFFSET Pagination."
+---
+
+LIMIT controls the number of returned rows and OFFSET skips rows. Use a deterministic ORDER BY when paginating; otherwise, the database is not required to return rows in a stable order.
+
+Simple example of `LIMIT`:
+
+```sql
+select * from products limit 5
+```
+
+`OFFSET` basically skips the `n` number of rows from the table (OFFSET is used with LIMIT). Simple pagination example:
+
+```sql
+select * from products limit 5 offset 5 * 0
+select * from products limit 5 offset 5 * 1
+select * from products limit 5 offset 5 * 2
+select * from products limit 5 offset 5 * 3
+select * from products limit 5 offset 5 * 4
+select * from products limit 5 offset 5 * 5
+```

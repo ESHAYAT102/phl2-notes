@@ -1,0 +1,45 @@
+---
+title: "Normalizing Data with a Lookup Table"
+description: "Lesson 2.6: Normalizing Data with a Lookup Table."
+---
+
+# Array & Object [#array--object]
+
+## Lookup Table [#lookup-table]
+
+Creating a lookup table:
+
+```js
+const postsArray = [
+  { id: "p-101", title: "Intro to SQL", author: "Alex" },
+  { id: "p-102", title: "Data Structures in JS", author: "Beth" },
+  { id: "p-103", title: "Understanding Reduce", author: "Chris" },
+  { id: "p-104", title: "CSS Grid Tricks", author: "Alex" },
+];
+
+const lookupTable = postsArray.reduce((table, post) => { // [!code highlight]
+  table[post.id] = post; // [!code highlight]
+  return table; // [!code highlight]
+}, {}); // [!code highlight]
+```
+
+Using a lookup table with for in loop:
+
+```js
+for (let post in lookupTable) {
+  console.log(lookupTable[post]); // [!code highlight]
+}
+```
+
+Output:
+
+```js
+{ id: "p-101", title: "Intro to SQL", author: "Alex" }
+{ id: "p-102", title: "Data Structures in JS", author: "Beth" }
+{ id: "p-103", title: "Understanding Reduce", author: "Chris" }
+{ id: "p-104", title: "CSS Grid Tricks", author: "Alex" }
+```
+
+## Why use a lookup table [#why-use-a-lookup-table]
+
+A linear search examines up to `n` array elements for each lookup. Building a lookup table takes an initial pass over the data, but then a lookup can access a value by key instead of repeating the scan. Hash-based lookup is commonly treated as expected O(1); building the table is still O(n) and uses additional storage.

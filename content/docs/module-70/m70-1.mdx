@@ -1,0 +1,68 @@
+---
+title: "Channel Fundamentals in Go"
+description: "Lesson 70.1: Channel Fundamentals in Go."
+---
+
+Channeling lets goroutines communicate between each other.
+
+In the previous module,
+A mutex protects shared state while a channel can communicate values between goroutines.
+(which is not really a good thing)
+
+Use a channel to pass the result to its consumer instead of exposing an unsynchronized global variable.
+
+Use the `make()` method to make a channel:
+
+```go
+ch := make(chan string)
+```
+
+Then you can use the channel like this:
+
+```go
+go fileUpload(ch)
+```
+
+Accept the channel in the `fileUpload` function, so you can do this:
+
+```go
+func fileUpload(c chan string) {}
+```
+
+Then you can pass the file URL the user uploaded to the channel:
+
+```go
+func fileUpload(c chan string) {
+	fmt.Println("uploading file...")
+	time.Sleep(3 * time.Second)
+	fmt.Println("uploading file...")
+	fileURL := "https://file.url/img.png"
+	c <- fileURL
+}
+```
+
+***
+
+Full code:
+
+```go
+package main
+
+import (
+	"fmt"
+	"time"
+)
+
+func main() {
+	ch := make(chan string)
+	go fileUpload(ch)
+}
+
+func fileUpload(c chan string) {
+	fmt.Println("uploading file...")
+	time.Sleep(3 * time.Second)
+	fmt.Println("uploading file...")
+	fileURL := "https://file.url/img.png"
+	c <- fileURL
+}
+```

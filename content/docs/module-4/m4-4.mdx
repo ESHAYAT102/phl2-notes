@@ -1,0 +1,43 @@
+---
+title: "Two Sum"
+description: "Lesson 4.4: Two Sum."
+---
+
+# The concept [#the-concept]
+
+Given an array and a target sum, find two distinct elements whose values add up to the target. Return their indexes rather than the values themselves.
+
+## Creation [#creation]
+
+For each value, calculate the missing complement: `target - value`. A `Map` records previously seen values and their indexes, avoiding a nested scan for every element.
+
+```js
+const twoSum = (arr, target) => {
+  const numMap = new Map();
+
+  for (let i = 0; i <= arr.length; i++) {
+    const currentNumber = arr[i];
+    const compliment = target - currentNumber;
+
+    if (numMap.has(compliment)) {
+      return [numMap.get(compliment), i];
+    }
+
+    numMap.set(currentNumber, i);
+  }
+};
+```
+
+## Usage [#usage]
+
+```js
+console.log(twoSum([2, 11, 7, 15], 9));
+```
+
+## Output [#output]
+
+```js
+[0, 2];
+```
+
+Because the indices that needs to be added to equal to 9 are 0 and 2.

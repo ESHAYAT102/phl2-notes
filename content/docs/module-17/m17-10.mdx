@@ -1,0 +1,24 @@
+---
+title: "Insert Without Column Names"
+description: "Lesson 17.10: Insert Without Column Names."
+---
+
+An INSERT without a column list depends on the table definition and column order. An explicit column list makes the relationship between each supplied value and its destination easier to review.
+
+```
+create table users (
+ id serial,
+ username varchar(50) not null,
+ email varchar(100) not null,
+ age smallint check (age > 13),
+ isActive boolean default false,
+ primary key(id),
+ unique(username, email)
+);
+
+insert into
+ users (username, email, age)
+
+values
+ ('Eshayat', 'hello@eshayat.com', 16);
+```

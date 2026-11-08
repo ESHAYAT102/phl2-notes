@@ -1,0 +1,56 @@
+---
+title: "Empty Interface and Type Assertion"
+description: "Lesson 67.1: Empty Interface and Type Assertion."
+---
+
+An empty interface can hold a value of any type. Narrow the value with a type assertion or type switch before using operations specific to its concrete type:
+
+```go
+var data interface{}
+data = "Hello"
+fmt.Println(data)
+```
+
+You can do similar thing for functions too:
+
+```go
+package main
+
+import "fmt"
+
+func Print(v any) {
+	fmt.Println(v)
+}
+
+func main() {
+	mj := "Michael Jackson"
+	Print(mj)
+}
+```
+
+Old Go versions use `interface{}` instead of `any`.
+
+This example doesn't let us do things based on the type of the data/parameter.
+
+```go
+package main
+
+import "fmt"
+
+func Process(v any) {
+	strV, strOK := v.(string) // [!code highlight]
+	intV, intOK := v.(int) // [!code highlight]
+	if strOK {
+		fmt.Println("Sup,", strV)
+	} else if intOK {
+		fmt.Println(intV + 51)
+	}
+}
+
+func main() {
+	mj := "Michael Jackson"
+	Process(mj)
+}
+```
+
+This is how you can do something based on the type of a data.

@@ -1,0 +1,81 @@
+---
+title: "Variables in Go"
+description: "Lesson 63.4: Variables in Go."
+---
+
+Go offers several forms of variable declaration. Choose the form that makes the
+type and initial value easiest to understand.
+
+## Declaration Forms [#declaration-forms]
+
+Use `var` with an explicit type when the zero value is useful or the type is not
+obvious:
+
+```go
+var name string // ""
+var attempts int // 0
+```
+
+Assign a value in the declaration and Go can infer its type:
+
+```go
+var language = "Go" // string
+var version = 1.25  // float64
+```
+
+Inside a function, `:=` is the usual short declaration form:
+
+```go
+func main() {
+	message := "Hello, Go"
+	fmt.Println(message)
+}
+```
+
+`:=` cannot be used at package scope. Within the same scope, it must declare at
+least one new variable.
+
+## Multiple and Grouped Variables [#multiple-and-grouped-variables]
+
+```go
+var x, y int
+name, age := "Eshayat", 16
+
+var (
+	host = "localhost"
+	port = 8080
+)
+
+x, y = y, x // swap values without a temporary variable
+```
+
+## Reassignment and Shadowing [#reassignment-and-shadowing]
+
+Use `=` to update an existing variable. A declaration in an inner block can
+shadow a variable with the same name, creating a different variable:
+
+```go
+count := 1
+if ready := true; ready {
+	count := 2 // shadows the outer count
+	fmt.Println(count)
+}
+fmt.Println(count) // 1
+```
+
+Shadowing is legal but can hide mistakes, especially with `err` variables.
+
+## Naming Rules and Conventions [#naming-rules-and-conventions]
+
+* Names are case-sensitive and cannot start with a digit.
+* Go convention uses short `camelCase` or `PascalCase` names, not underscores.
+* A package-level name beginning with an uppercase letter is exported.
+* Use `_`, the blank identifier, when a returned value is intentionally ignored.
+
+## Related Concepts [#related-concepts]
+
+* [Multiple Variables and Constants](./m63-5)
+* [Go Data Types](./m63-6)
+* [Zero Values and fmt.Printf](./m63-7)
+* [Variable Scope](../module-64/m64-2)
+* [Pointers in Go](../module-65/m65-5)

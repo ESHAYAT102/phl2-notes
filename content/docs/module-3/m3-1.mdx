@@ -1,0 +1,71 @@
+---
+title: "Stateless vs Stateful"
+description: "Lesson 3.1: Stateless vs Stateful."
+---
+
+# Why go for stateful approach [#why-go-for-stateful-approach]
+
+Stateful code retains information between operations. A counter, cache, or collection can use that retained state to make a later result depend on earlier operations.
+Example:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    // Stateless
+
+    const counter = (amount) => {
+      let count = 0;
+
+      count = count + amount;
+
+      return count;
+    };
+
+    console.log(counter(3));
+    console.log(counter(2));
+    ```
+
+    ```js
+    // Stateful
+
+    const counter = {
+      count: 0,
+
+      add(amount) {
+        this.count = this.count + amount;
+      },
+
+      print() {
+        console.log(this.count);
+      },
+    };
+
+    counter.add(2);
+    counter.add(3);
+
+    counter.print();
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```js
+    2; // Stateless
+    ```
+
+    ```js
+    5; // Stateful
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+For stateless, the output will not be 5. But for stateful, the output will be 5, because it stores the previous data/output.

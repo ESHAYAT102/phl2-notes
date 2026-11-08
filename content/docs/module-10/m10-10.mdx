@@ -1,0 +1,26 @@
+---
+title: "Using dotenv with Configuration"
+description: "Lesson 10.10: Using dotenv with Configuration."
+---
+
+Keep environment-dependent values in a configuration module. Load environment variables before reading them, and make the required settings visible to the rest of the application through one interface.
+
+```
+APP_NAME="Next Docs"
+APP_VERSION="0.0.0"
+PORT=3000
+```
+
+```js title="code.js"
+require("dotenv").config();
+
+const config = {
+  app: {
+    name: process.env.APP_NAME || "Default App",
+    version: process.env.APP_VERSION || "1.0.0",
+    port: process.env.PORT || 3000,
+  },
+};
+
+module.exports = config;
+```

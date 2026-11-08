@@ -1,0 +1,50 @@
+---
+title: "Closure"
+description: "Lesson 68.2: Closure."
+---
+
+A closure is a function value that refers to variables from its surrounding scope. Those captured variables remain available when the function is called later.
+Example:
+
+```go
+package main
+
+import "fmt"
+
+func intNext() func() int {
+	i := 0
+	return func() int {
+		i++
+		return i
+	}
+}
+
+func main() {
+	nextNumber := intNext()
+
+	fmt.Println(nextNumber())
+	fmt.Println(nextNumber())
+	fmt.Println(nextNumber())
+}
+```
+
+You can use this to call a function twice to do something. It will remember the previous ones. Example:
+
+```go
+package main
+
+import "fmt"
+
+func multiplyBy(factor int) func(int) int {
+	return func(x int) int {
+		return x * factor
+	}
+}
+
+func main() {
+	double := multiplyBy(2)
+	fmt.Println(double(8))
+}
+```
+
+The returned function captures its surrounding variables. Each call updates that captured state, so subsequent calls can observe the earlier changes.

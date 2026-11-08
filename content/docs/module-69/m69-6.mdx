@@ -1,0 +1,10 @@
+---
+title: "The Power of Goroutines"
+description: "Lesson 69.6: The Power of Goroutines."
+---
+
+Goroutines are scheduled by the Go runtime and can use less initial stack space than an operating-system thread. Their memory use still depends on stack growth, retained data, and the work performed.
+
+There is no fixed conversion between a RAM limit and the number of goroutines a program can safely run. Bound concurrency around the resources your workload consumes, and measure memory use under realistic load.
+
+For coordination rather than timing guesses, continue with [WaitGroups](./m69-7).

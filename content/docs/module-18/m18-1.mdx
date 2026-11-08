@@ -1,0 +1,65 @@
+---
+title: "ALTER Table and Constraints"
+description: "Lesson 18.1: ALTER Table and Constraints."
+---
+
+Use `ALTER TABLE` to change an existing table definition, such as its columns or constraints.
+
+For example, a change from `VARCHAR(50)` to `VARCHAR(25)` reduces the maximum allowed length. Check existing values before applying a narrower limit; this is a constraint change, not a guarantee of reduced storage.
+
+What ALTER does:
+
+* Rename table
+* Add/Drop column
+* Rename column
+* Modify data type
+* Setting default value
+* Add/Drop constraint
+
+Rename a table:
+
+```
+alter table users rename to students
+```
+
+Rename a column:
+
+```
+alter table users
+rename column username to name
+```
+
+Add a column:
+
+```
+alter table users
+add column dob date
+```
+
+drop a column:
+
+```
+alter table users
+drop column dob
+```
+
+Modify a constraint:
+
+```
+alter table users
+alter column username type varchar(50)
+```
+
+Add a constraint:
+
+```
+alter table users
+alter column age set not null
+```
+
+Drop a constraint:
+
+```
+alter table users
+alter column age drop not null
+```

@@ -1,0 +1,12 @@
+---
+title: "Multi-File Schema Architecture"
+description: "Lesson 28.10: Multi-File Schema Architecture."
+---
+
+Split a large Prisma schema into files by responsibility while keeping its relations coherent. The client and migration tooling must still operate on the intended complete schema.
+
+You can store different schemas in different files with different naming. Example:
+
+* Posts - post.prisma
+* Comments - comment.prisma
+* Authentication - auth.prisma

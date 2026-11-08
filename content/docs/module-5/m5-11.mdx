@@ -1,0 +1,43 @@
+---
+title: "Union and Intersection Types"
+description: "Lesson 5.11: Union and Intersection Types."
+---
+
+# Union [#union]
+
+Union means either this or that, basically the or pipe `|`.
+
+Example:
+
+```ts
+type roles = "admin" | "user";
+```
+
+# Intersection [#intersection]
+
+An intersection, written with `&`, requires a value to satisfy both types. A union, written with `|`, allows either type; they describe different constraints.
+
+```ts
+type Employee = {
+  id: string;
+  name: string;
+  phoneNo: string;
+};
+
+type Manager = {
+  designationg: string;
+  teamSize: number;
+};
+
+type EmployeeManager = Employee & Manager;
+
+const ChowdhuryShaheb: EmployeeManager = {
+  id: "idCard",
+  name: "Chowdhury Shaheb",
+  phoneNo: "0198765432",
+  designationg: "manager",
+  teamSize: 20,
+};
+
+console.log(ChowdhuryShaheb);
+```

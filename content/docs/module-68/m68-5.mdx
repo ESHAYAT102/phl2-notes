@@ -1,0 +1,8 @@
+---
+title: "Defer with Closures"
+description: "Lesson 68.5: Defer with Closures."
+---
+
+If you use a function as a defer that receives a parameter, it'll store the value at the line it's declared.
+For example, if you create a defer function that stores a variable that has an `int` value '10' by receiving it as a parameter.
+Changing the variable afterward, for example with `variable + 100`. The value in the deferred function will still be 10.

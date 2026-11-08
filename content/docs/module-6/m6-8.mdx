@@ -1,0 +1,26 @@
+---
+title: "Enums"
+description: "Lesson 6.8: Enums."
+---
+
+```ts
+enum Roles {
+  Admin = "Admin",
+  Editor = "Editor",
+  Guest = "Guest",
+}
+
+const canEdit = (role: Roles) => {
+  if (role === Roles.Admin || role === Roles.Editor) {
+    return true;
+  } else {
+    return false;
+  }
+};
+
+console.log(canEdit(Roles.Admin));
+```
+
+<Callout type="warning">
+  TypeScript enums are compatible with strict type checking. Regular enums generate JavaScript, however, so runtimes that only strip erasable types need a compilation step for them.
+</Callout>

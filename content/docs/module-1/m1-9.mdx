@@ -1,0 +1,285 @@
+---
+title: "Working with JavaScript Sets"
+description: "Lesson 1.9: Working with JavaScript Sets."
+---
+
+# Set [#set]
+
+Create a set with `new Set()`:
+
+```js
+const mySet = new Set();
+```
+
+## Adding values to a set [#adding-values-to-a-set]
+
+Use the `add` method to add an element to the set:
+
+```js
+const mySet = new Set();
+
+mySet.add("apple"); // [!code highlight]
+```
+
+You can use `size` to check the size of the set:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const mySet = new Set();
+
+    mySet.add("apple");
+
+    console.log(mySet.size); // [!code highlight]
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    1
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+A `Set` stores each value only once:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const mySet = new Set();
+
+    mySet.add("apple"); // [!code highlight]
+    mySet.add("mango");
+    mySet.add("banana");
+    mySet.add("apple"); // [!code highlight]
+
+    console.log(mySet);
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```js
+    Set(3) {
+      "apple", // [!code highlight]
+      "mango",
+      "banana",
+    }
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+The duplicate `apple` value appears only once.
+
+## Creating a set from an array [#creating-a-set-from-an-array]
+
+Passing an array to the constructor creates a set containing its unique values:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const arr = ["apple", "mango", "banana", "apple"];
+
+    const mySet = new Set(arr); // [!code highlight]
+
+    console.log(mySet);
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    Set(3) {
+      "apple",
+      "mango",
+      "banana",
+    }
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+## Iterating over a set [#iterating-over-a-set]
+
+Use `forEach` or a `for...of` loop to iterate over a set.
+
+## Creating an array from a set [#creating-an-array-from-a-set]
+
+Use `Array.from()` or the spread operator to convert a set to an array:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const mySet = new Set();
+
+    mySet.add("apple");
+    mySet.add("mango");
+    mySet.add("banana");
+    mySet.add("apple");
+
+    const arr = Array.from(mySet); // [!code highlight]
+
+    console.log(arr);
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    [ "apple", "mango", "banana" ]
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+The resulting array contains no duplicates.
+
+## `has` method for sets [#has-method-for-sets]
+
+The `has` method checks whether a set contains a value:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const mySet = new Set();
+
+    mySet.add("apple");
+    mySet.add("mango");
+    mySet.add("banana");
+    mySet.add("apple");
+
+    console.log(mySet.has("tomato")); // [!code highlight]
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    false
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+The result is `false` because the set does not contain `tomato`.
+
+## `delete` method for sets [#delete-method-for-sets]
+
+The `delete` method removes a value from a set:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const mySet = new Set();
+
+    mySet.add("apple");
+    mySet.add("mango");
+    mySet.add("banana");
+    mySet.add("apple");
+
+    mySet.delete("banana");
+
+    console.log(mySet); // [!code highlight]
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```js
+    Set(3) {
+      "apple",
+      "mango",
+    }
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+# Array [#array]
+
+## Removing duplicates from an array [#removing-duplicates-from-an-array]
+
+The simplest way to remove duplicates from an array is:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const arr = ["apple", "mango", "banana", "apple"];
+
+    const removeDuplicates = (arr) => {
+      const set = new Set(arr);
+
+      return Array.from(set);
+    };
+
+    console.log(removeDuplicates(arr));
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    [ "apple", "mango", "banana" ]
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>

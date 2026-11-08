@@ -1,0 +1,63 @@
+---
+title: "Arrays in Go"
+description: "Lesson 65.1: Arrays in Go."
+---
+
+## Declaring an array: [#declaring-an-array]
+
+```go
+var array_name [n]int
+```
+
+In this example, `n` equals to the number of values (not indexes) the array can hold.
+
+If you don't assign any value to them, it'll stay the default. default values for different data types:
+
+* string: "" (empty string)
+* integer: 0
+* boolean: false
+* float: 0.0
+
+## Assigning a value [#assigning-a-value]
+
+the previous code will produce an array that looks like this if you assume `n` equals to 6:
+
+```go
+[0, 0, 0, 0, 0, 0]
+```
+
+So to assign a value, the code will be:
+
+```go
+array_name[0] = 51
+```
+
+This code will produce an array like this:
+
+```go
+[51, 0, 0, 0, 0, 0]
+```
+
+Use the `len()` function to check the length of an array.
+
+## Declaring & Assigning In The Same Line [#declaring--assigning-in-the-same-line]
+
+```go
+array_name := [6]int{10, 20, 30, 40, 50, 60}
+```
+
+It is valid to declare but not assign some values, they'll set to the default (in this case, zero)
+
+Example:
+
+```go
+array_name := [6]int{10, 20, 30, 40}
+```
+
+Omitting the length creates a slice literal rather than an array literal:
+
+```go
+array_name := []int{10, 20, 30, 40, 50}
+```
+
+The slice initially has the elements listed in the literal. Append values with `append()` and keep the returned slice. An array, by contrast, has a fixed length that is part of its type.

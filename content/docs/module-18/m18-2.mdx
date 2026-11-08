@@ -1,0 +1,25 @@
+---
+title: "ALTER Default Values and Column Constraints"
+description: "Lesson 18.2: ALTER Default Values and Column Constraints."
+---
+
+Defaults supply values when an INSERT omits a column; constraints restrict which stored values are allowed. Changing a default does not automatically replace values in existing rows.
+
+Set default value:
+
+```
+alter table users
+alter column email set default 'test@mail.com'
+```
+
+Add constraint:
+
+```
+alter table users add constraint unique_users_email unique(email)
+```
+
+Drop constraint:
+
+```
+alter table users drop constraint unique_users_email
+```

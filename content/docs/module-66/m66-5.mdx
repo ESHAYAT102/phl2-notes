@@ -1,0 +1,76 @@
+---
+title: "Range and Byte Slice"
+description: "Lesson 66.5: Range and Byte Slice."
+---
+
+You can use `range` for looping on these data types:
+
+* array
+* slice
+* string
+* map
+* channel
+
+## `map` [#map]
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	me := map[string]string{
+		"Name":     "Eshayat Al-Wasiu",
+		"Passion":  "Programming",
+		"Platform": "Web & CLI",
+	}
+
+	for key, value := range me {
+		fmt.Printf("%s: %s\n", key, value)
+	}
+}
+```
+
+If you don't need a specific data (either the key or the value), you can use an underscore:
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	me := map[string]string{
+		"Name":     "Eshayat Al-Wasiu",
+		"Passion":  "Programming",
+		"Platform": "Web & CLI",
+	}
+
+	for _, value := range me { // [!code highlight]
+		fmt.Printf("%s\n", value) // [!code highlight]
+	}
+}
+```
+
+## `array` [#array]
+
+Unlike maps, arrays have indexes instead of key. So for arrays, it's the same thing but the first parameter is the index.
+
+Example code:
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	albums := []string{"Thriller", "Off The Wall", "This Is It", "Bad", "Dangerous"}
+
+	for i, album := range albums { // [!code highlight]
+		fmt.Printf("%d. %s\n", i+1, album)
+	}
+}
+```
+
+## `string` [#string]
+
+Ranging over a string yields a byte offset and a Unicode code point (`rune`). The offset is not necessarily a character count, and a rune is not limited to ASCII.

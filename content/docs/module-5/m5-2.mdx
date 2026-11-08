@@ -1,0 +1,10 @@
+---
+title: "Install Node.js using NVM"
+description: "Lesson 5.2: Install Node.js using NVM."
+---
+
+NVM manages multiple Node.js versions on one machine. Use it to select the version required by a project without replacing your system's Node.js installation.
+
+Follow the [official NVM installation instructions](https://github.com/nvm-sh/nvm#installing-and-updating), then open a terminal where NVM is available. Install the Node.js version specified by your project; if it has no requirement, start with an active LTS release. Confirm the selected runtime with `node --version` before installing the project's dependencies.
+
+When switching projects, check for an `.nvmrc` file. It records the project's expected Node.js version and can be used by NVM to select that version.

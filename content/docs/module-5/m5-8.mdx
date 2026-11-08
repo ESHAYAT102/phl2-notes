@@ -1,0 +1,36 @@
+---
+title: "Rest and Spread Operator"
+description: "Lesson 5.8: Rest and Spread Operator."
+---
+
+# Spread operator [#spread-operator]
+
+`push(array)` adds the array as one element. `push(...array)` spreads its elements as separate arguments. Choose the form that matches the target array's element type; spreading does not bypass type checking.
+
+Example code:
+
+```ts
+const colors = ["red", "green", "blue"];
+
+const moreColors = ["pink", "indigo", "purple"];
+
+colors.push(...moreColors);
+
+console.log(colors);
+```
+
+# Rest operator [#rest-operator]
+
+A rest parameter collects remaining function arguments into an array. Spread expands a value into arguments or elements; rest collects them.
+
+Example code:
+
+```ts
+const addFruit = (...fruits: string[]) => { // [!code highlight]
+  fruits.forEach((fruit) => {
+    console.log(fruit);
+  });
+};
+
+addFruit("apple", "mango", "banana"); // [!code highlight]
+```

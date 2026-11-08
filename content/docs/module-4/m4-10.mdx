@@ -1,0 +1,38 @@
+---
+title: "Insertion Sort Implementation"
+description: "Lesson 4.10: Insertion Sort Implementation."
+---
+
+# Insertion sorting [#insertion-sorting]
+
+Insertion sort grows a sorted prefix one element at a time. Take the next element, shift larger elements in the prefix to the right, and insert it into the gap. The inner scan stops once the correct position is found.
+
+## Creation [#creation]
+
+```js
+const insertionSort = (array) => {
+  for (let i = 1; i < array.length; i++) {
+    let current = array[i];
+    let j = i - 1;
+    while (j >= 0 && array[j] > current) {
+      array[j + 1] = array[j];
+      j--;
+    }
+    array[j + 1] = current;
+  }
+
+  return array;
+};
+```
+
+## Usage [#usage]
+
+```js
+console.log(insertionSort([5, 3, 8, 4, 2]));
+```
+
+## Output [#output]
+
+```bash
+[2, 3, 4, 5, 8]
+```

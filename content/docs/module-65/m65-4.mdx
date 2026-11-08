@@ -1,0 +1,8 @@
+---
+title: "Slice Length and Capacity"
+description: "Lesson 65.4: Slice Length and Capacity."
+---
+
+The length is the number of elements currently accessible through a slice. Capacity is the number of elements available from its starting position in the backing array; it is not always the length of the entire array.
+
+Appending beyond the available capacity allocates a new backing array. Keep the slice returned by `append()`: it may refer to different storage. If there is spare capacity, an append can reuse the existing array.

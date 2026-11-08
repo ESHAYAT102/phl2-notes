@@ -1,0 +1,234 @@
+---
+title: "Sorting and Flattening Arrays"
+description: "Lesson 2.3: Sorting and Flattening Arrays."
+---
+
+# Array [#array]
+
+Some array methods mutate their input; others return a new array. `sort()` mutates the original array, while `flat()` returns a new array.
+
+## Sorting [#sorting]
+
+Without compare function (the arrow function passed to the method `sort`) the sorting would be:
+
+### For letters [#for-letters]
+
+Capital letters will be first, then small letters. So the sorted value would be like this:
+
+```js
+["Banana", "apple", "carrot"];
+```
+
+### For numbers [#for-numbers]
+
+The sorting would be character by character, because the `sort` method converts any value to string to sort. So the output would be like this:
+
+```js
+[1, 10, 100, 25, 40, 5];
+```
+
+### Sort data ascendingly or descendingly [#sort-data-ascendingly-or-descendingly]
+
+<CodeBlockTabs defaultValue="ascending">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="ascending">
+      ascending
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="descending">
+      descending
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="ascending">
+    ```js
+    array.sort((a, b) => a - b);
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="descending">
+    ```js
+    array.sort((a, b) => b - a);
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+## `flat` method [#flat-method]
+
+`flat(depth)` creates a new array by replacing nested arrays with their elements, up to the specified depth. The default depth is one:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const numbers = [1, 2, 3, [4, 5, 6]];
+
+    numbers.flat();
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    [1, 2, 3, 4, 5, 6]
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+By default `flat` only flattens the first nested array. So if there are more arrays inside the nested one `flat` wouldn't take it, therefore the main array would still have nested arrays. Example:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const numbers = [1, 2, 3, [4, 5, 6, [7, 8]]];
+
+    numbers.flat();
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    [1, 2, 3, 4, 5, 6, [7, 8]]
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+Pass the number of nesting/layers you want to flatten to fix this:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const numbers = [1, 2, 3, [4, 5, 6, [7, 8]]];
+
+    numbers.flat(2); // [!code highlight]
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    [1, 2, 3, 4, 5, 6, 7, 8]
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+Use `flat(Infinity)` when the nesting depth is unknown and every nested array should be flattened:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const numbers = [1, 2, 3, [4, 5, 6, [7, 8, [9, [10, 11]]]]];
+
+    numbers.flat(Infinity); // [!code highlight]
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+### Using `flat` with `Set` [#using-flat-with-set]
+
+The `flat` method can be used with `new Set` to flatten and also remove duplicates in an array.
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const tagsFromPosts = [
+      ["javascript", "react", "css"],
+      ["node", "express"],
+      ["css", "html", "react"],
+    ];
+
+    const filterTags = new Set(tagsFromPosts.flat()); // [!code highlight]
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    Set(6) {"javascript", "react", "css", "node", "express", "html"}
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+`new Set(...)` returns a set. Spread it into an array when the next operation requires an array:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const tagsFromPosts = [
+      ["javascript", "react", "css"],
+      ["node", "express"],
+      ["css", "html", "react"],
+    ];
+
+    const filterTags = [...new Set(tagsFromPosts.flat())]; // [!code highlight]
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```bash
+    ["javascript", "react", "css", "node", "express", "html"]
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>

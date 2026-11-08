@@ -1,0 +1,15 @@
+---
+title: "Understanding Inner Join"
+description: "Lesson 19.9: Understanding Inner Join."
+---
+
+An inner join returns combinations of rows that satisfy its join condition. Inspect the matching key values and consider whether duplicate keys can produce several output rows for one input row.
+
+Inner join creates a table with two different ones. Conditions can be passed.
+
+Example:
+
+```sql
+select title, username from posts --selects the wanted rows only
+join users on posts.user_id = user.id
+```

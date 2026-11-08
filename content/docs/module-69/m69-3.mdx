@@ -1,0 +1,45 @@
+---
+title: "Why Concurrency Matters"
+description: "Lesson 69.3: Why Concurrency Matters."
+---
+
+Launch independent work with goroutines so that one task does not have to finish before another starts. Coordinate their completion before allowing `main` to exit:
+
+```go
+package main
+
+import (
+	"fmt"
+	"time"
+)
+
+func uploadFile() {
+	fmt.Println("Uploading file...")
+	time.Sleep(3 * time.Second)
+	fmt.Println("File uploaded.")
+}
+
+func saveToDB() {
+	fmt.Println("Saving in database...")
+	time.Sleep(1 * time.Second)
+	fmt.Println("Saved in database.")
+}
+
+func sendMail() {
+	fmt.Println("Sending email...")
+	time.Sleep(2 * time.Second)
+	fmt.Println("Email sent.")
+}
+
+func main() {
+	start := time.Now()
+	go uploadFile() //[!code highlight]
+	go saveToDB() //[!code highlight]
+	go sendMail() //[!code highlight]
+
+	fmt.Println("all tasks completed")
+	fmt.Println("time taken:", time.Since(start))
+}
+```
+
+Concurrent tasks can complete in a different order from the order in which they were started. Do not rely on printed output appearing in a fixed sequence.

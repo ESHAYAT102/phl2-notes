@@ -1,0 +1,61 @@
+---
+title: "Receiver Functions (Value vs Pointer)"
+description: "Lesson 66.2: Receiver Functions (Value vs Pointer)."
+---
+
+A value receiver gets a copy of the receiver value. A pointer receiver can update the original struct's fields. Choose a pointer receiver when mutations need to persist.
+
+Example:
+
+Without pointer (which is not persistent):
+
+```go
+package main
+
+import "fmt"
+
+type user struct {
+	name string
+	age  int
+}
+
+func main() {
+	me := user{name: "Eshayat Al-Wasiu", age: 16}
+
+	me.changeName("Michael Jackson")
+
+	fmt.Println(me.name)
+}
+
+func (u user) changeName(newName string) {
+	u.name = newName
+	fmt.Println("New Name:", u.name)
+}
+```
+
+With a pointer receiver (field changes persist):
+
+```go
+package main
+
+import "fmt"
+
+type user struct {
+	name string
+	age  int
+}
+
+func main() {
+	me := user{name: "Eshayat Al-Wasiu", age: 16}
+
+	pointer_me := &me
+	pointer_me.changeName("Michael Jackson")
+
+	fmt.Println(me.name)
+}
+
+func (u *user) changeName(newName string) {
+	u.name = newName
+	fmt.Println("New Name:", u.name)
+}
+```

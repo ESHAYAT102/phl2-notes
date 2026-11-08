@@ -1,0 +1,24 @@
+---
+title: "Nullable, Unknown and Never Type"
+description: "Lesson 5.13: Nullable, Unknown and Never Type."
+---
+
+# Nullable type [#nullable-type]
+
+Nullable type is basically using `null` as the type. Example:
+
+```ts
+const data: string | null = null;
+```
+
+# Unknown type [#unknown-type]
+
+`unknown` accepts any value, but requires a type check or narrowing before most operations. Use it for input whose type has not yet been established:
+
+```ts
+const data: unknown = 123;
+```
+
+# Void/Never [#voidnever]
+
+`never` represents a value that cannot occur. A function returning `never` does not complete normally, for example because it always throws. `void` is different: it describes a function whose returned value is not used.

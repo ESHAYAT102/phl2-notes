@@ -1,0 +1,72 @@
+---
+title: "Classes and Objects"
+description: "Lesson 7.1: Classes and Objects."
+---
+
+# Class [#class]
+
+```ts
+class Animal {
+  name: string;
+  species: string;
+  sound: string;
+  tail: boolean;
+  canFly: boolean;
+
+  constructor(
+    name: string,
+    species: string,
+    sound: string,
+    tail: boolean,
+    canFly: boolean
+  ) {
+    this.name = name;
+    this.species = species;
+    this.sound = sound;
+    this.tail = tail;
+    this.canFly = canFly;
+  }
+
+  fly() {
+    if (this.canFly) {
+      return "bro is flying";
+    } else {
+      return "lil bro can't fly";
+    }
+  }
+}
+
+const dog = new Animal("dogesh bhai", "dog", "gheu gheu", true, false);
+
+console.log(dog.fly());
+```
+
+Parameter properties shorten the constructor when each argument should become an instance property.
+
+## Parameter properties [#parameter-properties]
+
+```ts
+class Animal {
+  constructor(
+    public name: string, // [!code highlight]
+    public species: string, // [!code highlight]
+    public sound: string, // [!code highlight]
+    public tail: boolean, // [!code highlight]
+    public canFly: boolean // [!code highlight]
+  ) {}
+
+  fly() {
+    if (this.canFly) {
+      return "bro is flying";
+    } else {
+      return "lil bro can't fly";
+    }
+  }
+}
+
+const dog = new Animal("dogesh bhai", "dog", "gheu gheu", true, false);
+
+console.log(dog.fly());
+```
+
+Adding an access modifier such as `public` to a constructor parameter declares and initializes the corresponding property.

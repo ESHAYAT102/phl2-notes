@@ -1,0 +1,223 @@
+---
+title: "Docker"
+description: "Notes for Module 53: Docker."
+---
+
+### Create a Dockerfile [#create-a-dockerfile]
+
+Create a file named `Dockerfile` in the directory you want to containerize.
+
+### Create the environment [#create-the-environment]
+
+First, write what environment you wanna run in the container:
+
+```bash
+FROM node:20-alpine
+```
+
+`node` is the image name. The `20-alpine` tag selects the Node.js 20 image based on Alpine Linux; choose an appropriate supported tag for the project.
+20-alpine uses Alpine Linux to run NodeJS because Alpine is very lightweight.
+
+```bash
+WORKDIR /app
+```
+
+Make a folder named `app` inside the container and select that as the `.` directory.
+
+```bash
+COPY package*.json ./
+```
+
+Copy the package json files in to the container.
+
+```bash
+RUN npm ci
+```
+
+Run the `npm ci` command in the container when the container initially starts.
+
+```bash
+COPY . .
+```
+
+Copy the build context into the image's working directory. A `.dockerignore` file controls which local files are excluded from that context.
+The first dot is to select the local files and the second dot is to tell docker where to put the local files in the container.
+
+```bash
+EXPOSE 8080
+```
+
+Tell docker what port to expose the container's app to, this one's not the host port, it's the container port.
+
+```bash
+CMD [ "node", "index.ts" ]
+```
+
+Run `node index.ts` everytime the container starts.
+
+### Run the code [#run-the-code]
+
+Run this in the terminal to make an image:
+
+```bash
+docker image -t my-app .
+```
+
+Then make a container from the image:
+
+```bash
+docker run --name my-container my-app
+```
+
+You can run this to stop the container:
+
+```bash
+docker stop my-container
+```
+
+Start the container again with:
+
+```bash
+docker start my-container
+```
+
+Run this to see the images:
+
+```bash
+docker images
+```
+
+Run this to see the containers:
+
+```bash
+docker ps
+```
+
+If you wanna see the logs of a container, run this:
+
+```bash
+docker logs my-container
+```
+
+You can access the shell/terminal of a container with this command:
+
+```bash
+docker exec -it my-container sh
+```
+
+### Create a volume [#create-a-volume]
+
+The data inside a container is not persistent, so if you need to keep the information of a container, you can use volumes.
+Create a named volume to persist database files beyond an individual container's lifetime:
+
+```bash
+docker volume create database # 'database' is the volume name
+```
+
+You can get detailed info of a volume with:
+
+```bash
+docker volume inspect database
+```
+
+List all the volumes:
+
+```bash
+docker volume ls
+```
+
+Delete a volume with:
+
+```bash
+docker volume rm database
+```
+
+### Network [#network]
+
+You can connect Docker containers to each other like a network cluster, which is called docker network.
+
+Create a network with:
+
+```bash
+docker network create my-network
+```
+
+List all the networks:
+
+```bash
+docker network ls
+```
+
+Remove a network:
+
+```bash
+docker network rm my-network
+```
+
+### Port mapping [#port-mapping]
+
+To expose the app running in the container outside the container, you need to do port mapping:
+
+```bash
+docker run -d --name my-container -p 3000:8080 my-app
+```
+
+The port fomat is like this: `HOST_PORT:CONTAINER_PORT`
+
+You must use the `p` flag right before the port mapping and the `d` flag is to run the container in the background.
+
+Also, you can use the `v` flag to create a volume for a container while running it.
+
+### Real world example [#real-world-example]
+
+Combine these options in one command:
+
+```bash
+docker run -it --name my-project -v "${PWD}:/app" -v node_modules:app/node_modules -w /app -p 3000:8080 node:20-alpine sh -c "npm i -g nodemon && npm i && nodemon --watch /app --legacy-watch index.ts"
+```
+
+### Docker Compose [#docker-compose]
+
+You can automate all those terminal commands with docker compose. Docker compose is a `yml` file that contains instructions for docker.
+
+Example:
+
+```bash
+version: '3.8'
+
+services:
+  my-project:
+    image: node:20-alpine
+    container_name: my-project
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+    working_dir: /app
+    ports:
+      - "3000:8080"
+    stdin_open: true # Equivalent to -i
+    tty: true        # Equivalent to -t
+    command: >
+      sh -c "npm i -g nodemon && 
+      npm i && 
+      nodemon --watch /app --legacy-watch index.ts"
+
+volumes:
+  node_modules:
+```
+
+The file name must be `docker_compose.yml`.
+
+Run the compose file with:
+
+```bash
+docker compose up -d
+```
+
+Using the `d` flag is optional but recommended so that it runs in the background.
+
+To stop everything, run:
+
+```bash
+docker compose down
+```

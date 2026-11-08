@@ -1,0 +1,36 @@
+---
+title: "Indexing, Mapping and Self-Relations in Prisma Schema"
+description: "Lesson 23.7: Indexing, Mapping and Self-Relations in Prisma Schema."
+---
+
+Indexes support access patterns, mappings connect model names to database names, and self-relations connect records of the same model. Treat these as separate decisions rather than interchangeable schema options.
+
+## Indexing [#indexing]
+
+Use `@@index` to index a data. Syntax:
+
+```
+@@index([userId])
+```
+
+## Mapping [#mapping]
+
+Use `@@map` to map a data. Syntax:
+
+```
+@@map("posts")
+```
+
+## Self-Relation [#self-relation]
+
+Add a data with the same naem as the table to create a self relation.
+
+code example:
+
+```prisma title="prisma.schema"
+model Comment {
+    id          String      @id @default(uuid())
+    parent      Comment?    @relation("CommentReplies", fields: [parentId], references: [id])
+    replies     Comment[]   @relation("CommentReplies")
+}
+```

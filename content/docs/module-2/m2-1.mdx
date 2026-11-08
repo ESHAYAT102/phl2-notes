@@ -1,0 +1,67 @@
+---
+title: "Object Limitations and Map Introduction"
+description: "Lesson 2.1: Object Limitations and Map Introduction."
+---
+
+# Object [#object]
+
+## Accessing keys [#accessing-keys]
+
+Object property keys are strings or symbols. Use bracket notation, such as `obj["Key Name"]`, when a string key contains spaces or characters that are not valid in a dot-property name. A `Map` also accepts keys such as objects and numbers without converting them to strings.
+
+<CodeBlockTabs defaultValue="without special characters">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="without special characters">
+      without special characters
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="with special characters">
+      with special characters
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="without special characters">
+    ```js
+    const obj = {
+      key: value, // [!code highlight]
+    };
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="with special characters">
+    ```js
+    const obj = {
+      "Key Name": value, // [!code highlight]
+    };
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+# `new` keyword [#new-keyword]
+
+Use the `new` keyword to create a `Map` and `Set`.
+
+```js
+const demoMap = new Map();
+const demoSet = new Set();
+```
+
+## Useful methods [#useful-methods]
+
+`set` - (key, value)
+
+`delete` - (key)
+
+`forEach` - ((value, key) => ...)
+
+`keys()` - // Returns all the keys and the keys can be stored as an array with a spread operator.
+
+`entries()` returns an iterator of `[key, value]` pairs. Spread that iterator into an array when you need an array of pairs.
+
+```bash
+[Map Entries] {
+  [ key1, value1 ]
+  [ key2, value2 ]
+  [ key3, value3 ]
+}
+```

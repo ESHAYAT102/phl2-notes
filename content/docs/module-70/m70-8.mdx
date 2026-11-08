@@ -1,0 +1,41 @@
+---
+title: "Comma OK Idiom and Assertion Handling"
+description: "Lesson 70.8: Comma OK Idiom and Assertion Handling."
+---
+
+An `error` value can hold different concrete types. A one-result type assertion panics if the value has a different type. Use the two-result form to check the assertion, or `errors.As` when inspecting errors that may be wrapped.
+
+To handle that, you can do this:
+
+```go
+func main() {
+	err := login("1234")
+	if err != nil {
+		customError, ok := err.(*CustomError)
+		if !ok { //[!code highlight]
+			fmt.Println(customError) //[!code highlight]
+		} else { //[!code highlight]
+			fmt.Println(customError)      //[!code highlight]
+			fmt.Println(customError.code) //[!code highlight]
+		}
+	}
+}
+```
+
+Now it won't crash and just show the error message without the error code.
+
+You can do all that in a way shorter way:
+
+```go
+func main() {
+	err := login("1234")
+	if err != nil {
+		if customError, ok := err.(*CustomError); ok {
+			fmt.Println(customError.code)
+		}
+	}
+}
+```
+
+This is more widely used, because it's so simple.
+Keep the success and failure paths explicit so a caller can see which error details are available.

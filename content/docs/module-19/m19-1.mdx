@@ -1,0 +1,29 @@
+---
+title: "Handling NULL with COALESCE"
+description: "Lesson 19.1: Handling NULL with COALESCE."
+---
+
+SQL NULL represents a missing or unknown value. Use `IS NULL` to test for it and `COALESCE` to choose a fallback value when presenting a result.
+
+Operatiors will always return NULL if used with NULL.
+Example:
+
+```sql
+select * from users where email != null
+```
+
+Use this instead:
+
+```sql
+select * from users where email is not null
+```
+
+***
+
+`COALESCE` returns the first not null value that's passed into the function.
+
+A very useful exampe:
+
+```sql
+select name, coalesce(email, 'Not Provided') as email from users
+```

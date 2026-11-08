@@ -1,0 +1,38 @@
+---
+title: "Panic, Recover and Defer Handling"
+description: "Lesson 70.9: Panic, Recover and Defer Handling."
+---
+
+A panic interrupts normal control flow and runs deferred calls while the stack unwinds. If it remains unrecovered, the program terminates.
+
+Deferred calls still run during a panic. This gives a deferred function an opportunity to release resources or recover from the panic.
+
+Call `recover()` directly in a deferred function in the same goroutine to stop that panic's propagation and inspect its value. Execution does not resume at the statement that panicked; use ordinary error returns for expected failures.
+
+```go
+package main
+
+import (
+	"fmt"
+	"time"
+)
+
+func doSomething() {
+	defer func() {
+		fmt.Println("Something bad is 'bout to happen~~~")
+		time.Sleep(1 * time.Second)
+		r := recover()
+		if r != nil {
+			fmt.Println("Recovered", r)
+		}
+	}()
+
+	panic("Something bad happened :(") // simulating panic error
+}
+
+func main() {
+	doSomething()
+
+	fmt.Println("Main function completed")
+}
+```

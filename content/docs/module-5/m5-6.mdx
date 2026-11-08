@@ -1,0 +1,23 @@
+---
+title: "Object, Literal and Optional Type"
+description: "Lesson 5.6: Object, Literal and Optional Type."
+---
+
+# Optional Type [#optional-type]
+
+Place `?` after an object property name to make that property optional. Reading it may produce `undefined`, so narrow the value or use optional chaining before accessing a nested property.
+
+```ts
+const user: {
+  firstName: string;
+  middleName?: string; // [!code highlight]
+  lastName: string;
+  age: number;
+} = {
+  firstName: "Eshayat",
+  lastName: "Al-Wasiu",
+  age: 16,
+};
+```
+
+A literal type restricts a value to a specific string, number, or boolean literal. A `readonly` property prevents reassignment through that type during type checking; it does not freeze the object at runtime.

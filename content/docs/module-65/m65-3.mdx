@@ -1,0 +1,84 @@
+---
+title: "Slices in Go"
+description: "Lesson 65.3: Slices in Go."
+---
+
+**You can slice an array in different ways:**
+
+slice from specified indexes:
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	numbers := []int{10, 20, 30, 40, 50, 60}
+
+	sliced := numbers[1:4] // [!code highlight]
+
+	fmt.Println(sliced)
+}
+```
+
+Slice from the beginning of an array to a specified index:
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	numbers := []int{10, 20, 30, 40, 50, 60}
+
+	sliced := numbers[:4] // [!code highlight]
+
+	fmt.Println(sliced)
+}
+
+```
+
+Slice from a specified index to the end of an array:
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	numbers := []int{10, 20, 30, 40, 50, 60}
+
+	sliced := numbers[2:] // [!code highlight]
+
+	fmt.Println(sliced)
+}
+
+```
+
+Slicing from beginning to end creates a view of the same underlying array, not an independent copy:
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+	numbers := []int{10, 20, 30, 40, 50, 60}
+
+	sliced := numbers[:] // [!code highlight]
+
+	fmt.Println(sliced)
+}
+```
+
+The first index is included and the last index is excluded. Changes to shared elements are visible through both the slice and the original array. Use `copy()` or `slices.Clone()` when you need separate backing storage.
+
+Adding a value to a new index in a slice must be done using the `append` method, and must be reassigned.
+Example:
+
+```go
+sliced = append(sliced, 70)
+```
+
+The `append` method takes two parameters.
+First one is the sliced array you want to append to, and the second one is the value you want to append to the sliced array.

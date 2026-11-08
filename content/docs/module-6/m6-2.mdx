@@ -1,0 +1,68 @@
+---
+title: "TypeScript Interfaces"
+description: "Lesson 6.2: TypeScript Interfaces."
+---
+
+# Type interface [#type-interface]
+
+Type interface is like type alias.
+
+<CodeBlockTabs defaultValue="alias">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="alias">
+      alias
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="interface">
+      interface
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="alias">
+    ```ts
+    type User = {
+      name: string;
+      age: number;
+      id: string;
+    };
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="interface">
+    ```ts
+    interface User {
+      name: string;
+      age: number;
+      id: string;
+    }
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+## So, what's the difference [#so-whats-the-difference]
+
+Well, interface only works with the type `object`. So only `array`, `object`, and `function`.
+
+### Creating an interface for an array [#creating-an-interface-for-an-array]
+
+```ts
+interface arr {
+  [index: number]: string;
+}
+```
+
+This code defines that the array will have index values as number type and the value of the indices as string type.
+
+### Creating an interface for a function [#creating-an-interface-for-a-function]
+
+```ts
+interface func {
+  (num1: number, num2: number): boolean;
+}
+```
+
+This code defines that the function will take two parameters of number type and return a boolean value.
+
+## Recommendations [#recommendations]
+
+Use type alias for arrays and functions and use interface for object.

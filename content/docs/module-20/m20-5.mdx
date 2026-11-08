@@ -1,0 +1,28 @@
+---
+title: "Functions Explained"
+description: "Lesson 20.5: Functions Explained."
+---
+
+A database function packages an operation behind a name and parameter list. Follow the example from its inputs through the SQL operation to its return value.
+
+```sql
+create function user_count()
+returns int
+language sql
+as
+$$
+    select count(*) from users
+$$
+select user_count()
+```
+
+```sql
+create function delete_user(u_id int)
+returns viod
+language sql
+as
+$$
+    delete from users where id = u_id
+$$
+select delete_user(1)
+```

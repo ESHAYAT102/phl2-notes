@@ -1,0 +1,84 @@
+---
+title: "Creating Password Field and Hashing Passwords"
+description: "Lesson 13.7: Creating Password Field and Hashing Passwords."
+---
+
+Hash a password before storing it, and compare a submitted password using the hashing library rather than comparing plaintext values. Keep the stored hash out of the public user response.
+
+Created all the module files for auth.
+
+```bash
+.
+├── bun.lock
+├── .env
+├── .gitignore
+├── package.json
+├── src
+│   ├── config
+│   │   ├── DB.ts
+│   │   └── index.ts
+│   ├── middleware
+│   │   └── logger.ts
+│   ├── modules
+│   │   ├── auth
+│   │   │   ├── auth.routes.ts
+│   │   │   ├── auth.controller.ts
+│   │   │   └── auth.service.ts
+│   │   ├── todo
+│   │   │   ├── todo.controller.ts
+│   │   │   ├── todo.routes.ts
+│   │   │   └── todo.service.ts
+│   │   └── user
+│   │       ├── user.controller.ts
+│   │       ├── user.routes.ts
+│   │       └── user.service.ts
+│   └── server.ts
+└── tsconfig.json
+```
+
+```ts title="./src/server.ts"
+import express, { Request, Response } from "express";
+import config from "./config";
+import initDB from "./config/DB";
+import logger from "./middleware/logger";
+import { userRoutes } from "./modules/user/user.routes";
+import { todoRoutes } from "./modules/todo/todo.routes";
+import { authRoutes } from "./modules/auth/auth.routes";
+
+const app = express();
+const port = config.port;
+
+initDB();
+
+app.use(express.json());
+
+app.get("/", logger, (req: Request, res: Response) => {
+  res.send("Hello World!");
+});
+
+app.use("/users", userRoutes);
+
+app.use("/todos", todoRoutes);
+
+app.use("/auth", authRoutes);
+
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: "Route not found — 404",
+    path: req.path,
+  });
+});
+
+app.listen(port, () => {
+  console.log(`Port ${port}`);
+});
+```
+
+```ts title="./src/modules/auth/auth.routes.ts"
+import { Router } from "express";
+
+const router = Router();
+
+export const authRoutes = router;
+```

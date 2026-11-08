@@ -1,0 +1,68 @@
+---
+title: "Defer Basics"
+description: "Lesson 68.4: Defer Basics."
+---
+
+`defer` schedules a function call to run when the surrounding function returns. It is not a timer and cannot be placed before an arbitrary statement.
+
+Example:
+
+```go
+package main
+
+import "fmt"
+
+func deferred(result int) {
+	fmt.Println("Deferred result:", result)
+}
+
+func output() int {
+	number := 16
+	defer deferred(number)
+	fmt.Println("From `output` function:", number)
+	return number
+}
+
+func main() {
+	output()
+}
+```
+
+Output:
+
+```bash
+From `output` function: 16
+Deferred result: 16
+```
+
+***
+
+Defer will values like this:
+
+```go
+package main
+
+import "fmt"
+
+func deferred(result int) {
+	fmt.Println("Deferred result:", result)
+}
+
+func output() int {
+	number := 16
+	defer deferred(number)
+	fmt.Println("From `output` function:", number*2) // [!code highlight]
+	return number
+}
+
+func main() {
+	output()
+}
+```
+
+Output:
+
+```bash
+From `output` function: 32
+Deferred result: 16
+```

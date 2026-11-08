@@ -1,0 +1,62 @@
+---
+title: "Binary Search Algorithm"
+description: "Lesson 4.6: Binary Search Algorithm."
+---
+
+# What is binary search [#what-is-binary-search]
+
+Binary search basically is an algorithm for searching a specific data from a dataset (array for example).
+It works by creating three pointers:
+
+* low - points to the first index (0)
+* max - points to the last index
+* mid - the middle index of the remaining search interval, usually calculated as `Math.floor((low + max) / 2)`.
+
+Compare the target with the value at `mid`. If they match, return the index. Otherwise, keep only the half that could contain the target: move `low` above `mid` when the target is larger, or move `max` below `mid` when it is smaller. Repeat until the interval is empty.
+
+## Creation [#creation]
+
+```js
+const binarySearch = (arr, target) => {
+  let low = 0;
+  let max = arr.length - 1;
+
+  while (low <= high) {
+    const mid = Math.floor((high + low) / 2);
+    const guess = arr[mid];
+
+    if (guess === target) {
+      return mid;
+    } else if (guess > target) {
+      high = mid - 1;
+    } else {
+      low = mid + 1;
+    }
+  }
+
+  return -1;
+};
+```
+
+## Usage [#usage]
+
+```js
+console.log([3, 5, 6, 7, 9, 11], 7);
+```
+
+## Output [#output]
+
+```bash
+3
+```
+
+The output is the index of the target.
+
+<Callout>
+  The time big O notation for this algorithm is O(log n)
+</Callout>
+
+<Callout type="warning">
+  This implementation assumes that the input array is already sorted, so it
+  doesn't sort it in the code.
+</Callout>

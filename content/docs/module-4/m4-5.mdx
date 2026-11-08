@@ -1,0 +1,114 @@
+---
+title: "Palindrome Checker"
+description: "Lesson 4.5: Palindrome Checker."
+---
+
+# What is palindrome [#what-is-palindrome]
+
+Palindrome means a word that stays the same when its characters are in reverse.
+
+## Creation [#creation]
+
+Basic code:
+
+```js
+const isPalindrome = (str) => {
+  const normalized = str.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  const reversed = normalized.split("").reverse().join();
+
+  if (reversed === normalized) {
+    return true;
+  }
+
+  return false;
+};
+```
+
+The next implementation compares characters from opposite ends instead of constructing a reversed copy.
+
+Advanced code:
+
+```js
+const isPalindrome = (str) => {
+  const normalized = str.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+  let left = 0;
+  let right = normalized.length - 1;
+
+  while (left < right) {
+    if (normalized[left] !== normalized[right]) {
+      return false;
+    }
+
+    left++;
+    right--;
+  }
+
+  return true;
+};
+```
+
+This one is a two pointer concept. two pointers start counting from two ends of the word and meet at the middle.
+
+## Usage [#usage]
+
+<CodeBlockTabs defaultValue="basic">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="basic">
+      basic
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="advanced">
+      advanced
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="basic">
+    ```js
+    console.log(isPalindrome("level"));
+    console.log(isPalindrome("apple"));
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="advanced">
+    ```js
+    console.log(isPalindrome("level"));
+    console.log(isPalindrome("apple"));
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+## Output [#output]
+
+<CodeBlockTabs defaultValue="basic">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="basic">
+      basic
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="advanced">
+      advanced
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="basic">
+    ```bash
+    true
+    false
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="advanced">
+    ```bash
+    true
+    false
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>
+
+## Why use two pointers [#why-use-two-pointers]
+
+The two pointer approach is better than the basic implementation because it takes less space.
+The two pointer method copies the array once, but the basic approach copies it twice.
+Memory still matters in web applications, particularly for large inputs. Compare the allocations in the actual implementations rather than choosing an approach by its label.

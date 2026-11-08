@@ -1,0 +1,68 @@
+---
+title: "Shared Data Problems and Safe Shared Data with Mutex"
+description: "Lesson 69.9: Shared Data Problems and Safe Shared Data with Mutex."
+---
+
+A function launched with `go` can have return values, but the caller cannot collect them directly from the `go` statement.
+Send a result over a channel, or protect shared state with synchronization. A global variable alone does not make concurrent reads and writes safe.
+
+***
+
+```go
+package main
+
+import (
+	"fmt"
+	"sync"
+)
+
+var wg sync.WaitGroup
+var counter int
+
+func main() {
+	for range 10000 {
+		wg.Go(increment)
+	}
+	wg.Wait()
+
+	fmt.Println("Counter value is:", counter)
+}
+
+func increment() {
+	counter++
+}
+```
+
+This code has too many goroutines, so it's gonna output some crazy results.
+You can fix it like this, using `mutex` from the `sync` package.
+
+```go
+package main
+
+import (
+	"fmt"
+	"sync"
+)
+
+var wg sync.WaitGroup
+var mu sync.Mutex //[!code highlight]
+
+var counter int
+
+func main() {
+	for range 10000 {
+		wg.Go(increment)
+	}
+	wg.Wait()
+
+	fmt.Println("Counter value is:", counter)
+}
+
+func increment() {
+	mu.Lock() //[!code highlight]
+	defer mu.Unlock() //[!code highlight]
+	counter = counter + 1
+}
+```
+
+`mutex` makes other goroutines wait for the current one to finish.

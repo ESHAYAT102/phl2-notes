@@ -1,0 +1,91 @@
+---
+title: "Buffered Channels Explained"
+description: "Lesson 70.3: Buffered Channels Explained."
+---
+
+An unbuffered channel has capacity zero: a send needs a matching receiver. A buffered channel stores a limited number of values, so a send can complete without an immediate receiver while space remains. Once the buffer is full, additional sends block.
+
+You can pass a second parameter of `int` type to the `make()` method that sets the number of slots in a channel.
+
+```go
+ch := make(chan string, 3)
+```
+
+Treat a buffered channel as a bounded queue of values. Its capacity limits the number of pending values, not the number of goroutines.
+
+When the array is full, the functions that put the data in waits for the current data to be pulled out.
+
+The data are put into the list like appending (index 1 fills up first, then 2, then 3, and so on).
+
+The data in the fist index gets pulled out first, then all the data moves down by one index (2 becomes 1, 3 becomes 2, and so on).
+This loops until the list (channel) gets empty.
+
+When the buffer is full, an additional send blocks until a receiver makes space. Do not assume unlimited queuing.
+
+***
+
+```go
+package main
+
+import (
+	"fmt"
+	"time"
+)
+
+func main() {
+	start := time.Now()
+
+	ch := make(chan string, 3)
+	go fileUpload(ch)
+	go sendEmail(ch)
+	go syncDB(ch)
+
+	for range 3 {
+		file := <-ch
+		fmt.Println(file)
+	}
+
+	fmt.Println("time taken:", time.Since(start))
+}
+
+func fileUpload(c chan string) {
+	fmt.Println("uploading file...")
+	time.Sleep(3 * time.Second)
+	fmt.Println("file uploaded...")
+	fileURL := "https://file.url/img.png"
+	c <- fileURL
+}
+
+func sendEmail(c chan string) {
+	fmt.Println("sending email...")
+	time.Sleep(1 * time.Second)
+	fmt.Println("email sent...")
+	email := "eshayat.wasiu@gmail.com"
+	c <- email
+}
+
+func syncDB(c chan string) {
+	fmt.Println("saving to database...")
+	time.Sleep(2 * time.Second)
+	fmt.Println("database synced...")
+	DB := "DB"
+	c <- DB
+}
+```
+
+output:
+
+```bash
+saving to database...
+uploading file...
+sending email...
+email sent...
+eshayat.wasiu@gmail.com
+database synced...
+DB
+file uploaded...
+https://file.url/img.png
+time taken: 3.000458026s
+```
+
+The sample output finishes in about three seconds. Overlapping waits can reduce elapsed time, but a timing result alone does not establish parallel execution.

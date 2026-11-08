@@ -1,0 +1,22 @@
+---
+title: "Defer with Named Return Values"
+description: "Lesson 68.6: Defer with Named Return Values."
+---
+
+Named result parameters declare variables in the function signature. A bare `return` returns their current values; Go does not infer which local variable the caller intended. A deferred function can update a named result before the function returns:
+
+```go
+package main
+
+import "fmt"
+
+func example(i int) (result int) {
+	result = i + 51
+	return
+}
+
+func main() {
+	number := 16
+	fmt.Println(example(number))
+}
+```

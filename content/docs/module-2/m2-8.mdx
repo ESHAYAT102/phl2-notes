@@ -1,0 +1,197 @@
+---
+title: "Scenario-Based Activity: Aggregating Data"
+description: "Lesson 2.8: Scenario-Based Activity: Aggregating Data."
+---
+
+# Lookup table (Advanced) [#lookup-table-advanced]
+
+Group sales by category and calculate two totals for each group: revenue and the number of items sold. A lookup table stores one accumulator object per category.
+
+The result should have this shape:
+
+```js
+{
+  Electronics: {
+    totalRevenue: 1330,
+    itemCount: 4,
+  },
+  Books: {
+    totalRevenue: 110,
+    itemCount: 3,
+  },
+  Home: {
+    totalRevenue: 150,
+    itemCount: 1,
+  },
+}
+```
+
+Each category is a key. Its `totalRevenue` increases by `price * quantity`, and its `itemCount` increases by `quantity`.
+
+Use the following sales records as input:
+
+```js
+const sales = [
+  { category: "Electronics", item: "Laptop", price: 1200, quantity: 1 },
+  { category: "Books", item: "JS Basics", price: 30, quantity: 2 },
+  { category: "Electronics", item: "Mouse", price: 25, quantity: 2 },
+  { category: "Home", item: "Chair", price: 150, quantity: 1 },
+  { category: "Books", item: "React Deep Dive", price: 50, quantity: 1 },
+  { category: "Electronics", item: "Keyboard", price: 80, quantity: 1 },
+];
+```
+
+Start with `reduce()` and an empty object as the initial accumulator:
+
+```js
+const output = sales.reduce(() => {}, {});
+```
+
+Name the accumulator `table` and the current record `sale`:
+
+```js
+const output = sales.reduce((table, sale) => {}, {});
+```
+
+Destructure `category`, `price`, and `quantity` from the current sale:
+
+```js
+const output = sales.reduce((table, sale) => {
+  const { category, price, quantity } = sale; // [!code highlight]
+}, {});
+```
+
+Return `table` from the callback so that the next iteration receives the accumulated totals:
+
+```js
+const output = sales.reduce((table, sale) => {
+  const { category, price, quantity } = sale;
+
+  return table; // [!code highlight]
+}, {});
+```
+
+Initialize the category totals only when the category is first encountered. Resetting them on every iteration would discard earlier sales:
+
+```js
+const output = sales.reduce((table, sale) => {
+  const { category, price, quantity } = sale;
+
+  if (!table[category]) {
+    // [!code highlight]
+    table[category] = {
+      // [!code highlight]
+      totalRevenue: 0, // [!code highlight]
+      itemCount: 0, // [!code highlight]
+    }; // [!code highlight]
+  } // [!code highlight]
+
+  return table;
+}, {});
+```
+
+Add the current sale to the existing category totals:
+
+```js
+const output = sales.reduce((table, sale) => {
+  const { category, price, quantity } = sale;
+
+  if (!table[category]) {
+    table[category] = {
+      totalRevenue: 0,
+      itemCount: 0,
+    };
+  }
+
+  table[category].totalRevenue += price * quantity; // [!code highlight]
+  table[category].itemCount += quantity; // [!code highlight]
+
+  return table;
+}, {});
+```
+
+Log the completed accumulator to inspect the totals:
+
+```js
+const output = sales.reduce((table, sale) => {
+  const { category, price, quantity } = sale;
+
+  if (!table[category]) {
+    table[category] = {
+      totalRevenue: 0,
+      itemCount: 0,
+    };
+  }
+
+  table[category].totalRevenue += price * quantity;
+  table[category].itemCount += quantity;
+
+  return table;
+}, {});
+
+console.log(output); // [!code highlight]
+```
+
+Final code & output:
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const sales = [
+      { category: "Electronics", item: "Laptop", price: 1200, quantity: 1 },
+      { category: "Books", item: "JS Basics", price: 30, quantity: 2 },
+      { category: "Electronics", item: "Mouse", price: 25, quantity: 2 },
+      { category: "Home", item: "Chair", price: 150, quantity: 1 },
+      { category: "Books", item: "React Deep Dive", price: 50, quantity: 1 },
+      { category: "Electronics", item: "Keyboard", price: 80, quantity: 1 },
+    ];
+
+    const output = sales.reduce((table, sale) => {
+      const { category, price, quantity } = sale;
+
+      if (!table[category]) {
+        table[category] = {
+          totalRevenue: 0,
+          itemCount: 0,
+        };
+      }
+
+      table[category].totalRevenue += price * quantity;
+      table[category].itemCount += quantity;
+
+      return table;
+    }, {});
+
+    console.log(output);
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```js
+    {
+      Electronics: {
+        totalRevenue: 1330,
+        itemCount: 4,
+      },
+      Books: {
+        totalRevenue: 110,
+        itemCount: 3,
+      },
+      Home: {
+        totalRevenue: 150,
+        itemCount: 1,
+      },
+    }
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>

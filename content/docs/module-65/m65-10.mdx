@@ -1,0 +1,30 @@
+---
+title: "Constructor Functions"
+description: "Lesson 65.10: Constructor Functions."
+---
+
+Constructor functions are a way to define structs in a more usable way.
+
+```go
+package main
+
+import "fmt"
+
+type person struct {
+	name string
+	age  int
+}
+
+func main() {
+	newPerson := func(name string, age int) person {
+		return person{
+			name: name,
+			age:  age,
+		}
+	}
+
+	fmt.Println(newPerson("Michael Jackson", 51))
+}
+```
+
+A constructor function can supply defaults and validate inputs before returning a struct value. Callers can still use a struct literal when the type permits it; the constructor is a convention, not a special language requirement.

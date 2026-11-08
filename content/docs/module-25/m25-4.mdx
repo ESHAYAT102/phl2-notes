@@ -1,0 +1,26 @@
+---
+title: "Searching Posts by Title"
+description: "Lesson 25.4: Searching Posts by Title."
+---
+
+A title-search query adds a text condition to the post lookup. Trace the request value into the query filter and check how an empty search value is handled.
+
+Created a get post to search posts by their title. It uses URL query to pass the query to the API.
+
+Example: `http://localhost:3000/posts?search=query`
+
+A simple search function looks like this:
+
+```ts
+const getAllPosts = async (payload: { search: string | undefined }) => {
+  const allPosts = await prisma.post.findMany({
+    where: {
+      title: {
+        contains: payload.search as string,
+        mode: "insensitive",
+      },
+    },
+  });
+  return allPosts;
+};
+```

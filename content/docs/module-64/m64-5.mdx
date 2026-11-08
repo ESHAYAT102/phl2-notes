@@ -1,0 +1,83 @@
+---
+title: "Switch Tagged and Normal"
+description: "Lesson 64.5: Switch Tagged and Normal."
+---
+
+If you have a lot of conditions for one thing, you can use `switch` instead of using a lot of `if` and `else if`s.
+
+## Tagged Switch [#tagged-switch]
+
+```go
+package main
+
+func main() {
+	day := "fri"
+
+	switch day {
+	case "fri":
+		println("🎉")
+	case "sat":
+		println("🎉")
+	case "sun":
+		println("🥀")
+	case "mon":
+		println("🥀")
+	case "tue":
+		println("🥀")
+	case "wed":
+		println("🥀")
+	case "thu":
+		println("🥀")
+	}
+}
+```
+
+## Normal Switch [#normal-switch]
+
+```go
+package main
+
+func main() {
+	day := "fri"
+
+	switch {
+	case day == "fri":
+		println("🎉")
+	case day == "sat":
+		println("🎉")
+	case day == "sun":
+		println("🥀")
+	case day == "mon":
+		println("🥀")
+	case day == "tue":
+		println("🥀")
+	case day == "wed":
+		println("🥀")
+	case day == "thu":
+		println("🥀")
+	}
+}
+```
+
+***
+
+Use an expression switch to compare one expression with several case values. Use a switch without an expression for different boolean conditions. A short `if` is often clearer when there are only one or two cases.
+
+The `default` case runs when no other case matches:
+
+```go
+package main
+
+func main() {
+	day := "fri"
+
+	switch day {
+	case "fri":
+		println("🎉")
+	case "sat":
+		println("🎉")
+	default:
+		println("🥀")
+	}
+}
+```

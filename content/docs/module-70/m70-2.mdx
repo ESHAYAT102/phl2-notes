@@ -1,0 +1,57 @@
+---
+title: "Receiving from Channels and Deadlocks"
+description: "Lesson 70.2: Receiving from Channels and Deadlocks."
+---
+
+Pair the send operation with a receive operation to obtain the file URL:
+
+```go
+file := <-ch
+```
+
+And use it simply like this:
+
+```go
+fmt.Println(file)
+```
+
+***
+
+full code:
+
+```go
+package main
+
+import (
+	"fmt"
+	"time"
+)
+
+func main() {
+	ch := make(chan string)
+	go fileUpload(ch)
+
+	file := <-ch
+	fmt.Println(file)
+}
+
+func fileUpload(c chan string) {
+	fmt.Println("uploading file...")
+	time.Sleep(3 * time.Second)
+	fmt.Println("file uploaded...")
+	fileURL := "https://file.url/img.png"
+	c <- fileURL
+}
+```
+
+## Deadlocks [#deadlocks]
+
+Receiving from an unbuffered channel waits for a sender, and sending waits for a receiver. A send or receive with no matching operation can block indefinitely.
+This is called deadlock.
+You need to make sure to carefully send and receive data from the channels.
+
+Explain:
+
+For an unbuffered channel, a send completes when a receiver accepts the value. Buffered channels can accept values while buffer capacity remains.
+If the data is received, the function goes on or finishes.
+But if the data isn't received, the channel keep waiting, causing the program to freeze.

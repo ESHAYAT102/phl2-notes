@@ -1,0 +1,22 @@
+---
+title: "Creating a Custom Router"
+description: "Lesson 11.4: Creating a Custom Router."
+---
+
+A custom router maps a request method and path to a handler. Keep route registration separate from request dispatch so that adding an endpoint does not require another condition in the server entry point.
+
+```ts title="./src/helpers/RouteHandler.ts"
+import { IncomingMessage, ServerResponse } from "http";
+
+type RouteHandler = (req: IncomingMessage, res: ServerResponse) => void;
+const routes: Map<string, Map<string, RouteHandler>> = new Map();
+
+const addRoutes = (method: string, path: string, handler: RouteHandler) => {
+  if (!routes.has(method)) {
+    routes.set(method, new Map());
+  }
+  routes.get(method)!.set(path, handler);
+};
+
+export default addRoutes;
+```

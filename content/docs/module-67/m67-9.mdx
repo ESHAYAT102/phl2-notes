@@ -1,0 +1,14 @@
+---
+title: "`go mod tidy` and the `init` Function"
+description: "Lesson 67.9: `go mod tidy` and the `init` Function."
+---
+
+`go mod tidy` adds missing module requirements and removes requirements that are no longer needed. It updates module metadata; it does not rewrite source imports or format the code.
+
+***
+
+There's a special function besides the `main` function, which is `init`. The `init` function is automatically called by go right before the `main` function.
+
+The `init` functions of the imported files are gonna run first, before the main package's one.
+
+Both `main` and `init` functions don't take parameters.

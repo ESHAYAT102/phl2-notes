@@ -1,0 +1,55 @@
+---
+title: "Scenario-Based Activity: Grouping Data"
+description: "Lesson 2.7: Scenario-Based Activity: Grouping Data."
+---
+
+# Lookup table [#lookup-table]
+
+This is an example of a lookup table. The goal here is to output the array elements with the number of times they are in the array.
+
+<CodeBlockTabs defaultValue="code">
+  <CodeBlockTabsList>
+    <CodeBlockTabsTrigger value="code">
+      code
+    </CodeBlockTabsTrigger>
+
+    <CodeBlockTabsTrigger value="result">
+      result
+    </CodeBlockTabsTrigger>
+  </CodeBlockTabsList>
+
+  <CodeBlockTab value="code">
+    ```js
+    const options = [
+      "A",
+      "C",
+      "B",
+      "A",
+      "B",
+      "B",
+      "C",
+      "A",
+      "B",
+      "D",
+      "A",
+      "C",
+      "B",
+      "A",
+    ];
+
+    const count = options.reduce((table, response) => {
+      // [!code highlight]
+      table[response] = (table[response] || 0) + 1; // [!code highlight]
+      return table; // [!code highlight]
+    }, {}); // [!code highlight]
+
+    console.log(count);
+    ```
+  </CodeBlockTab>
+
+  <CodeBlockTab value="result">
+    ```js
+    { A: 5, C: 3, B: 5, D: 1 }
+    ```
+  </CodeBlockTab>
+</CodeBlockTabs>

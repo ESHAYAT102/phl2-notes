@@ -1,0 +1,167 @@
+---
+title: "Linked List Implementation: Insert()"
+description: "Lesson 3.9: Linked List Implementation: Insert()."
+---
+
+# Linked list [#linked-list]
+
+## Methods [#methods]
+
+Implement middle insertion by locating the node before the requested index, then reconnecting its `next` reference through the new node.
+
+### Creating the methods [#creating-the-methods]
+
+#### Creating the insert method [#creating-the-insert-method]
+
+Properly handling the indices of the `mid` case:
+
+```js
+class LinkedList {
+  constructor() {...}
+
+  append(...) {...}
+  prepend(...) {...}
+
+  insert(index, value) {
+    // code for other conditions...
+
+    let count = 0; // [!code --]
+    let leadingNode = this.head; // [!code --]
+
+    while(count !== index -1) { // [!code --]
+      leadingNode = leadingNode.next; // [!code --]
+      count++; // [!code --]
+    } // [!code --]
+
+    const leadingNode = this._traverseToIndex(index - 1); // [!code ++]
+    const holdingNode = leadingNode.next; // [!code ++]
+
+    const newNode = new Node(value); // [!code ++]
+
+    leadingNode.next = newNode; // [!code ++]
+    newNode.next = holdingNode; // [!code ++]
+
+    this.length++; // [!code ++]
+  }
+  _traverseToIndex(index) { // [!code ++]
+    let count = 0; // [!code ++]
+    let currentNode = this.head; // [!code ++]
+
+    while(count !== index) { // [!code ++]
+      currentNode = currentNode.next; // [!code ++]
+      count++; // [!code ++]
+    } // [!code ++]
+
+    return currentNode; // [!code ++]
+  } // [!code ++]
+
+  remove() {}
+  print(...) {...}
+}
+```
+
+Moved the function for `mid` case to a separate function for better code.
+The underscore marks the helper as internal by convention. It does not enforce privacy in JavaScript.
+
+***
+
+Continue with [Remove](./m3-10) to handle deletion and its boundary cases.
+
+## Code cleanup [#code-cleanup]
+
+The final code:
+
+```js
+class LinkedList {
+  constructor() {
+    this.head = null;
+    this.tail = null;
+    this.length = 0;
+  }
+
+  append(value) {
+    const newNode = new Node(value);
+
+    if (this.head === null) {
+      this.head = newNode;
+      this.tail = newNode;
+    } else {
+      this.tail.next = newNode;
+      this.tail = newNode;
+    }
+
+    this.length++;
+
+    return this; // [!code highlight]
+  }
+
+  prepend(value) {
+    const newNode = new Node(value);
+
+    if (this.head === null) {
+      this.head = newNode;
+      this.tail = newNode;
+    } else {
+      newNode.next = this.head;
+      this.head = newNode;
+    }
+
+    this.length++;
+
+    return this; // [!code highlight]
+  }
+
+  insert(index, value) {
+    if (index < 0 || index > this.length) {
+      console.error("Index out of bound");
+      return undefined;
+    }
+
+    if (index === 0) {
+      return this.prepend(value);
+    }
+
+    if (index === this.length) {
+      return this.append(value);
+    }
+
+    const leadingNode = this._traverseToIndex(index - 1);
+    const holdingNode = leadingNode.next;
+
+    const newNode = new Node(value);
+
+    leadingNode.next = newNode;
+    newNode.next = holdingNode;
+
+    this.length++;
+  }
+
+  _traverseToIndex(index) {
+    let count = 0;
+    let currentNode = this.head;
+
+    while (count !== index) {
+      currentNode = currentNode.next;
+      count++;
+    }
+
+    return currentNode;
+  }
+
+  remove() {}
+
+  print() {
+    const arr = [];
+    let currentNode = this.head;
+
+    while (currentNode !== null) {
+      arr.push(currentNode.value);
+      currentNode = currentNode.next;
+    }
+
+    console.log(arr.join(" -> "), "-> null");
+  }
+}
+```
+
+Added return statements for enabling chaining for the `append` and `prepend` methods.

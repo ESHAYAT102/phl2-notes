@@ -1,0 +1,37 @@
+---
+title: "Inheritance, the First Pillar of OOP"
+description: "Lesson 7.2: Inheritance, the First Pillar of OOP."
+---
+
+You can receive parameters in methods just like functions, no `this.` needed.
+
+# Inheritance [#inheritance]
+
+```ts
+class Table {
+  constructor(public living: boolean) {}
+}
+
+class Human extends Table {
+  constructor(
+    living: boolean,
+    public job: string,
+  ) {
+    super(living);
+  }
+}
+
+const you = new Human(true, "AURA farming");
+```
+
+A subclass that does not declare its own constructor can use the inherited constructor. If it declares a constructor, it must call `super()` before accessing `this`:
+
+```ts
+class Table {
+  constructor(public living: boolean) {}
+}
+
+class Chair extends Table {} // [!code highlight]
+
+const you = new Chair(false);
+```
