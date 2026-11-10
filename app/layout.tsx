@@ -13,7 +13,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
     <html lang="en" suppressHydrationWarning>
       <head>
         <link rel="preload" href="/fonts/83afe278b6a6bb3c-s.p.3a6ba036.woff2" as="font" type="font/woff2" crossOrigin="anonymous" />
-        <!-- Privacy-friendly analytics by Plausible -->
+        {/* Privacy-friendly analytics by Plausible */}
         <script
           async
           src="https://plausible.eshayat.com/js/pa-masNAe8b9xR1z_PdUYjqM.js"
