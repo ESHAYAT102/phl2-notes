@@ -1,3 +1,5 @@
+ARG CACHE_BUST=1
+
 FROM node:22-slim AS build
 RUN npm install -g bun
 WORKDIR /app
