@@ -7,3 +7,59 @@ Review the error categories and how each is converted into an HTTP response:
 
 * Basic Prisma
 * Error Handling
+
+## Error Taxonomy [#error-taxonomy]
+
+| Category | Trigger | HTTP Status | Client Action |
+| --- | --- | --- | --- |
+| **Validation (Zod)** | Request body/query invalid | `400` | Fix input and retry |
+| **Validation (Prisma)** | Query shape invalid | `400` | Server bug — cannot fix |
+| **Not Found (service)** | Record missing | `404` | Resource gone or never existed |
+| **Not Found (route)** | No route matches | `404` | Check URL |
+| **Conflict (unique)** | Duplicate constrained value | `409` | Use different value |
+| **Conflict (FK)** | Invalid reference | `400` | Fix foreign key |
+| **Forbidden** | Authenticated, not allowed | `403` | Do not retry |
+| **Unauthorized** | No valid session | `401` | Sign in |
+| **Database Down** | Cannot connect | `503` | Retry later |
+| **Unknown DB Error** | Query failed unexpectedly | `500` | Retry may work |
+| **Internal** | Unhandled exception | `500` | Report to developers |
+
+## Architecture Recap [#architecture]
+
+```text
+Controller
+  │ try/catch → next(err)
+  ▼
+Service
+  │ throws typed errors (NotFoundError, ForbiddenError, ConflictError)
+  │ or lets Prisma errors bubble
+  ▼
+Global Error Handler
+  │ maps: Zod → 400, Typed → 404/403/409, Prisma known → 409/404/400
+  │ Prisma init → 503, Prisma unknown → 500
+  ▼
+Client receives: { error: string, details?: any }
+```
+
+## Key Principles [#principles]
+
+1. **Typed errors over sentinel strings** — `throw new NotFoundError("Post")` is catchable and self-documenting.
+2. **Service handles known Prisma codes** — converts `P2025` to `NotFoundError` with context; global handler is the fallback.
+3. **Never leak internals** — client sees `error` string; `console.error` gets the stack trace and `meta`.
+4. **Consistent shape** — always `{ error, details? }`; no `message`, `statusCode`, or custom fields.
+5. **503 for infrastructure, 500 for bugs** — lets orchestration distinguish "retry later" from "fix code".
+6. **404 middleware last (before error handler)** — catches truly unmatched routes.
+
+## Testing Checklist [#checklist]
+
+* [ ] Zod validation → `400` with `details.path` and `details.message`.
+* [ ] Missing record via service → `404` with resource name.
+* [ ] Duplicate unique field → `409` with `field`.
+* [ ] Invalid FK → `400` with `field`.
+* [ ] Forbidden action → `403` with clear message.
+* [ ] Unauthorized → `401` (middleware).
+* [ ] Unknown route → `404` (middleware).
+* [ ] DB down → `503`.
+* [ ] Unhandled error → `500` + logged.
+
+This completes the error handling module. The blog API is now resilient to bad input, missing data, and database failures. The next module connects the API to a Next.js frontend: [Module 30: Building Blog App Frontend with Next.js](../module-30/m30-0).

@@ -1,0 +1,140 @@
+---
+title: "Context in Go"
+description: "Lesson 64.10: Context in Go."
+---
+
+`context.Context` carries deadlines, cancellations, and request-scoped values across API boundaries.
+
+## Why Context [#why]
+
+* **Cancellation** — Stop work when client disconnects.
+* **Timeouts** — Bound execution time.
+* **Request-scoped values** — Trace IDs, auth tokens, user info.
+
+## Creating Context [#creating]
+
+```go
+import "context"
+
+// Background (root)
+ctx := context.Background()
+
+// With timeout
+ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+defer cancel()
+
+// With deadline
+ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(5*time.Second))
+defer cancel()
+
+// With cancellation
+ctx, cancel := context.WithCancel(context.Background())
+defer cancel() // Call to cancel
+
+// With values
+ctx = context.WithValue(ctx, "userID", 123)
+```
+
+## Using Context [#using]
+
+### In Functions [#in-functions]
+
+```go
+func fetchData(ctx context.Context, url string) ([]byte, error) {
+    req, _ := http.NewRequestWithContext(ctx, "GET", url, nil)
+    resp, err := http.DefaultClient.Do(req)
+    // ...
+}
+```
+
+### With HTTP Server [#http]
+
+```go
+func handler(w http.ResponseWriter, r *http.Request) {
+    ctx := r.Context() // Request-scoped context
+    // ...
+}
+
+// Middleware adds values
+func authMiddleware(next http.Handler) http.Handler {
+    return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+        userID := authenticate(r)
+        ctx := context.WithValue(r.Context(), "userID", userID)
+        next.ServeHTTP(w, r.WithContext(ctx))
+    })
+}
+```
+
+### With Database [#database]
+
+```go
+func getUser(ctx context.Context, id int) (*User, error) {
+    var u User
+    err := db.QueryRowContext(ctx, "SELECT * FROM users WHERE id=?", id).Scan(&u.ID, &u.Name)
+    return &u, err
+}
+```
+
+## Cancellation [#cancellation]
+
+```go
+func longOperation(ctx context.Context) error {
+    for i := 0; i < 100; i++ {
+        select {
+        case <-ctx.Done():
+            return ctx.Err() // context.Canceled or context.DeadlineExceeded
+        default:
+            // Do work
+        }
+    }
+    return nil
+}
+```
+
+* Check `ctx.Done()` in long loops.
+* Return `ctx.Err()` on cancellation.
+
+## Timeouts [#timeouts]
+
+```go
+// HTTP client timeout
+client := &http.Client{Timeout: 5 * time.Second}
+
+// Context with timeout
+ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+defer cancel()
+
+resp, err := client.Get("https://api.example.com")
+```
+
+## Context Values [#values]
+
+```go
+// Store
+ctx := context.WithValue(ctx, "traceID", "abc-123")
+
+// Retrieve
+traceID := ctx.Value("traceID").(string)
+
+// Type-safe key
+type contextKey string
+const userKey contextKey = "userID"
+
+ctx := context.WithValue(ctx, userKey, 123)
+userID := ctx.Value(userKey).(int)
+```
+
+* Use custom types for keys to avoid collisions.
+* Don't overuse — only for request-scoped data.
+
+## Best Practices [#best-practices]
+
+| Do | Don't |
+| :--- | :--- |
+| Pass context as first parameter | Store context in struct |
+| Use `context.Background()` at entry | Pass `nil` context |
+| Cancel when work done | Leak context (forget `cancel()`) |
+| Use `WithTimeout` for bounds | Use context for optional params |
+| Use custom key types | Use string keys (collisions) |
+
+The next module covers Go concurrency: [Module 65: Concurrency in Go](../module-65/m65-0).

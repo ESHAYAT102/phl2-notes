@@ -3,20 +3,76 @@ title: "Defer with Named Return Values"
 description: "Lesson 68.6: Defer with Named Return Values."
 ---
 
-Named result parameters declare variables in the function signature. A bare `return` returns their current values; Go does not infer which local variable the caller intended. A deferred function can update a named result before the function returns:
+Named return values are variables declared in the function signature. A deferred function can modify them before the function returns.
+
+## Named Returns [#named]
 
 ```go
-package main
-
-import "fmt"
-
-func example(i int) (result int) {
-	result = i + 51
-	return
+func add5(i int) (result int) {
+    result = i + 51
+    return // Returns result
 }
 
 func main() {
-	number := 16
-	fmt.Println(example(number))
+    fmt.Println(example(16)) // 67
 }
 ```
+
+* `result` is declared in signature, initialized to zero.
+* `return` without values returns named variables.
+
+## Defer Modifies Named Return [#defer-modifies]
+
+```go
+func div(a, b int) (result int, err error) {
+    defer func() {
+        if r := recover(); r != nil {
+            err = fmt.Errorf("panic: %v", r)
+            result = 0
+        }
+    }()
+
+    if b == 0 {
+        panic("division by zero")
+    }
+    result = a / b
+    return
+}
+```
+
+* Deferred function sees and can modify named returns.
+* Runs **after** return values set, **before** function exits.
+
+## Practical Example [#practical]
+
+```go
+func readConfig(path string) (config Config, err error) {
+    defer func() {
+        if r := recover(); r != nil {
+            err = fmt.Errorf("config parse failed: %v", r)
+        }
+    }()
+
+    data, err := os.ReadFile(path)
+    if err != nil {
+        return Config{}, err
+    }
+
+    err = json.Unmarshal(data, &config)
+    return config, err
+}
+```
+
+* Deferred function handles panic, sets error return.
+* Named return `err` is modified by deferred function.
+
+## Important Notes [#notes]
+
+| Aspect | Behavior |
+| --- | --- |
+| Defer runs | After return values set, before function exits |
+| Can modify | Named return variables |
+| Cannot modify | Unnamed returns (already evaluated) |
+| Multiple defers | LIFO order |
+
+The next lesson covers [Multiple Defer Execution Order](./m68-7).

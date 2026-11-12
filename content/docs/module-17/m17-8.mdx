@@ -3,53 +3,118 @@ title: "Multiple Constraints and Insert"
 description: "Lesson 17.8: Multiple Constraints and Insert."
 ---
 
-Creating the table:
+Combining multiple constraints on a table, then inserting data with various syntaxes.
 
-```
-create table users (
-  id serial,
-  username varchar(50) not null,
-  email varchar(100) not null,
-  age smallint check (age > 13),
-  isActive boolean default false,
-  primary key(id),
-  unique(username, email)
-)
-```
+## Complete Table Example [#complete-example]
 
-Single row insert:
-
-```
-INSERT INTO users (id, name, age)
-VALUES (0, "Eshayat", 16)
+```sql
+CREATE TABLE users (
+  id SERIAL PRIMARY KEY,
+  username VARCHAR(50) NOT NULL,
+  email VARCHAR(100) NOT NULL,
+  age SMALLINT CHECK (age > 13),
+  is_active BOOLEAN DEFAULT false,
+  UNIQUE (username, email)
+);
 ```
 
-Multi row insert:
+Constraints applied:
+1. `id` — `PRIMARY KEY` (unique + not null, auto via `SERIAL`).
+2. `username` — `NOT NULL`.
+3. `email` — `NOT NULL`.
+4. `age` — `CHECK (age > 13)`.
+5. `is_active` — `DEFAULT false`.
+6. `(username, email)` — `UNIQUE` composite.
 
+## Single Row Insert [#single-insert]
+
+```sql
+INSERT INTO users (username, email, age)
+VALUES ('eshayat', 'hello@eshayat.com', 16);
 ```
-INSERT INTO users (id, name, age)
+
+* Omitted columns: `id` (auto), `is_active` (default).
+* Column list **recommended** — order-independent, self-documenting.
+
+## Multi-Row Insert [#multi-insert]
+
+```sql
+INSERT INTO users (username, email, age)
 VALUES
-  (1, "Mizan", 29),
-  (2, "Rahman", 28),
-  (3, "Hasan", 30)
+  ('mizan', 'mizan@ex.com', 29),
+  ('rahman', 'rahman@ex.com', 28),
+  ('hasan', 'hasan@ex.com', 30);
 ```
 
-Insert without column names:
+* Single statement, multiple rows — single transaction, faster than separate `INSERT`s.
+* All rows succeed or all fail (atomic).
 
-```
+## Insert Without Column Names [#without-columns]
+
+```sql
+-- Depends on table column order — fragile
 INSERT INTO users
-VALUES
-  (1, "Mizan", 29),
-  (2, "Rahman", 28),
-  (3, "Hasan", 30)
+VALUES (1, 'mizan', 'mizan@ex.com', 29, false);
 ```
 
-Insert into specific columns:
+**Avoid this.** Problems:
+* Breaks if column order changes (e.g., `ALTER TABLE ADD COLUMN`).
+* Breaks if columns added/removed.
+* Must provide value for every column (including auto-generated ones).
+* Hard to read — which value maps to which column?
 
+## Insert Into Specific Columns [#specific-columns]
+
+```sql
+-- Only provide username and email; age defaults to NULL, is_active to false
+INSERT INTO users (username, email)
+VALUES ('newuser', 'new@ex.com');
 ```
-INSERT INTO users (name, age)
-VALUES
-  ("Mizan", 29),
-  ("Rahman", 28),
-  ("Hasan", 30)
+
+* Omitted columns get their `DEFAULT` or `NULL` (if nullable).
+* `SERIAL` / `IDENTITY` columns auto-generate if omitted.
+
+## `RETURNING` Clause [#returning]
+
+```sql
+INSERT INTO users (username, email, age)
+VALUES ('newuser', 'new@ex.com', 20)
+RETURNING id, username, email, created_at;
 ```
+
+* Returns the inserted row(s) with generated values.
+* Useful for getting auto-generated IDs, timestamps.
+* Works with multi-row `VALUES` too.
+
+## `ON CONFLICT` (Upsert) [#upsert]
+
+```sql
+-- Requires UNIQUE or PRIMARY KEY constraint
+INSERT INTO users (username, email, age)
+VALUES ('existing', 'dup@ex.com', 25)
+ON CONFLICT (username) DO UPDATE SET
+  email = EXCLUDED.email,
+  age = EXCLUDED.age,
+  updated_at = now()
+RETURNING *;
+```
+
+* `ON CONFLICT (constraint_target)` — which unique constraint triggers.
+* `DO NOTHING` — ignore the insert.
+* `DO UPDATE` — update existing row; `EXCLUDED` references the proposed new row.
+* Atomic — no race condition between check and insert.
+
+## Insert from Select [#insert-select]
+
+```sql
+-- Copy users from another table
+INSERT INTO users (username, email, age)
+SELECT username, email, age
+FROM staging_users
+WHERE age > 13;
+```
+
+* Transforms and loads in one statement.
+* Source can be any `SELECT` (joins, subqueries, CTEs).
+
+The next lesson covers insert data methods: [Insert Data Methods](./m17-9).

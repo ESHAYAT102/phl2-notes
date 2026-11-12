@@ -5,4 +5,87 @@ description: "Lesson 16.7: Updating ER Diagram using Junction Table."
 
 Represent a many-to-many relationship with a junction table containing references to both participating tables. Choose a key or uniqueness constraint that prevents duplicate associations where the model requires that rule.
 
-Literally :)
+## Before: Unresolved M:N [#before]
+
+```
+Student N ──── M Course
+```
+
+This is a valid ER diagram but **cannot be implemented directly** in a relational database.
+
+## After: Junction Table [#after]
+
+```
+Student 1 ────< Enrollment >──── M Course
+```
+
+ER elements:
+* **Student** — entity (table)
+* **Course** — entity (table)
+* **Enrollment** — entity (junction table)
+* **1:N** — Student to Enrollment (one student, many enrollments)
+* **M:1** — Enrollment to Course (many enrollments, one course)
+
+## Junction Table as an Entity [#junction-entity]
+
+The junction table is a first-class entity:
+
+| Property | Value |
+| --- | --- |
+| **Name** | `enrollments` (plural, describes the association) |
+| **PK** | Composite `(student_id, course_id)` or surrogate `id` |
+| **FKs** | `student_id → students.id`, `course_id → courses.id` |
+| **Attributes** | `grade`, `enrolled_at`, `status`... |
+
+## Uniqueness Constraint [#uniqueness]
+
+The composite PK `(student_id, course_id)` enforces: **a student cannot enroll in the same course twice**.
+
+If the business rule allows re-enrollment (e.g., retaking a course), use a surrogate PK and add `semester` to the unique constraint:
+
+```sql
+CREATE TABLE enrollments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id UUID NOT NULL REFERENCES students(id),
+  course_id UUID NOT NULL REFERENCES courses(id),
+  semester VARCHAR(20) NOT NULL,  -- 'Fall 2024', 'Spring 2025'
+  ...
+  UNIQUE (student_id, course_id, semester)
+);
+```
+
+## Cascade Behavior [#cascade]
+
+| Parent Deleted | Junction Behavior | SQL |
+| --- | --- | --- |
+| Student deleted | Their enrollments deleted | `ON DELETE CASCADE` |
+| Course deleted | Its enrollments deleted | `ON DELETE CASCADE` |
+
+```sql
+student_id UUID REFERENCES students(id) ON DELETE CASCADE,
+course_id  UUID REFERENCES courses(id) ON DELETE CASCADE,
+```
+
+## Query Patterns [#query-patterns]
+
+The junction enables both directions:
+
+```sql
+-- Student's courses
+SELECT c.* FROM courses c
+JOIN enrollments e ON c.id = e.course_id
+WHERE e.student_id = $1;
+
+-- Course's students
+SELECT s.* FROM students s
+JOIN enrollments e ON s.id = e.student_id
+WHERE e.course_id = $1;
+```
+
+## When Not to Use a Junction [#when-not]
+
+* **1:N or N:1** — use a single FK on the "many" side.
+* **1:1** — use a single FK (usually on the optional side) or merge tables.
+* **Attributes don't belong to the relationship** — if the extra columns describe one parent, not the pairing, they belong on that parent's table.
+
+The next lesson introduces PostgreSQL: [What Is PostgreSQL?](./m16-8).

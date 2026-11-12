@@ -5,46 +5,11 @@ description: "Lesson 10.3: Deleting Files with the fs Module."
 
 # Deleting [#deleting]
 
-`unlinkSync` is also async by default, just like `writeFile` & `readFile`.
+`fs` removes files with `unlink` (callback style) and `unlinkSync` (synchronous style). Both take one argument: the path of the file to delete. Use try/catch around the synchronous version, and the error callback around the async one.
 
-## Deleting file with `fs` (`unlink`) [#deleting-file-with-fs-unlink]
+The distinction matches the rest of the module: `unlinkSync` blocks until the delete finishes; `unlink` takes a callback that receives an error if the file does not exist or permissions deny the operation.
 
-`require` or `import` `fs`. Use the `unlink` method on the `fs` module. The `unlink` module mainly takes one parameter:
-
-* directory to the file you want `fs` to delete
-
-You can use try/catch for error handling.
-
-## Deleting file with `fs` (`unlinkSync`) [#deleting-file-with-fs-unlinksync]
-
-`require` or `import` `fs`. Use the `unlinkSync` method on the `fs` module. The `unlinkSync` module mainly takes one parameter:
-
-* directory to the file you want `fs` to delete
-
-You can use try/catch for error handling.
-
-# Usage [#usage]
-
-## `unlinkSync` [#unlinksync]
-
-```js title="code.js"
-const fs = require("fs");
-
-fs.writeFileSync("./temp.txt", "temp file created");
-console.log("temp file created");
-
-fs.unlinkSync("./temp.txt");
-console.log("temp file deleted");
-```
-
-```bash title="terminal"
-➜ bun code.js
-temp file created
-temp file deleted
-➜
-```
-
-## `unlink` [#unlink]
+## Deleting a file with `fs.unlink` (async) [#unlink]
 
 ```js title="code.js"
 const fs = require("fs");
@@ -56,10 +21,10 @@ fs.writeFile("./temp.txt", "temp file created", (err) => {
 
   fs.unlink("./temp.txt", (err) => {
     if (err) {
-      return console.error("Error:", err.message);
-    } else {
-      console.log("temp file deleted");
+      console.error("Error:", err.message);
+      return;
     }
+    console.log("temp file deleted");
   });
 });
 ```
@@ -68,7 +33,61 @@ fs.writeFile("./temp.txt", "temp file created", (err) => {
 ➜ bun code.js
 temp file created
 temp file deleted
-➜
 ```
 
-The file will be created and then immediately in both methods.
+The delete runs only after the write completes because it is nested in the write callback — ordering comes from the callback chain, not from line order.
+
+## Deleting a file with `fs.unlinkSync` [#unlinksync]
+
+```js title="code.js"
+const fs = require("fs");
+
+try {
+  fs.writeFileSync("./temp.txt", "temp file created");
+  console.log("temp file created");
+
+  fs.unlinkSync("./temp.txt");
+  console.log("temp file deleted");
+} catch (err) {
+  console.error(err.message);
+}
+```
+
+```bash title="terminal"
+➜ bun code.js
+temp file created
+temp file deleted
+```
+
+The try/catch catches both failures: a write that cannot succeed and a delete of a file that is not there (`ENOENT`).
+
+## Error Handling Comparison [#error-handling]
+
+| Aspect | `unlink` (async) | `unlinkSync` (synchronous) |
+| --- | --- | --- |
+| Blocks event loop | No | Yes |
+| Error surface | Callback `err` argument | Thrown exception |
+| Handling style | `if (err)` branch | `try`/`catch` |
+| Typical use | Application runtime | Scripts and build steps |
+
+## Deleting Multiple Files [#multiple]
+
+```js
+const fs = require("fs");
+
+const files = ["a.txt", "b.txt", "c.txt"];
+
+for (const file of files) {
+  fs.unlink(file, (err) => {
+    // ENOENT means it was already gone — usually safe to ignore
+    if (err && err.code !== "ENOENT") {
+      console.error(`failed to delete ${file}:`, err.message);
+    }
+  });
+}
+```
+
+* Check `err.code === "ENOENT"` when a missing file is acceptable.
+* Check `err.code === "EISDIR"` if you passed a directory — `unlink` does not remove directories; use `fs.rm(path, { recursive: true })` for those.
+
+The next lesson covers [Reading Files with the fs Module](./m10-4).

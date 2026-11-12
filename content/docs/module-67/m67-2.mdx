@@ -3,7 +3,9 @@ title: "Variadic Functions"
 description: "Lesson 67.2: Variadic Functions."
 ---
 
-A variadic function is a function that can take unlimited number of parameters. Example:
+A variadic function accepts a variable number of arguments. The `...` in the parameter list gathers every trailing argument into a slice, so one function can serve calls with zero, one, or a hundred values.
+
+## The Basics [#basics]
 
 ```go
 package main
@@ -21,22 +23,19 @@ func add(numbers ...int) int { // [!code highlight]
 }
 
 func main() {
-	sum := add(51, 16, 58, 26)
-	fmt.Println(sum)
+	fmt.Println(add(51, 16, 58, 26)) // 151
+	fmt.Println(add())                // 0 — empty slice
+	fmt.Println(add(42))              // 42 — single element
 }
 ```
 
-Just like in TypeScript.
+* `numbers ...int` means `numbers` has type `[]int` inside the function.
+* With no arguments, `numbers` is an empty (non-nil) slice: `len(numbers) == 0`.
+* Just like TypeScript's `...args` rest parameters — same idea, static element type.
 
-The `...` makes a slice of `int` values, which has the length of the number of parameter passed.
-
-You can also do these operations:
+## Mixing Fixed and Variadic Parameters [#mixed]
 
 ```go
-package main
-
-import "fmt"
-
 func greet(prefix string, people ...string) {
 	for _, person := range people {
 		fmt.Println(prefix, person)
@@ -45,5 +44,84 @@ func greet(prefix string, people ...string) {
 
 func main() {
 	greet("Welcome", "Eshayat Al-Wasiu", "Toha Al Rafiu", "Abdullah Al Jayed")
+	// Welcome Eshayat Al-Wasiu
+	// Welcome Toha Al Rafiu
+	// Welcome Abdullah Al Jayed
+
+	greet("Hello") // prefix only, people is empty
 }
 ```
+
+* Fixed parameters come first; the variadic one must be last.
+* `greet("Hello")` compiles — the variadic parameter may receive nothing.
+
+## Passing an Existing Slice [#spread]
+
+```go
+func sum(nums ...int) int {
+	total := 0
+	for _, n := range nums {
+		total += n
+	}
+	return total
+}
+
+func main() {
+	// Calling with individual values
+	fmt.Println(sum(1, 2, 3)) // 6
+
+	// Spreading a slice — the ... unpacks it
+	values := []int{1, 2, 3, 4}
+	fmt.Println(sum(values...)) // 10
+}
+```
+
+* `sum(values...)` is required to pass a slice; `sum(values)` will not compile (type `[]int` vs `int`).
+
+## Variadic of `any` [#any]
+
+```go
+func printAll(items ...any) {
+	for i, item := range items {
+		fmt.Printf("%d: %v (%T)\n", i, item, item)
+	}
+}
+
+func main() {
+	printAll("Ada", 36, true)
+	// 0: Ada (string)
+	// 1: 36 (int)
+	// 2: true (bool)
+}
+```
+
+* `...any` accepts mixed types — useful for logging, but it gives up type safety.
+* Prefer a concrete `...T` when all arguments share a type.
+
+## How It Works Under the Hood [#internals]
+
+```go
+// What you write:
+func add(numbers ...int) int { ... }
+
+// What the compiler effectively sees:
+func add(numbers []int) int { ... }
+
+// And the call site:
+add(1, 2, 3)
+// becomes roughly: add([]int{1, 2, 3})
+```
+
+* The variadic parameter is just a slice parameter with sugar at the call site.
+* There is exactly one allocation for the argument slice — cheap, but not free in a hot loop.
+
+## Common Mistakes [#mistakes]
+
+| Mistake | Result |
+| --- | --- |
+| Variadic not last: `func f(a ...int, b int)` | Compile error |
+| Forgetting `...` when spreading: `sum(slice)` | Compile error: `[]int` where `int` expected |
+| Mutating the slice inside | Caller's backing array may be shared — copy first |
+| Building `[]any` for everything | Loses type safety; prefer generics (Module 6) |
+
+The next lesson covers [Using Third-Party Packages](./m67-8).

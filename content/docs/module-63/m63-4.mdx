@@ -3,79 +3,97 @@ title: "Variables in Go"
 description: "Lesson 63.4: Variables in Go."
 ---
 
-Go offers several forms of variable declaration. Choose the form that makes the
-type and initial value easiest to understand.
-
-## Declaration Forms [#declaration-forms]
-
-Use `var` with an explicit type when the zero value is useful or the type is not
-obvious:
+## Declaration [#declaration]
 
 ```go
-var name string // ""
-var attempts int // 0
+// Full declaration with type
+var name string = "Ada"
+
+// Type inference (preferred for local variables)
+var age = 36
+
+// Short declaration (only inside functions)
+name := "Ada"
+age := 36
 ```
 
-Assign a value in the declaration and Go can infer its type:
+| Form | Scope | Type Inference |
+| --- | --- | --- |
+| `var x int = 1` | Package/Function | Explicit |
+| `var x = 1` | Package/Function | Yes |
+| `x := 1` | Function only | Yes |
+
+## Multiple Declarations [#multiple]
 
 ```go
-var language = "Go" // string
-var version = 1.25  // float64
-```
-
-Inside a function, `:=` is the usual short declaration form:
-
-```go
-func main() {
-	message := "Hello, Go"
-	fmt.Println(message)
-}
-```
-
-`:=` cannot be used at package scope. Within the same scope, it must declare at
-least one new variable.
-
-## Multiple and Grouped Variables [#multiple-and-grouped-variables]
-
-```go
-var x, y int
-name, age := "Eshayat", 16
-
+// Grouped
 var (
-	host = "localhost"
-	port = 8080
+    name  string = "Ada"
+    age   int    = 36
+    email string = "ada@ex.com"
 )
 
-x, y = y, x // swap values without a temporary variable
+// Parallel assignment
+name, age := "Ada", 36
 ```
 
-## Reassignment and Shadowing [#reassignment-and-shadowing]
+## Zero Values [#zero-values]
 
-Use `=` to update an existing variable. A declaration in an inner block can
-shadow a variable with the same name, creating a different variable:
+Uninitialized variables get their **zero value**:
+
+| Type | Zero Value |
+| --- | --- |
+| `int`, `int8`, ... | `0` |
+| `float32`, `float64` | `0.0` |
+| `bool` | `false` |
+| `string` | `""` |
+| `pointer`, `slice`, `map`, `chan`, `func`, `interface` | `nil` |
 
 ```go
-count := 1
-if ready := true; ready {
-	count := 2 // shadows the outer count
-	fmt.Println(count)
-}
-fmt.Println(count) // 1
+var i int     // 0
+var s string  // ""
+var b bool    // false
+var p *int    // nil
 ```
 
-Shadowing is legal but can hide mistakes, especially with `err` variables.
+## Constants [#constants]
 
-## Naming Rules and Conventions [#naming-rules-and-conventions]
+```go
+const Pi = 3.14159
+const (
+    StatusOK    = 200
+    StatusError = 500
+)
 
-* Names are case-sensitive and cannot start with a digit.
-* Go convention uses short `camelCase` or `PascalCase` names, not underscores.
-* A package-level name beginning with an uppercase letter is exported.
-* Use `_`, the blank identifier, when a returned value is intentionally ignored.
+// Typed constant
+const TimeoutSeconds int = 30
+```
 
-## Related Concepts [#related-concepts]
+* Constants cannot use `:=`.
+* Can be character, string, boolean, or numeric.
+* Evaluated at compile time.
 
-* [Multiple Variables and Constants](./m63-5)
-* [Go Data Types](./m63-6)
-* [Zero Values and fmt.Printf](./m63-7)
-* [Variable Scope](../module-64/m64-2)
-* [Pointers in Go](../module-65/m65-5)
+## Scope [#scope]
+
+* **Package-level** — visible throughout package (capitalized = exported).
+* **Function-level** — visible only within function.
+* **Block-level** — `if`, `for`, `switch` create new scopes.
+
+```go
+package main
+
+import "fmt"
+
+const AppName = "MyApp" // Package-level
+
+func main() {
+    x := 10 // Function-level
+    if true {
+        y := 20 // Block-level
+        fmt.Println(x, y)
+    }
+    // fmt.Println(y) // Error: y not in scope
+}
+```
+
+The next lesson covers basic types: [Basic Types in Go](./m63-5).

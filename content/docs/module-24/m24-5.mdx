@@ -5,4 +5,133 @@ description: "Lesson 24.5: Email Verification System — Part 2 (Email Sending a
 
 Connect the verification flow to email delivery and the callback that consumes the token. A successful email-send request alone does not establish that the user has verified the address.
 
-Made the HTML for the email.
+[Part 1](./m24-4) delivered a plain-text link. This lesson turns it into an email people actually click, then follows what happens when they do — and where your own code must check the result.
+
+## An Email Body That Survives Mail Clients [#html-body]
+
+Mail clients strip external stylesheets and `<style>` blocks, so email HTML is written with inline styles and tables. Keep a plain-text alternative for clients that refuse HTML:
+
+```ts title="./src/lib/email.ts"
+export function verificationEmailHtml(url: string): string {
+  return `<!doctype html>
+<html>
+  <body style="margin:0; background:#f4f4f5; padding:24px; font-family:Arial, sans-serif;">
+    <div style="max-width:480px; margin:0 auto; background:#ffffff; border-radius:8px; padding:32px;">
+      <h1 style="margin:0 0 16px; font-size:20px; color:#18181b;">Verify your email address</h1>
+      <p style="margin:0 0 24px; font-size:14px; color:#52525b; line-height:1.6;">
+        Confirm this address to finish setting up your account.
+        The link expires in one hour.
+      </p>
+      <a href="${url}"
+         style="display:inline-block; background:#2563eb; color:#ffffff;
+                padding:12px 24px; border-radius:6px; text-decoration:none;">
+        Verify email
+      </a>
+      <p style="margin:24px 0 0; font-size:12px; color:#a1a1aa;">
+        If you did not create this account, you can ignore this email.
+      </p>
+    </div>
+  </body>
+</html>`;
+}
+```
+
+Two details:
+
+* `${url}` is Better Auth's generated link — server-generated, not user input, so there is nothing to escape here. Never apply the same template to arbitrary user-supplied strings without escaping them first.
+* "The link expires in one hour" states the default from [Part 1](./m24-4); update the copy if you change `expiresIn`.
+
+Send both versions in one message:
+
+```ts title="./src/lib/email.ts"
+import nodemailer from "nodemailer";
+
+// verificationEmailHtml from above lives in this same file.
+
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST,
+  port: Number(process.env.SMTP_PORT ?? 587),
+  secure: Number(process.env.SMTP_PORT ?? 587) === 465,
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+});
+
+export async function sendVerificationEmail(to: string, url: string) {
+  await transporter.sendMail({
+    from: process.env.SMTP_USER,
+    to,
+    subject: "Verify your email address",
+    text: `Click the link to verify your email: ${url}`,
+    html: verificationEmailHtml(url),
+  });
+}
+```
+
+And call it from the auth config:
+
+```ts title="./src/lib/auth.ts"
+emailVerification: {
+  sendOnSignUp: true,
+  sendVerificationEmail: async ({ user, url }) => {
+    void sendVerificationEmail(user.email, url);
+  },
+},
+```
+
+## What the Click Does [#the-callback]
+
+The button opens Better Auth's own endpoint — your server never parses the token manually:
+
+```text
+GET /api/auth/verify-email?token=<token>&callbackURL=/```
+
+Handled by the mounted `toNodeHandler`, this validates the token against the `verification` table, checks `expiresAt`, flips `emailVerified` to `true` on the user row, and redirects the browser to `callbackURL`. From then on, `requireEmailVerification` lets that account sign in.
+
+If you build a custom verification page instead of using the default redirect, the same check is available on the client:
+
+```ts title="auth-client.ts"
+await authClient.verifyEmail({
+  query: {
+    token: "the-token-from-the-link",
+  },
+});
+```
+
+The default endpoint plus a normal link is enough for almost every app; reach for `verifyEmail` only when the UX needs a custom page.
+
+## Checking Verification in Your Own Code [#checking-verification]
+
+`requireEmailVerification` gates **sign-in**. Accounts created before the rule was enabled, or by other paths (imports, scripts, admin tooling), can still hold `emailVerified: false`, so sensitive handlers should re-check. The middleware lesson turns this into a reusable guard; inline it looks like this:
+
+```ts
+const session = await auth.api.getSession({
+  headers: fromNodeHeaders(req.headers),
+});
+
+if (!session) {
+  return res.status(401).json({ message: "Authentication required" });
+}
+if (!session.user.emailVerified) {
+  return res.status(403).json({ message: "Verify your email first" });
+}
+```
+
+`401` for no session, `403` for an insufficiently verified one — the same distinction the middleware uses in [Part 1](./m24-8).
+
+## Boundary Cases [#boundary-cases]
+
+* **Expired link.** Validation fails and the user stays unverified. The fix is a new email — `authClient.sendVerificationEmail({ email, callbackURL })` — not a retry of the old link.
+* **Email arrives but nothing happens.** Confirm the click actually reaches `/api/auth/verify-email` with both parameters; stripped links in some clients cut query strings.
+* **Repeated sign-ups with the same address.** With `requireEmailVerification` enabled, Better Auth returns a generic response instead of revealing that the account already exists (email-enumeration protection). Do not "fix" it by branching on a duplicate-email error in the client.
+* **Mail in spam.** Delivery depends on your sender domain's reputation and DNS setup (SPF/DKIM); an auth bug is not the first suspect when the SMTP send succeeded.
+
+## Testing the Whole Loop [#testing-the-loop]
+
+1. Sign up with a valid `Origin` header and watch the mail arrive with a working button.
+2. Click it: the user lands on the callback URL, and `SELECT "emailVerified" FROM user WHERE email = '...';` now reads `true`.
+3. Sign in — the session is issued; before verification it was refused with `403`.
+4. Request a link, wait past the expiry (or edit `expiresAt` in the database), and confirm the old token is rejected while a fresh one works.
+
+Social sign-in skips this flow entirely — Google vouches for the address instead. That is the next lesson: [Social Authentication](./m24-6).

@@ -5,4 +5,152 @@ description: "Lesson 26.9: Get Post by ID and Increment View Count and Transacti
 
 The operation both retrieves a post and updates its view count. A transaction can coordinate related database operations when they must succeed or fail together; inspect the boundaries of the transaction in the example.
 
-Created a view system that tracks the view of a post and increments it.
+## The Use Case [#use-case]
+
+`GET /api/posts/:id` should:
+
+1. Find the post by ID.
+2. Increment its `viewCount` (a field added to the `Post` model).
+3. Return the post with the updated count.
+
+Both steps must succeed or fail together — if the increment fails after the read, the count is stale; if the read fails, there's nothing to increment.
+
+## Model Change [#model-change]
+
+Add `viewCount` to the `Post` model:
+
+```prisma title="prisma/schema.prisma"
+model Post {
+  // ...existing fields
+  viewCount Int @default(0)
+  // ...
+}
+```
+
+Run migration:
+
+```bash title="terminal"
+bunx prisma migrate dev --name add_view_count
+```
+
+## Transaction in the Service [#transaction]
+
+```ts title="./src/modules/post/post.service.ts"
+import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
+
+type GetPostParams = { id: string };
+
+const getPostById = async ({ id }: GetPostParams) => {
+  return prisma.$transaction(async (tx) => {
+    // 1. Read the post (lock the row for update in some DBs)
+    const post = await tx.post.findUnique({
+      where: { id },
+      select: {
+        id: true,
+        title: true,
+        content: true,
+        tags: true,
+        isFeatured: true,
+        status: true,
+        authorId: true,
+        viewCount: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    if (!post) {
+      throw new Error("POST_NOT_FOUND");
+    }
+
+    // 2. Increment view count
+    const updated = await tx.post.update({
+      where: { id },
+      data: { viewCount: { increment: 1 } },
+      select: {
+        id: true,
+        title: true,
+        content: true,
+        tags: true,
+        isFeatured: true,
+        status: true,
+        authorId: true,
+        viewCount: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+
+    return updated;
+  });
+};
+```
+
+Transaction details:
+
+* `prisma.$transaction(async (tx) => { ... })` — `tx` is a transaction client; all operations on `tx` run in the same transaction.
+* If any operation throws, the entire transaction rolls back — no partial updates.
+* The `findUnique` + `update` pattern reads then writes. For higher concurrency, some databases support `SELECT FOR UPDATE` (locking the row), but Prisma's transaction is sufficient for this use case.
+* The error `"POST_NOT_FOUND"` is a sentinel string the controller catches to return `404`.
+
+## Controller [#controller]
+
+```ts title="./src/modules/post/post.controller.ts"
+const getPostById = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const post = await postService.getPostById({ id });
+
+    res.status(200).json(post);
+  } catch (err) {
+    if (err instanceof Error && err.message === "POST_NOT_FOUND") {
+      return res.status(404).json({ error: "Post not found" });
+    }
+    next(err);
+  }
+};
+```
+
+* Catches the sentinel error and maps it to `404`.
+* Other errors (database connection, constraint violations) go to the global error handler.
+
+## Router [#router]
+
+```ts title="./src/modules/post/post.router.ts"
+router.get("/:id", PostController.getPostById);
+```
+
+No authentication required — published posts are public.
+
+## When to Use a Transaction [#when-transaction]
+
+Use a transaction when:
+
+* Multiple writes must be atomic (all succeed or all fail).
+* A read must be consistent with a subsequent write (no other write between them).
+* You need to lock rows to prevent race conditions.
+
+Do not use a transaction for:
+
+* Single operations (unnecessary overhead).
+* Long-running operations (holds locks, increases contention).
+* Operations that can be retried independently (idempotent writes).
+
+## Testing the Endpoint [#testing]
+
+```bash title="terminal"
+# First request - viewCount goes from 0 to 1
+curl "http://localhost:3000/api/posts/abc-123"
+# {"id":"abc-123","title":"Hello","viewCount":1,...}
+
+# Second request - viewCount increments to 2
+curl "http://localhost:3000/api/posts/abc-123"
+# {"id":"abc-123","title":"Hello","viewCount":2,...}
+
+# Non-existent ID
+curl "http://localhost:3000/api/posts/does-not-exist"
+# {"error":"Post not found"} (404)
+```
+
+The transaction guarantees the count is never corrupted by concurrent requests — each increment is applied atomically. The comment module (module 27) builds on these patterns for nested resources.

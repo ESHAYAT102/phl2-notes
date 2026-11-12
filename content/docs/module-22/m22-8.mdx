@@ -3,4 +3,133 @@ title: "Reading Data using Select and Include"
 description: "Lesson 22.8: Reading Data using Select and Include."
 ---
 
-Use an unlimited inspection depth when printing nested results so the terminal does not collapse nested objects. This changes the display of the result, not which fields Prisma fetches.
+`select` and `include` control which fields and relations Prisma returns. Use them to avoid over-fetching and to load related data in a single query.
+
+## `select` — Pick Specific Fields [#select]
+
+```ts
+const user = await prisma.user.findUnique({
+  where: { email: 'ada@ex.com' },
+  select: {
+    id: true,
+    email: true,
+    name: true,
+    createdAt: true,
+    // exclude: password, role, etc.
+  },
+});
+```
+
+* `true` = include this field.
+* Returns only selected fields (type-safe partial object).
+* Cannot mix `select` and `include` in same query (use nested `select`).
+
+### Nested Select [#nested-select]
+
+```ts
+const posts = await prisma.post.findMany({
+  select: {
+    id: true,
+    title: true,
+    author: {
+      select: { id: true, name: true, email: true },
+    },
+  },
+});
+```
+
+* Only specified fields on each level.
+* Type-safe — TypeScript knows exact shape.
+
+## `include` — Load Relations [#include]
+
+```ts
+const user = await prisma.user.findUnique({
+  where: { id: 1 },
+  include: {
+    posts: true,        // all posts
+    profile: true,      // one-to-one
+  },
+});
+```
+
+* `true` = include all fields of relation.
+* Returns full related objects.
+
+### Include with Filtering [#include-filter]
+
+```ts
+const user = await prisma.user.findUnique({
+  where: { id: 1 },
+  include: {
+    posts: {
+      where: { status: 'PUBLISHED' },
+      orderBy: { createdAt: 'desc' },
+      take: 5,
+    },
+  },
+});
+```
+
+* `where`, `orderBy`, `take`, `skip`, `cursor` inside `include`.
+* Applies to the relation query only.
+
+## `select` vs `include` [#select-vs-include]
+
+| Need | Use |
+| --- | --- |
+| Few specific fields, no relations | `select` |
+| Full relation objects | `include` |
+| Custom shape (partial relation) | Nested `select` |
+| Conditional relation loading | `include` with `where`/`take` |
+
+* `select` = explicit projection (like SQL `SELECT col1, col2`).
+* `include` = relation loading (like SQL `JOIN`).
+
+## Selecting Relation Count [#count]
+
+```ts
+const users = await prisma.user.findMany({
+  select: {
+    id: true,
+    name: true,
+    _count: {
+      select: { posts: true },  // post count per user
+    },
+  },
+});
+```
+
+* `_count` — returns count without loading related records.
+* Supports `where` inside: `_count: { select: { posts: { where: { status: 'PUBLISHED' } } } }`.
+
+## Select/Include with Pagination [#pagination]
+
+```ts
+const posts = await prisma.post.findMany({
+  skip: 20,
+  take: 10,
+  orderBy: { createdAt: 'desc' },
+  include: { author: true },
+});
+```
+
+* `skip`/`take` — offset pagination.
+* For cursor pagination: `cursor: { id: lastId }, take: 10`.
+
+## Type Safety [#type-safety]
+
+```ts
+// TypeScript infers exact return type
+const user = await prisma.user.findUnique({
+  where: { id: 1 },
+  select: { id: true, name: true, posts: { select: { title: true } } },
+});
+
+// user: { id: number; name: string; posts: { title: string }[] }
+```
+
+* Return type matches `select`/`include` structure exactly.
+* Autocomplete works in IDE.
+
+The next lesson covers updating and deleting: [Updating and Deleting Records](./m22-9).

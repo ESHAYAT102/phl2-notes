@@ -3,6 +3,95 @@ title: "Let Us Talk About O(log N)"
 description: "Lesson 4.7: Let Us Talk About O(log N)."
 ---
 
-# O(log n) [#olog-n]
+`O(log n)` describes work that grows with the number of times an input can be divided by a fixed factor. In binary search, each comparison removes roughly half of the remaining candidates. Doubling the input adds about one comparison; it does not halve the time taken by each step.
 
-O(log n) describes work that grows with the number of times an input can be divided by a fixed factor. In binary search, each comparison removes roughly half of the remaining candidates. Doubling the input adds about one comparison; it does not halve the time taken by each step.
+## The Logarithm Intuition [#intuition]
+
+`log₂(n)` = "How many times can you divide `n` by 2 before reaching 1?"
+
+| `n` | `log₂(n)` (approx) |
+| --- | --- |
+| 1 | 0 |
+| 2 | 1 |
+| 4 | 2 |
+| 8 | 3 |
+| 16 | 4 |
+| 1,024 | 10 |
+| 1,048,576 | 20 |
+| 1,000,000,000 | ~30 |
+
+Doubling `n` adds **1** to `log₂(n)`. A billion elements → only ~30 steps.
+
+## Binary Search: The Canonical `O(log n)` [#binary-search]
+
+**Precondition:** Array is **sorted**.
+
+```js title="binary-search.js"
+function binarySearch(arr, target) {
+  let left = 0;
+  let right = arr.length - 1;
+
+  while (left <= right) {
+    const mid = left + ((right - left) >> 1); // avoids overflow
+    const val = arr[mid];
+
+    if (val === target) return mid;
+    if (val < target) left = mid + 1;
+    else right = mid - 1;
+  }
+
+  return -1; // not found
+}
+
+const sorted = [2, 5, 8, 12, 16, 23, 38, 56, 72, 91];
+console.log(binarySearch(sorted, 23)); // 5
+console.log(binarySearch(sorted, 100)); // -1
+```
+
+Each iteration:
+1. Compute middle index.
+2. Compare middle value to target.
+3. Discard half the search space.
+
+**Why `O(log n)`:** The search space halves each step: `n → n/2 → n/4 → ... → 1`. Number of steps = `log₂(n)`.
+
+## Other `O(log n)` Algorithms [#other-log]
+
+| Algorithm | How it halves |
+| --- | --- |
+| **Balanced BST lookup** (AVL, Red-Black) | Tree height = `log n` |
+| **Heap insert/extract** | Path from leaf to root = `log n` |
+| **Finding power of two** | Bit manipulation / division |
+| **Exponentiation by squaring** | Exponent halves each step |
+
+## Logarithm Base Doesn't Matter in Big O [#base]
+
+`log₂(n)`, `log₁₀(n)`, `ln(n)` differ by a constant factor:
+
+```
+log₂(n) = log₁₀(n) / log₁₀(2) ≈ 3.32 * log₁₀(n)
+```
+
+Big O drops constant factors, so `O(log₂ n) = O(log₁₀ n) = O(log n)`.
+
+## When `O(log n)` Matters [#when-matters]
+
+| Data size | Linear `O(n)` | Logarithmic `O(log n)` |
+| --- | --- | --- |
+| 1,000 | 1,000 ops | ~10 ops |
+| 1,000,000 | 1,000,000 ops | ~20 ops |
+| 1,000,000,000 | 1,000,000,000 ops | ~30 ops |
+
+For large datasets, `O(log n)` is practically constant. The trade-off: binary search requires sorted data (maintaining sort is `O(n log n)` or `O(n)` insert).
+
+## Common Mistake: `O(log n)` on Unsorted Data [#mistake]
+
+```js
+// WRONG — binary search on unsorted array
+const index = binarySearch(unsortedArray, target);
+// Returns garbage or misses existing elements
+```
+
+Always verify the precondition. If data isn't sorted, sort first (`O(n log n)`) or use a hash-based structure (`Map`/`Set` → `O(1)` average).
+
+The next lesson visualizes selection sort: [Selection Sort Visualization](./m4-8).

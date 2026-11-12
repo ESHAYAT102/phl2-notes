@@ -5,4 +5,160 @@ description: "Lesson 28.5: Update User-Owned Posts."
 
 A user-owned update needs both a target record and an established owner identity. Restrict the editable fields so that changing content does not also change ownership or administrative properties.
 
-Letting the user edit their posts.
+## Updatable vs. Protected Fields [#updatable-fields]
+
+| Field | Updatable by owner? | Updatable by admin? |
+| --- | --- | --- |
+| `title`, `content`, `tags` | Yes | Yes |
+| `isFeatured` | No | Yes |
+| `status` | No (draft→published via separate flow) | Yes |
+| `authorId` | Never | Never |
+| `id`, `createdAt` | Never | Never |
+
+The owner edits content; the admin moderates visibility and features.
+
+## Validation Schema [#validation]
+
+```ts title="./src/modules/post/post.validation.ts"
+import { z } from "zod";
+
+export const updatePostSchema = z.object({
+  title: z.string().min(1).max(200).optional(),
+  content: z.string().min(1).optional(),
+  tags: z.array(z.string().max(50)).max(10).optional(),
+});
+
+export type UpdatePostInput = z.infer<typeof updatePostSchema>;
+```
+
+Only `title`, `content`, `tags` — all optional (partial update). `status` and `isFeatured` are excluded.
+
+## Service [#service]
+
+```ts title="./src/modules/post/post.service.ts"
+import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
+import { NotFoundError, ForbiddenError } from "@/common/errors";
+
+type UpdatePostParams = {
+  postId: string;
+  requesterId: string;
+  requesterRole: string;
+  input: UpdatePostInput;
+};
+
+const updatePost = async ({ postId, requesterId, requesterRole, input }: UpdatePostParams) => {
+  const isAdmin = requesterRole === "admin";
+
+  const post = await prisma.post.findUnique({
+    where: { id: postId },
+    select: { id: true, authorId: true, status: true },
+  });
+
+  if (!post) {
+    throw new NotFoundError("Post");
+  }
+
+  const isAuthor = post.authorId === requesterId;
+  if (!isAdmin && !isAuthor) {
+    throw new ForbiddenError("You can only update your own posts");
+  }
+
+  // Owner cannot change status; admin can (handled in separate admin endpoint)
+  if (!isAdmin && post.status === "PUBLISHED" && input.title) {
+    // Optional: prevent title change on published posts
+    // throw new ForbiddenError("Published posts cannot be retitled");
+  }
+
+  const updated = await prisma.post.update({
+    where: { id: postId },
+    data: input,
+    select: {
+      id: true,
+      title: true,
+      content: true,
+      tags: true,
+      isFeatured: true,
+      status: true,
+      authorId: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  return updated;
+};
+```
+
+* Ownership check: `authorId === requesterId || role === "admin"`.
+* `data: input` — only the validated fields from the schema are passed.
+* `select` — explicit fields prevent accidental exposure of relations.
+
+## Controller [#controller]
+
+```ts title="./src/modules/post/post.controller.ts"
+const updatePost = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const input = updatePostSchema.parse(req.body);
+
+    const requesterId = req.user!.id;
+    const requesterRole = req.user!.role;
+
+    const post = await postService.updatePost({
+      postId: id,
+      requesterId,
+      requesterRole,
+      input,
+    });
+
+    res.status(200).json(post);
+  } catch (err) {
+    if (err instanceof NotFoundError) {
+      return res.status(404).json({ error: err.message });
+    }
+    if (err instanceof ForbiddenError) {
+      return res.status(403).json({ error: err.message });
+    }
+    next(err);
+  }
+};
+```
+
+## Router [#router]
+
+```ts title="./src/modules/post/post.router.ts"
+router.patch("/:id", requireAuth, PostController.updatePost);
+// Admin status/feature endpoints are separate:
+router.patch("/:id/status", requireAuth, requireRole("admin"), PostController.updatePostStatus);
+router.patch("/:id/feature", requireAuth, requireRole("admin"), PostController.toggleFeatured);
+```
+
+Separate endpoints for admin-only fields keep the authorization logic obvious.
+
+## Testing [#testing]
+
+```bash title="terminal"
+# Owner updates content
+curl -X PATCH http://localhost:3000/api/posts/abc-123 \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"content":"Updated content"}'
+# 200
+
+# Owner tries to change status (not in schema) → ignored
+curl -X PATCH ... -d '{"status":"ARCHIVED"}'
+# 200 but status unchanged (not in update schema)
+
+# Admin updates status via admin endpoint
+curl -X PATCH http://localhost:3000/api/posts/abc-123/status \
+  -H "Content-Type: application/json" -b admin-cookies.txt \
+  -d '{"status":"ARCHIVED"}'
+
+# Other user → 403
+curl -X PATCH http://localhost:3000/api/posts/abc-123 \
+  -H "Content-Type: application/json" -b other-cookies.txt \
+  -d '{"content":"Hijack"}'
+# {"error":"You can only update your own posts"}
+```
+
+The next lesson covers admin-level post updates: [Role-Based Post Update Access](./m28-6).

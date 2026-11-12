@@ -5,4 +5,150 @@ description: "Lesson 29.1: Global Error Handling Middleware."
 
 Global error middleware translates application failures into a consistent HTTP response. Register it after the routes and keep the public response separate from the information recorded for diagnosis.
 
-Created a global error handler that tells what the error is and what's causing it.
+## Why a Global Handler [#why-global]
+
+Without it, every controller needs its own `try/catch` and error mapping. A global handler:
+
+* Centralizes status-code mapping (Zod → `400`, Prisma P2025 → `404`, etc.).
+* Ensures consistent JSON shape (`{ error, details? }`).
+* Logs the full error server-side while returning a safe message to the client.
+* Catches unhandled rejections from async middleware (Express 4 does not catch them automatically).
+
+## Middleware Signature [#signature]
+
+Express identifies error handlers by **four parameters**:
+
+```ts title="./src/middlewares/errorHandler.ts"
+import { Request, Response, NextFunction } from "express";
+import { ZodError } from "zod";
+import { Prisma } from "@prisma/client";
+import { NotFoundError, ForbiddenError, ConflictError } from "@/common/errors";
+
+export const errorHandler = (
+  err: Error,
+  _req: Request,
+  res: Response,
+  _next: NextFunction,
+) => {
+  // 1. Zod validation errors
+  if (err instanceof ZodError) {
+    return res.status(400).json({
+      error: "Validation failed",
+      details: err.errors.map(e => ({
+        path: e.path.join("."),
+        message: e.message,
+      })),
+    });
+  }
+
+  // 2. Application typed errors
+  if (err instanceof NotFoundError) {
+    return res.status(404).json({ error: err.message });
+  }
+  if (err instanceof ForbiddenError) {
+    return res.status(403).json({ error: err.message });
+  }
+  if (err instanceof ConflictError) {
+    return res.status(409).json({ error: err.message });
+  }
+
+  // 3. Prisma known request errors
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    switch (err.code) {
+      case "P2002": // Unique constraint violation
+        return res.status(409).json({ error: "Duplicate value", field: err.meta?.target });
+      case "P2025": // Record not found
+        return res.status(404).json({ error: "Resource not found" });
+      case "P2003": // Foreign key constraint
+        return res.status(400).json({ error: "Invalid reference", field: err.meta?.field_name });
+      default:
+        // Log unexpected Prisma codes
+        break;
+    }
+  }
+
+  // 4. Prisma validation errors (bad query shape)
+  if (err instanceof Prisma.PrismaClientValidationError) {
+    return res.status(400).json({ error: "Invalid query parameters" });
+  }
+
+  // 5. Prisma initialization/connection errors
+  if (err instanceof Prisma.PrismaClientInitializationError) {
+    console.error("Database connection failed:", err.message);
+    return res.status(503).json({ error: "Database unavailable" });
+  }
+  if (err instanceof Prisma.PrismaClientUnknownRequestError) {
+    console.error("Unknown database error:", err.message);
+    return res.status(500).json({ error: "Database error" });
+  }
+
+  // 6. Unknown errors — log fully, return generic message
+  console.error("Unhandled error:", err);
+  res.status(500).json({ error: "Internal server error" });
+};
+```
+
+Order matters: specific errors before generic ones. `Prisma.PrismaClientKnownRequestError` is checked before the base `Error` catch-all.
+
+## Registration [#registration]
+
+In `server.ts`, **after all routers**:
+
+```ts title="./src/server.ts"
+import { errorHandler } from "./middlewares/errorHandler";
+
+// ...routers...
+
+app.use((_req, res) => res.status(404).json({ error: "Not found" }));
+
+app.use(errorHandler); // last
+```
+
+* 404 handler before error handler — unmatched routes become `404`, not `500`.
+* Error handler last — catches everything that calls `next(err)`.
+
+## Async Middleware Wrapper [#async-wrapper]
+
+Express 4 does not catch promise rejections in async middleware. Wrap every async handler:
+
+```ts title="./src/common/asyncHandler.ts"
+import { Request, Response, NextFunction } from "express";
+
+export const asyncHandler = (fn: (req: Request, res: Response, next: NextFunction) => Promise<any>) =>
+  (req: Request, res: Response, next: NextFunction) => {
+    Promise.resolve(fn(req, res, next)).catch(next);
+  };
+```
+
+Usage:
+
+```ts title="./src/modules/post/post.controller.ts"
+import { asyncHandler } from "@/common/asyncHandler";
+
+router.get("/:id", asyncHandler(PostController.getPostById));
+```
+
+Or wrap in the controller itself (as shown in earlier lessons with explicit `try/catch` + `next(err)`).
+
+## Testing the Handler [#testing]
+
+```bash title="terminal"
+# Zod validation error
+curl -X POST http://localhost:3000/api/posts \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"title":""}'
+# 400 {"error":"Validation failed","details":[{"path":"title","message":"String must contain at least 1 character"}]}
+
+# Prisma unique constraint (duplicate email on sign-up)
+# → 409 {"error":"Duplicate value","field":["email"]}
+
+# Not found
+curl http://localhost:3000/api/posts/does-not-exist
+# 404 {"error":"Post not found"}
+
+# Unknown route
+curl http://localhost:3000/api/unknown
+# 404 {"error":"Not found"}
+```
+
+The next lessons cover each Prisma error category in detail: [Handling Prisma Client Validation Errors](./m29-2).

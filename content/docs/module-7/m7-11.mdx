@@ -3,19 +3,70 @@ title: "Module Summary"
 description: "Lesson 7.11: Module Summary."
 ---
 
-Review the following concepts:
+## Key Concepts [#key-concepts]
 
-* class properties
-* class methods
-* class parameters
-* access modifiers (encapsupation)
-* creating instances from a class
-* class inheritance
-* forwarding parameters with super()
-* type guard with `instanceof`
-* type guard with `in`
-* getter and setter
-* polumorphism
-* static classes
-* abstraction using `instance`
-* abstraction using `abstract class`
+| Topic | Description |
+| --- | --- |
+| **Class Properties** | `public`, `protected`, `private`, `readonly`, `#private` |
+| **Constructor** | `constructor(...)`; parameter properties `public x: number` |
+| **Methods** | Regular, `get`/`set` accessors, `static` |
+| **Inheritance** | `extends`, `super()`, method overriding |
+| **Abstract Classes** | `abstract class`, `abstract method` — contract + shared impl |
+| **Polymorphism** | Subclass used where parent expected; `instanceof` narrowing |
+| **Access Modifiers** | `public` (default), `protected` (subclass), `private` (class only) |
+| **Getters/Setters** | `get`/`set` — computed, validated, lazy |
+| **Static Members** | `static` — class-level, shared; factories, utilities |
+| **Accessors** | `get`/`set` — validation, computed, read-only |
+| **Type Guards** | `instanceof` (class), `in` (object), custom predicates |
+| **Static Members** | `static` properties/methods; factories, constants |
+| **Abstraction** | `abstract class`/`abstract method` — contract + partial impl |
+
+## Access Modifier Quick Reference [#modifiers-ref]
+
+| Modifier | Class | Subclass | External |
+| --- | --- | --- | --- |
+| `public` | Yes | Yes | Yes |
+| `protected` | Yes | Yes | No |
+| `private` | Yes | No | No |
+| `#private` | Yes | No | No |
+| `readonly` | Constructor only | No | No |
+
+## Polymorphism in Practice [#polymorphism]
+
+```ts
+abstract class Shape {
+  abstract area(): number;
+}
+
+class Circle extends Shape {
+  constructor(public r: number) { super(); }
+  area() { return Math.PI * this.r ** 2; }
+}
+
+class Square extends Shape {
+  constructor(public side: number) { super(); }
+  area() { return this.side ** 2; }
+}
+
+function printArea(shape: Shape) {
+  console.log(shape.area()); // polymorphic: correct method at runtime
+}
+
+printArea(new Circle(5));
+printArea(new Square(4));
+```
+
+## Module 7 Checklist [#checklist]
+
+- [ ] Define a class with `public`, `protected`, `private` fields
+- [ ] Use `readonly` for immutable config
+- [ ] Write a class with `get`/`set` accessors and validation
+- [ ] Create a subclass with `extends` and `super()`
+- [ ] Override a method and call `super.method()`
+- [ ] Define an `abstract class` with `abstract` method
+- [ ] Use `instanceof` for type narrowing
+- [ ] Write a `static` factory method
+- [ ] Use `static` block for complex initialization
+- [ ] Use `protected` for subclass-internal state
+
+This completes Module 7. The next module covers modules 8-9 (JS/TypeScript advanced topics).

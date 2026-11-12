@@ -5,4 +5,139 @@ description: "Lesson 27.7: Get Comments by Author ID."
 
 Filter comments by the author relation to retrieve one user's contributions. Use the intended author identifier and distinguish this lookup from an authenticated-user ownership restriction.
 
-Created a `get` API to fetch all the comments by a user.
+## Endpoint [#endpoint]
+
+`GET /api/users/:authorId/comments` — returns paginated comments by a specific author. This is a **profile** view, not a "my comments" view (which would use the session user's ID).
+
+## Visibility [#visibility]
+
+* **Admin** — sees all comments by the author (any status).
+* **Author themselves** — sees all their own comments (any status).
+* **Other users / guests** — sees only `status: "APPROVED"` comments by that author.
+
+The service receives the target `authorId` from params and the `viewerId`/`viewerRole` from the session (if any).
+
+## Service [#service]
+
+```ts title="./src/modules/comment/comment.service.ts"
+type GetAuthorCommentsParams = {
+  authorId: string;
+  page: number;
+  limit: number;
+  viewerId?: string;
+  viewerRole?: string;
+};
+
+const getAuthorComments = async (params: GetAuthorCommentsParams) => {
+  const { authorId, page, limit, viewerId, viewerRole } = params;
+  const isAdmin = viewerRole === "admin";
+  const isSelf = viewerId === authorId;
+
+  const where: Prisma.CommentWhereInput = { authorId };
+
+  if (!isAdmin && !isSelf) {
+    where.status = "APPROVED";
+  }
+  // Admin and self see all statuses (no status filter)
+
+  const [comments, total] = await Promise.all([
+    prisma.comment.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+      include: {
+        post: { select: { id: true, title: true } },
+        replies: {
+          where: isAdmin ? {} : { status: "APPROVED" },
+          orderBy: { createdAt: "asc" },
+          include: { author: { select: { id: true, name: true, image: true } } },
+        },
+      },
+    }),
+    prisma.comment.count({ where }),
+  ]);
+
+  return { comments, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+};
+```
+
+* `where.authorId` — the filter target.
+* `isSelf` — the authenticated user matches the target author.
+* `isAdmin` — admins bypass status filter.
+* Replies included with same visibility rules.
+
+## Controller [#controller]
+
+```ts title="./src/modules/comment/comment.controller.ts"
+const getAuthorComments = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { authorId } = req.params;
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+
+    const viewerId = req.user?.id;
+    const viewerRole = req.user?.role;
+
+    const result = await commentService.getAuthorComments({
+      authorId,
+      page,
+      limit,
+      viewerId,
+      viewerRole,
+    });
+
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+```
+
+## Router [#router]
+
+This route lives in a **user** router, not the comment router, because it's keyed by author:
+
+```ts title="./src/modules/user/user.router.ts"
+import { Router } from "express";
+import { UserController } from "./user.controller";
+import { requireAuth } from "@/middlewares/requireAuth";
+import { commentService } from "../comment/comment.service"; // or a UserController method
+
+const router = Router();
+
+// Public profile: comments by author
+router.get("/:authorId/comments", UserController.getAuthorComments);
+
+// "My comments" - uses session user
+router.get("/me/comments", requireAuth, async (req, res, next) => {
+  // Delegate to same service with viewerId = req.user.id, authorId = req.user.id
+});
+```
+
+## "My Comments" vs "Author Comments" [#my-vs-author]
+
+| Endpoint | Auth | Author ID source | Use case |
+| --- | --- | --- | --- |
+| `GET /api/users/:authorId/comments` | Optional | URL param | Public profile page |
+| `GET /api/users/me/comments` | Required | Session (`req.user.id`) | Private dashboard |
+
+Both can delegate to the same service function — the difference is only where `authorId` comes from and whether authentication is required.
+
+## Testing [#testing]
+
+```bash title="terminal"
+# Public view of author's approved comments
+curl "http://localhost:3000/api/users/user-456/comments"
+
+# Author sees own pending/rejected
+curl "http://localhost:3000/api/users/user-456/comments" -b cookies.txt
+
+# Admin sees all
+curl "http://localhost:3000/api/users/user-456/comments" -b admin-cookies.txt
+
+# My comments (requires auth)
+curl "http://localhost:3000/api/users/me/comments" -b cookies.txt
+```
+
+The next lesson covers deletion with ownership checks: [Delete Comment](./m27-8).

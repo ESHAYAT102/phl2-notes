@@ -5,4 +5,100 @@ description: "Lesson 25.7: Combining AND Conditions."
 
 AND combines conditions that must all hold for the same record. Build the filter from the supplied criteria so that omitted parameters do not accidentally become required conditions.
 
-Used AND conditions for better filtering.
+## The Composable WHERE Pattern [#composable-pattern]
+
+Every optional filter adds one clause to a single `where` object. Prisma combines them with `AND` implicitly:
+
+```ts title="./src/modules/post/post.service.ts"
+const where: Prisma.PostWhereInput = {};
+
+if (search) {
+  where.OR = [ /* ... */ ];
+}
+
+if (tags.length > 0) {
+  where.tags = { hasEvery: tags };
+}
+
+if (typeof isFeatured === "boolean") {
+  where.isFeatured = isFeatured;
+}
+
+if (status) {
+  where.status = status;
+}
+
+if (authorId) {
+  where.authorId = authorId;
+}
+
+// Prisma interprets this as: (search OR) AND (tags) AND (isFeatured) AND (status) AND (authorId)
+```
+
+Each `if` block only runs when the parameter is meaningfully present. An absent or empty parameter adds nothing, so it does not constrain the result.
+
+## Why Not `AND: []` Explicitly [#why-not-explicit-and]
+
+You *can* write:
+
+```ts
+where.AND = [
+  search ? { OR: [...] } : {},
+  tags.length > 0 ? { tags: { hasEvery: tags } } : {},
+  // ...
+].filter(Boolean);
+```
+
+But the object-shorthand style (`where.field = value`) is shorter, idiomatic, and produces the same SQL. Use explicit `AND` only when you need to group conditions that cannot be expressed as top-level fields (e.g., nested `OR` inside an `AND`).
+
+## Boolean Parameter Parsing [#boolean-parsing]
+
+`isFeatured` comes from the query string as `"true"`, `"false"`, or absent. The controller must distinguish three states:
+
+```ts title="./src/modules/post/post.controller.ts"
+const isFeatured = req.query.isFeatured
+  ? req.query.isFeatured === "true"
+    ? true
+    : req.query.isFeatured === "false"
+      ? false
+      : undefined
+  : undefined;
+```
+
+* `"true"` → `true` (filter: `isFeatured = true`)
+* `"false"` → `false` (filter: `isFeatured = false`)
+* anything else (including absent) → `undefined` (no filter)
+
+Without this three-way check, `"false"` would be truthy in JavaScript and become `true` — a common bug.
+
+## Enum Parameter Parsing [#enum-parsing]
+
+`status` is a Prisma enum (`DRAFT` | `PUBLISHED` | `ARCHIVED`):
+
+```ts title="./src/modules/post/post.controller.ts"
+const validStatus = ["DRAFT", "PUBLISHED", "ARCHIVED"] as const;
+const status = validStatus.includes(req.query.status as any)
+  ? (req.query.status as "DRAFT" | "PUBLISHED" | "ARCHIVED")
+  : undefined;
+```
+
+Reject unknown values instead of passing them to Prisma — Prisma would throw a client validation error, which is less clear than your own `400`.
+
+## Testing the Combined Filter [#testing]
+
+```bash title="terminal"
+# All filters together
+curl "http://localhost:3000/api/posts?search=react&tags=tutorial&isFeatured=true&status=PUBLISHED&authorId=<id>&page=1&limit=5"
+
+# Only boolean false (explicitly not featured)
+curl "http://localhost:3000/api/posts?isFeatured=false"
+
+# Invalid status → 400 (controller rejects)
+curl "http://localhost:3000/api/posts?status=INVALID"
+# {"error":"Invalid status value"}
+
+# Multiple pages
+curl "http://localhost:3000/api/posts?page=2&limit=3"
+```
+
+The controller is responsible for input validation and normalization; the service receives clean, typed parameters and builds the query. This separation keeps the service testable without HTTP. The next lesson covers edge cases with boolean filters: [Filtering Data using Boolean Fields](./m25-8).

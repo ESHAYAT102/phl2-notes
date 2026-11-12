@@ -3,59 +3,104 @@ title: "Static Members in TypeScript"
 description: "Lesson 7.7: Static Members in TypeScript."
 ---
 
-```ts
-class Count {
-  static number: number = 0;
+Static members belong to the class itself, not to instances. They are shared across all instances and accessed via the class name.
 
-  increment() {
-    return (Count.number += 1);
-  }
-
-  decrement() {
-    return (Count.number -= 1);
-  }
-
-  show() {
-    return Count.number;
-  }
-}
-
-const counter1 = new Count();
-
-counter1.increment();
-counter1.increment();
-counter1.increment();
-counter1.increment();
-
-console.log(counter1.show());
-
-const counter2 = new Count();
-
-counter2.increment();
-
-console.log(counter2.show());
-```
-
-A static member belongs to the class constructor rather than an individual instance. Access it through the class name; creating an instance is unnecessary.
+## Static Properties [#static-properties]
 
 ```ts
 class Counter {
-  static number: number = 0;
+  static count: number = 0;
 
-  static increment() {
-    return (Counter.number += 1);
+  constructor() {
+    Counter.count++;
   }
 
-  static decrement() {
-    return (Counter.number -= 1);
-  }
-
-  static show() {
-    return Counter.number;
+  static getCount(): number {
+    return Counter.count;
   }
 }
 
-Counter.increment();
+const a = new Counter();
+const b = new Counter();
+const c = new Counter();
+
+console.log(Counter.count);      // 3
+console.log(Counter.getCount()); // 3
 ```
 
-Using the methods without any instances require the access type to be `static`.
+* `static` — belongs to class, not instance.
+* Access via `ClassName.member`, not `this.member`.
+* Shared across all instances.
+
+## Static Methods [#static-methods]
+
+```ts
+class MathUtils {
+  static PI = 3.14159265359;
+
+  static circleArea(radius: number): number {
+    return MathUtils.PI * radius ** 2;
+  }
+}
+
+console.log(MathUtils.circleArea(5)); // 78.539...
+```
+
+* Called on class: `MathUtils.circleArea(5)`.
+* Cannot use `this` (no instance).
+* Useful for utilities, factories, constants.
+
+## Static vs Instance [#static-vs-instance]
+
+| Aspect | Static | Instance |
+| --- | --- | --- |
+| Access | `Class.method()` | `instance.method()` |
+| `this` | Class constructor | Instance |
+| Shared? | Yes (one per class) | No (per instance) |
+| Access `static` from instance | `Constructor.staticMember` | N/A |
+| Access instance from static | No (no `this`) | Yes |
+
+## Static Factory Pattern [#factory]
+
+```ts
+class User {
+  private constructor(
+    public readonly id: string,
+    public name: string
+  ) {}
+
+  static create(name: string): User {
+    return new User(crypto.randomUUID(), name);
+  }
+
+  static fromObject(obj: { name: string }): User {
+    return new User(crypto.randomUUID(), obj.name);
+  }
+}
+
+const user = User.create("Ada");
+// const u = new User("1", "Ada"); // Error: private constructor
+```
+
+* Private constructor + static factory = controlled instantiation.
+* Multiple factory methods for different creation paths.
+
+## Static Blocks (ES2022) [#static-blocks]
+
+```ts
+class Config {
+  static apiUrl: string;
+  static timeout: number;
+
+  static {
+    // Runs once when class is evaluated
+    Config.apiUrl = process.env.API_URL ?? "https://api.example.com";
+    Config.timeout = Number(process.env.TIMEOUT) || 5000;
+  }
+}
+```
+
+* Static initialization block runs once during class evaluation.
+* Useful for complex static initialization with error handling.
+
+The next lesson covers encapsulation: [Encapsulation, the Fourth Pillar of OOP](./m7-10).

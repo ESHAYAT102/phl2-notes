@@ -3,69 +3,88 @@ title: "Stateless vs Stateful"
 description: "Lesson 3.1: Stateless vs Stateful."
 ---
 
-# Why go for stateful approach [#why-go-for-stateful-approach]
+Stateful code retains information between operations. A counter, cache, or collection can use that retained state to make a later result depend on earlier operations. Stateless code computes its result solely from its inputs — same inputs always produce the same output.
 
-Stateful code retains information between operations. A counter, cache, or collection can use that retained state to make a later result depend on earlier operations.
-Example:
+## Stateless Function [#stateless]
 
-<CodeBlockTabs defaultValue="code">
-  <CodeBlockTabsList>
-    <CodeBlockTabsTrigger value="code">
-      code
-    </CodeBlockTabsTrigger>
+```js
+// Stateless — no memory between calls
+const add = (a, b) => a + b;
 
-    <CodeBlockTabsTrigger value="result">
-      result
-    </CodeBlockTabsTrigger>
-  </CodeBlockTabsList>
+console.log(add(2, 3)); // 5
+console.log(add(2, 3)); // 5 — always the same
+```
 
-  <CodeBlockTab value="code">
-    ```js
-    // Stateless
+* No internal state.
+* Pure: same inputs → same output.
+* Easy to test, memoize, and parallelize.
 
-    const counter = (amount) => {
-      let count = 0;
+## Stateful Object [#stateful]
 
-      count = count + amount;
+```js
+// Stateful — retains count between calls
+const counter = {
+  count: 0,
+  add(amount) {
+    this.count += amount;
+  },
+  get() {
+    return this.count;
+  },
+};
 
-      return count;
-    };
+counter.add(2);
+counter.add(3);
+console.log(counter.get()); // 5
+```
 
-    console.log(counter(3));
-    console.log(counter(2));
-    ```
+* `this.count` persists across method calls.
+* `counter.add(2); counter.add(3)` produces a different result than `counter.add(5)` — history matters.
 
-    ```js
-    // Stateful
+## Why State Exists [#why-state]
 
-    const counter = {
-      count: 0,
+State models real-world things that change over time:
 
-      add(amount) {
-        this.count = this.count + amount;
-      },
+| Domain | Stateful concept |
+| --- | --- |
+| UI | Form input, modal open/closed, current user |
+| Backend | Database connection pool, request rate limiter, session store |
+| Algorithms | Memoization cache, running totals, iterator position |
 
-      print() {
-        console.log(this.count);
-      },
-    };
+State is not bad — it's necessary. The key is **encapsulation**: keep state private and expose intentional operations.
 
-    counter.add(2);
-    counter.add(3);
+## Encapsulation with Closures [#closures]
 
-    counter.print();
-    ```
-  </CodeBlockTab>
+Before classes, JavaScript used closures to hide state:
 
-  <CodeBlockTab value="result">
-    ```js
-    2; // Stateless
-    ```
+```js
+function createCounter() {
+  let count = 0; // private — only accessible inside this function
+  return {
+    add(amount) { count += amount; },
+    get() { return count; },
+  };
+}
 
-    ```js
-    5; // Stateful
-    ```
-  </CodeBlockTab>
-</CodeBlockTabs>
+const c1 = createCounter();
+const c2 = createCounter(); // independent state
 
-For stateless, the output will not be 5. But for stateful, the output will be 5, because it stores the previous data/output.
+c1.add(5);
+console.log(c1.get()); // 5
+console.log(c2.get()); // 0 — separate instance
+```
+
+* `count` is in the closure scope — inaccessible from outside.
+* Each `createCounter()` call creates a new scope → independent state.
+
+## When to Choose Each [#when-to-choose]
+
+| Situation | Prefer |
+| --- | --- |
+| Pure computation, no history needed | Stateless function |
+| Multiple related operations on same data | Stateful object/class |
+| Need multiple independent instances | Class or factory function |
+| Simple one-off cache | Closure or `Map` module-level |
+| Complex lifecycle (init, update, destroy) | Class with explicit methods |
+
+The next lesson shows the class syntax for stateful objects: [Basic Class Constructor and Methods Refresher](./m3-2).

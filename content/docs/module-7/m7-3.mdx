@@ -3,21 +3,47 @@ title: "Type Guard using Typeof and In"
 description: "Lesson 7.3: Type Guard using Typeof and In."
 ---
 
+A union type (`string | number`) lets TypeScript accept either shape, but inside the function the compiler only knows it is *one of* them. A type guard is a runtime check that narrows the union so the correct operations become legal.
+
 # Type guard using typeof [#type-guard-using-typeof]
+
+`typeof` distinguishes the primitive types: `"string"`, `"number"`, `"boolean"`, `"undefined"`, `"function"`, `"symbol"`, `"bigint"`.
 
 ```ts
 type Alphanumeric = string | number;
 
 const add = (num1: Alphanumeric, num2: Alphanumeric) => {
   if (typeof num1 === "number" && typeof num2 === "number") {
+    // Inside this branch both are narrowed to number:
+    // arithmetic is allowed
     return num1 + num2;
   } else {
+    // Here at least one is string — only concatenation is safe
     return num1.toString() + num2.toString();
   }
+};
+
+console.log(add(5, 3));     // 8   (number)
+console.log(add("5", "3")); // "53" (string)
+```
+
+Without the `typeof` check, `num1 + num2` would be a compile error — `string | number` has no `+` that satisfies both.
+
+**Why both operands need checking:** narrowing `num1` to `number` says nothing about `num2`. Each operand narrows independently, so the guard must cover every operand the operation touches.
+
+```ts
+const bad = (a: Alphanumeric, b: Alphanumeric) => {
+  if (typeof a === "number") {
+    // return a + b; // ERROR: b is still string | number
+    return a + Number(b); // OK: b converted explicitly
+  }
+  return String(a) + String(b);
 };
 ```
 
 # Type guard using in [#type-guard-using-in]
+
+`typeof` cannot tell two object types apart — `typeof someObject` is always `"object"`. The `in` operator checks whether a property exists on the value, which is how you discriminate object unions:
 
 ```ts
 type normalUser = { name: string };
@@ -25,13 +51,41 @@ type adminUser = { name: string; role: "admin" };
 
 const getUserInfo = (user: normalUser | adminUser) => {
   if ("role" in user) {
-    console.log(`Bro's name is ${user.name} and bro is the final boss.`);
+    // user narrowed to adminUser — role is accessible
+    console.log(`${user.name} is the final boss (${user.role}).`);
   } else {
-    console.log(`Bro's name is ${user.name} and bro is lowkey an NPC.`);
+    // user narrowed to normalUser
+    console.log(`${user.name} is a regular user.`);
   }
 };
 
-getUserInfo({ name: "Apple" });
+getUserInfo({ name: "Apple" });            // Apple is a regular user.
+getUserInfo({ name: "Ada", role: "admin" }); // Ada is the final boss (admin).
 ```
 
-This method uses the `in` keyword in the condition.
+* `"role" in user` narrows to the member of the union that *has* `role`.
+* The check must be on a **literal** property name — `const key = "role"; key in user` does not narrow.
+
+# Which guard for which union [#choosing]
+
+| Union kind | Guard | Example |
+| --- | --- | --- |
+| Primitives | `typeof x === "string"` | `string \| number` |
+| Object variants | `"prop" in x` | `normalUser \| adminUser` |
+| String literal unions | `x === "a"` | `"on" \| "off"` |
+| Class instances | `x instanceof ClassName` | `Error \| Response` |
+| Discriminated unions | `x.kind === "a"` | `{ kind: "circle" } \| { kind: "square" }` |
+
+```ts
+// Discriminated union — usually the cleanest design
+type Shape =
+  | { kind: "circle"; radius: number }
+  | { kind: "square"; size: number };
+
+const area = (s: Shape): number =>
+  s.kind === "circle" ? Math.PI * s.radius ** 2 : s.size ** 2;
+```
+
+When you control the types, prefer a discriminant field (`kind`, `type`, `role`) — a single equality check narrows perfectly, with no `in` or `typeof` gymnastics.
+
+The next lesson covers [Type Guard using Instance Of](./m7-4).

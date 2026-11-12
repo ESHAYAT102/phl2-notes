@@ -1,40 +1,114 @@
 ---
-title: "For Loop Basics"
-description: "Lesson 64.6: For Loop Basics."
+title: "Break and Continue in Go"
+description: "Lesson 64.6: Break and Continue in Go."
 ---
 
-Go uses `for` for iteration. A three-part loop has an initializer, a condition, and a post statement:
+## `break` [#break]
+
+Exits the innermost `for`, `switch`, or `select`.
 
 ```go
-package main
-
-import "fmt"
-
-func projectHailMary(number int) {
-	fmt.Printf("%d Grace Rocky Save Stars\n", number)
+for i := 0; i < 10; i++ {
+    if i == 5 {
+        break // Exit loop
+    }
+    fmt.Println(i)
 }
+// Output: 0 1 2 3 4
+```
 
-func main() {
-	for i := 0; i < 10; i++ {
-		projectHailMary(i)
-	}
+### In `switch` [#break-switch]
+
+```go
+switch x {
+case 1:
+    fmt.Println("one")
+case 2:
+    fmt.Println("two")
+    break // Exits switch (redundant; no fallthrough by default)
 }
 ```
 
-A `range` loop iterates over a value supported by `range`. For an integer bound, it produces successive integer values:
+* Go `switch` doesn't fallthrough by default.
+* `break` in `switch` is rarely needed.
+
+### In `select` [#break-select]
 
 ```go
-package main
-
-import "fmt"
-
-func projectHailMary(number int) {
-	fmt.Printf("%d Grace Rocky Save Stars\n", number)
-}
-
-func main() {
-	for i := range [10]int{} {
-		projectHailMary(i)
-	}
+select {
+case msg := <-ch:
+    fmt.Println(msg)
+    break // Exits select
 }
 ```
+
+## `continue` [#continue]
+
+Skips to next iteration of innermost `for`.
+
+```go
+for i := 0; i < 10; i++ {
+    if i%2 != 0 {
+        continue // Skip odd numbers
+    }
+    fmt.Println(i)
+}
+// Output: 0 2 4 6 8
+```
+
+## Labels [#labels]
+
+Control flow for nested loops.
+
+```go
+Outer:
+for i := 0; i < 3; i++ {
+    for j := 0; j < 3; j++ {
+        if i == 1 && j == 1 {
+            break Outer // Breaks outer loop
+        }
+        fmt.Println(i, j)
+    }
+}
+// Output: (0,0) (0,1) (0,2) (1,0)
+```
+
+```go
+Outer:
+for i := 0; i < 3; i++ {
+    for j := 0; j < 3; j++ {
+        if i == 1 && j == 1 {
+            continue Outer // Continues outer loop
+        }
+        fmt.Println(i, j)
+    }
+}
+// Output: (0,0) (0,1) (0,2) (2,0) (2,1) (2,2)
+```
+
+* Label must be on `for`, `switch`, or `select`.
+* `break Label` exits labeled statement.
+* `continue Label` continues labeled `for` loop.
+
+## `goto` [#goto]
+
+```go
+func findTarget(arr []int, target int) int {
+    for i, v := range arr {
+        if v == target {
+            goto Found
+        }
+    }
+    return -1
+
+Found:
+    fmt.Println("Found at index", i)
+    return i
+}
+```
+
+* Rarely used; can make code hard to follow.
+* Useful for breaking out of deeply nested loops.
+* Label must be in same function.
+
+The next lesson covers `defer`: [Defer in Go](./m64-7).

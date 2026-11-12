@@ -3,28 +3,122 @@ title: "Constructor Functions"
 description: "Lesson 65.10: Constructor Functions."
 ---
 
-Constructor functions are a way to define structs in a more usable way.
+Go doesn't have constructors, but the convention is to provide a function that returns a new instance.
+
+## Basic Constructor [#basic]
 
 ```go
-package main
-
-import "fmt"
-
-type person struct {
-	name string
-	age  int
+type Person struct {
+    Name string
+    Age  int
 }
 
-func main() {
-	newPerson := func(name string, age int) person {
-		return person{
-			name: name,
-			age:  age,
-		}
-	}
+func NewPerson(name string, age int) *Person {
+    return &Person{
+        Name: name,
+        Age:  age,
+    }
+}
 
-	fmt.Println(newPerson("Michael Jackson", 51))
+p := NewPerson("Ada", 36)
+```
+
+* Returns pointer (`*Person`) for mutation and identity.
+* Name starts with `New` or `New<Type>`.
+
+## Validation [#validation]
+
+```go
+func NewPerson(name string, age int) (*Person, error) {
+    if name == "" {
+        return nil, errors.New("name required")
+    }
+    if age < 0 {
+        return nil, errors.New("age must be positive")
+    }
+    return &Person{Name: name, Age: age}, nil
+}
+
+p, err := NewPerson("Ada", 36)
+if err != nil {
+    // handle error
 }
 ```
 
-A constructor function can supply defaults and validate inputs before returning a struct value. Callers can still use a struct literal when the type permits it; the constructor is a convention, not a special language requirement.
+* Validate inputs, return error if invalid.
+* Return `(Type, error)` for fallible constructors.
+
+## Default Values [#defaults]
+
+```go
+func NewServer(addr string, opts ...Option) *Server {
+    s := &Server{
+        Addr:    addr,
+        Timeout: 5 * time.Second, // Default
+    }
+    for _, opt := range opts {
+        opt(s)
+    }
+    return s
+}
+
+// Functional options
+type Option func(*Server)
+
+func WithTimeout(t time.Duration) Option {
+    return func(s *Server) { s.Timeout = t }
+}
+
+s := NewServer(":8080", WithTimeout(10*time.Second))
+```
+
+* Functional options pattern for optional config.
+* Sensible defaults, override via options.
+
+## Multiple Constructors [#multiple]
+
+```go
+func NewUser(name, email string) *User {
+    return &User{Name: name, Email: email}
+}
+
+func NewAdmin(name, email string) *User {
+    u := NewUser(name, email)
+    u.Role = "admin"
+    return u
+}
+```
+
+* Different construction paths for different use cases.
+
+## Factory Pattern [#factory]
+
+```go
+type Shape interface { Area() float64 }
+
+func NewShape(kind string, params ...float64) (Shape, error) {
+    switch kind {
+    case "circle":
+        return &Circle{Radius: params[0]}, nil
+    case "rect":
+        return &Rect{Width: params[0], Height: params[1]}, nil
+    default:
+        return nil, fmt.Errorf("unknown shape: %s", kind)
+    }
+}
+```
+
+* Encapsulates type selection logic.
+* Returns interface for polymorphism.
+
+## When to Use [#when]
+
+| Scenario | Approach |
+| --- | --- |
+| Simple, no validation | Struct literal: `&T{...}` |
+| Validation needed | `NewType(...)` returning `(T, error)` |
+| Optional config | Functional options |
+| Multiple types | Factory function |
+| Complex init | Builder pattern |
+
+The next module covers Go concurrency: [Module 66: Concurrency in Go](../module-66/m66-0).

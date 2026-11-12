@@ -3,41 +3,117 @@ title: "Union and Intersection Types"
 description: "Lesson 5.11: Union and Intersection Types."
 ---
 
-# Union [#union]
+Union (`|`) and intersection (`&`) combine types in different ways. Union means "one of these"; intersection means "all of these simultaneously".
 
-Union means either this or that, basically the or pipe `|`.
-
-Example:
+## Union Types [#union]
 
 ```ts
-type roles = "admin" | "user";
+type Role = "admin" | "user" | "guest";
+
+let role: Role = "admin";
+role = "user";    // OK
+role = "owner";   // Error: Type '"owner"' not assignable to type 'Role'
 ```
 
-# Intersection [#intersection]
+* `A | B` — value is either `A` or `B` (or both).
+* Used for: string literals, nullable types, multiple possible shapes.
 
-An intersection, written with `&`, requires a value to satisfy both types. A union, written with `|`, allows either type; they describe different constraints.
+### Union of Objects [#union-objects]
 
 ```ts
-type Employee = {
-  id: string;
-  name: string;
-  phoneNo: string;
-};
+type Admin = { role: "admin"; permissions: string[] };
+type User = { role: "user"; profile: string };
 
-type Manager = {
-  designationg: string;
-  teamSize: number;
-};
+type Account = Admin | User;
+
+function handle(account: Account) {
+  if (account.role === "admin") {
+    console.log(account.permissions); // TypeScript knows it's Admin
+  } else {
+    console.log(account.profile);     // TypeScript knows it's User
+  }
+}
+```
+
+* **Discriminated union** — common property (`role`) narrows the type.
+* TypeScript narrows automatically in `if`/`switch`.
+
+### Narrowing Unions [#narrowing]
+
+```ts
+function print(value: string | number) {
+  if (typeof value === "string") {
+    console.log(value.toUpperCase()); // string
+  } else {
+    console.log(value.toFixed(2));    // number
+  }
+}
+```
+
+* Type guards: `typeof`, `instanceof`, `in`, `Array.isArray`, custom predicates.
+
+## Intersection Types [#intersection]
+
+```ts
+type Employee = { id: string; name: string; phone: string };
+type Manager = { designation: string; teamSize: number };
 
 type EmployeeManager = Employee & Manager;
 
-const ChowdhuryShaheb: EmployeeManager = {
-  id: "idCard",
-  name: "Chowdhury Shaheb",
-  phoneNo: "0198765432",
-  designationg: "manager",
+const shaheb: EmployeeManager = {
+  id: "id-1",
+  name: "Shaheb",
+  phone: "0198765432",
+  designation: "manager",
   teamSize: 20,
 };
-
-console.log(ChowdhuryShaheb);
 ```
+
+* `A & B` — value must satisfy **both** `A` and `B`.
+* Combines all properties (required from both sides).
+* Useful for: mixins, role composition, extending types.
+
+## Union vs Intersection [#comparison]
+
+| Aspect | Union (`|`) | Intersection (`&`) |
+| --- | --- | --- |
+| **Meaning** | A **or** B | A **and** B |
+| **Values** | Either type | Must be both |
+| **Properties** | Only common ones | All combined |
+| **Narrowing** | Type guards | Always all properties |
+
+```ts
+type A = { x: number };
+type B = { y: string };
+
+type Union = A | B;     // {x} OR {y}
+type Inter = A & B;     // {x, y}
+
+const u: Union = { x: 1 };        // OK
+const i: Inter = { x: 1, y: "hi" }; // OK (needs both)
+```
+
+## Practical Use Cases [#use-cases]
+
+| Scenario | Use |
+| --- | --- |
+| Nullable value | `string | null` |
+| Multiple literal options | `"pending" \| "success" \| "error"` |
+| Discriminated union (state machine) | `{ type: "loading" } \| { type: "success"; data: T } \| { type: "error"; message: string }` |
+| Role composition | `Employee & Manager` |
+| Mixin pattern | `Base & Timestamped & Serializable` |
+
+## Common Mistake: Union of Functions [#mistake]
+
+```ts
+// This is a union of function types (callable as either)
+type Handler = (() => void) | ((x: number) => void);
+
+// This is a function that accepts either (different!)
+type Handler2 = (x: void | number) => void;
+```
+
+* `(() => void) | (() => number)` — function returns void OR function returns number.
+* `() => void | number` — function returns void or number.
+
+The next lesson covers nullable, unknown, and never: [Nullable, Unknown and Never Type](./m5-13).

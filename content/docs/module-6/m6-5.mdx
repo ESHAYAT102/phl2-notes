@@ -3,16 +3,79 @@ title: "Generics with Function"
 description: "Lesson 6.5: Generics with Function."
 ---
 
-# Generics [#generics]
+Generic functions work with multiple types while preserving type safety. The type parameter is inferred from arguments or specified explicitly.
 
-## Code [#code]
-
-```ts
-const tupleArrayWithGeneric = <X, Y>(value1: X, value2: Y) => [value1, value2];
-```
-
-## Usage [#usage]
+## Generic Function Syntax [#syntax]
 
 ```ts
-const output = tupleArrayWithGeneric("apple", 32);
+// Generic arrow function
+const pair = <X, Y>(first: X, second: Y): [X, Y] => [first, second];
+
+// Usage - types inferred from arguments
+const result = pair("apple", 32); // [string, number]
+// result: [string, number]
+
+// Explicit type arguments
+const explicit = pair<string, boolean>("test", true);
 ```
+
+* `<X, Y>` after function name = type parameters.
+* TypeScript infers from arguments when possible.
+
+## Generic Function with Constraints [#constraints]
+
+```ts
+type Student = { id: number; name: string };
+
+// T must have at least id and name
+function addStudent<T extends Student>(info: T) {
+  return {
+    course: "Next Level Web Development",
+    ...info,
+  };
+}
+
+const result = addStudent({ id: 10, name: "Eshayat", age: 16 });
+// result: { course: "...", id: 10, name: "Eshayat", age: 16 }
+```
+
+* `extends` restricts type parameter to subtypes.
+* Allows accessing properties known to exist on the constraint.
+
+## Generic Function Returning Generic [#return]
+
+```ts
+function first<T>(arr: T[]): T | undefined {
+  return arr[0];
+}
+
+const firstNum = first([1, 2, 3]);     // number | undefined
+const firstStr = first(["a", "b", "c"]); // string | undefined
+```
+
+* Return type uses the type parameter.
+* Inference works from parameter types.
+
+## Generic Function with Multiple Type Parameters [#multi-param]
+
+```ts
+function merge<A, B>(a: A, b: B): A & B {
+  return { ...a, ...b };
+}
+
+const merged = merge({ name: "Ada" }, { age: 36 });
+// { name: string; age: number }
+```
+
+## Generic Arrow Function [#arrow]
+
+```ts
+const identity = <T>(value: T): T => value;
+const first = <T>(arr: T[]) => arr[0];
+const tuple = <X, Y>(x: X, y: Y) => [x, y] as const;
+```
+
+* Arrow functions: `<T>(param: T) => ...`
+* Works the same as regular functions.
+
+The next lesson covers generic constraints: [Generic Constraints in TypeScript](./m6-6).

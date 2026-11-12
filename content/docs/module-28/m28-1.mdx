@@ -5,4 +5,159 @@ description: "Lesson 28.1: Admin Comment Status Management."
 
 Comment-status management changes how a comment is treated by the application. Establish which roles may make that change and which status values the model permits.
 
-Created a function to let the admin chage the status of any comment. `[APPROVED | REJECTED]`
+The `Comment` model (from [Lesson 23.6](../module-23/m23-6)) has a `status` enum with three values:
+
+```prisma
+enum CommentStatus {
+  PENDING   // default; hidden from public, visible to author and admin
+  APPROVED  // visible to everyone
+  REJECTED  // hidden from public, visible to author and admin
+```
+
+Only administrators may change a comment's status. Authors see their own comments regardless of status, but cannot change the status themselves.
+
+## Endpoint [#endpoint]
+
+`PATCH /api/comments/:id/status` — admin-only, body: `{ "status": "APPROVED" | "REJECTED" }`.
+
+## Controller [#controller]
+
+```ts title="./src/modules/comment/comment.controller.ts"
+import { Request, Response, NextFunction } from "express";
+import { commentService } from "./comment.service";
+import { z } from "zod";
+
+const updateStatusSchema = z.object({
+  status: z.enum(["APPROVED", "REJECTED"]),
+});
+
+const updateCommentStatus = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user; // requireAuth + requireRole("admin") guarantees admin
+    if (!user || user.role !== "admin") {
+      return res.status(403).json({ error: "Admin access required" });
+    }
+
+    const { id } = req.params;
+    const { status } = updateStatusSchema.parse(req.body);
+
+    const comment = await commentService.updateCommentStatus({ commentId: id, status });
+
+    res.status(200).json(comment);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const CommentController = { updateCommentStatus, /* ... */ };
+```
+
+* `requireRole("admin")` middleware (from [Module 24](../module-24/m24-9)) runs before the controller, so `req.user.role === "admin"` is guaranteed. The explicit check is defense-in-depth.
+* Zod validates the status value — rejects anything other than `APPROVED` or `REJECTED` with `400`.
+
+## Service [#service]
+
+```ts title="./src/modules/comment/comment.service.ts"
+import { prisma } from "@/lib/prisma";
+
+type UpdateStatusParams = {
+  commentId: string;
+  status: "APPROVED" | "REJECTED";
+};
+
+const updateCommentStatus = async ({ commentId, status }: UpdateStatusParams) => {
+  const comment = await prisma.comment.findUnique({
+    where: { id: commentId },
+    select: { id: true, status: true },
+  });
+
+  if (!comment) {
+    throw new Error("COMMENT_NOT_FOUND");
+  }
+
+  // No-op if status unchanged (avoids unnecessary updatedAt change)
+  if (comment.status === status) {
+    return { ...comment, status, unchanged: true };
+  }
+
+  const updated = await prisma.comment.update({
+    where: { id: commentId },
+    data: { status },
+    select: {
+      id: true,
+      content: true,
+      status: true,
+      postId: true,
+      authorId: true,
+      parentId: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  return updated;
+};
+
+export const commentService = { updateCommentStatus, /* ... */ };
+```
+
+* `findUnique` first — verifies existence and reads current status.
+* Early return if status unchanged — avoids a write and keeps `updatedAt` stable (the "Fix" note in the original lesson).
+* `update` with `data: { status }` — only the status field changes.
+
+## Router [#router]
+
+```ts title="./src/modules/comment/comment.router.ts"
+import { Router } from "express";
+import { CommentController } from "./comment.controller";
+import { requireAuth } from "@/middlewares/requireAuth";
+import { requireRole } from "@/middlewares/requireRole";
+
+const router = Router({ mergeParams: true });
+
+// ...other routes...
+
+router.patch(
+  "/:id/status",
+  requireAuth,
+  requireRole("admin"),
+  CommentController.updateCommentStatus
+);
+
+export const commentRouter = router;
+```
+
+The `requireAuth` → `requireRole("admin")` chain ensures only authenticated admins reach the controller.
+
+## Testing [#testing]
+
+```bash title="terminal"
+# Admin approves a comment
+curl -X PATCH http://localhost:3000/api/posts/abc-123/comments/xyz-789/status \
+  -H "Content-Type: application/json" -b admin-cookies.txt \
+  -d '{"status":"APPROVED"}'
+# 200 with updated comment (status: "APPROVED")
+
+# Admin rejects a comment
+curl -X PATCH http://localhost:3000/api/posts/abc-123/comments/xyz-789/status \
+  -H "Content-Type: application/json" -b admin-cookies.txt \
+  -d '{"status":"REJECTED"}'
+
+# Non-admin → 403
+curl -X PATCH http://localhost:3000/api/posts/abc-123/comments/xyz-789/status \
+  -H "Content-Type: application/json" -b user-cookies.txt \
+  -d '{"status":"APPROVED"}'
+# {"error":"Admin access required"}
+
+# Invalid status → 400
+curl -X PATCH http://localhost:3000/api/posts/abc-123/comments/xyz-789/status \
+  -H "Content-Type: application/json" -b admin-cookies.txt \
+  -d '{"status":"PENDING"}'
+# {"error":"Invalid status value"}
+
+# Same status twice → returns unchanged: true, no DB write
+curl -X PATCH ... -d '{"status":"APPROVED"}'
+# {"id":"xyz-789","status":"APPROVED","unchanged":true}
+```
+
+The next lesson covers optimized status updates with error handling: [Optimized Comment Status Update with Error Handling](./m28-2).

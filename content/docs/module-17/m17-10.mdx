@@ -3,22 +3,93 @@ title: "Insert Without Column Names"
 description: "Lesson 17.10: Insert Without Column Names."
 ---
 
-An INSERT without a column list depends on the table definition and column order. An explicit column list makes the relationship between each supplied value and its destination easier to review.
+An `INSERT` without a column list depends on the table definition and column order. An explicit column list makes the relationship between each supplied value and its destination easier to review.
 
+## The Syntax [#syntax]
+
+```sql
+INSERT INTO table_name
+VALUES (val1, val2, val3, ...);
 ```
-create table users (
- id serial,
- username varchar(50) not null,
- email varchar(100) not null,
- age smallint check (age > 13),
- isActive boolean default false,
- primary key(id),
- unique(username, email)
-);
 
-insert into
- users (username, email, age)
+* **Must provide a value for every column** in the table's defined order.
+* Includes auto-generated columns (`SERIAL`, `IDENTITY`) — you must supply a value or use `DEFAULT`.
 
-values
- ('Eshayat', 'hello@eshayat.com', 16);
+## Why It's Fragile [#fragile]
+
+```sql
+-- Current table: id, username, email, age, is_active
+INSERT INTO users
+VALUES (1, 'eshayat', 'hello@eshayat.com', 16, true);
 ```
+
+### What Breaks It [#what-breaks]
+
+| Change | Effect |
+| --- | --- |
+| `ALTER TABLE ADD COLUMN phone VARCHAR(20);` | Insert fails — missing value for new column. |
+| `ALTER TABLE DROP COLUMN age;` | Insert fails — wrong number of columns. |
+| `ALTER TABLE ... ALTER COLUMN age TYPE INTEGER;` | May succeed but wrong value goes to wrong column. |
+| Column reorder (recreate table) | Values map to wrong columns silently. |
+
+### Silent Data Corruption [#silent-corruption]
+
+```sql
+-- Table: id, name, email, age
+INSERT INTO users VALUES (1, 'Ada', 'ada@ex.com', 25);
+
+-- Later: ALTER TABLE ADD COLUMN phone VARCHAR(20) AFTER name;
+-- Table now: id, name, phone, email, age
+-- Next insert without columns:
+INSERT INTO users VALUES (2, 'Alan', 'alan@ex.com', 30);
+-- id=2, name='Alan', phone='alan@ex.com', email=30, age=NULL  -- CORRUPT!
+```
+
+The email got the age value, age became NULL. No error — just wrong data.
+
+## When It's Acceptable [#acceptable]
+
+* **Ad-hoc, throwaway scripts** — one-time data load, table won't change.
+* **Testing** — quick `INSERT` in `psql` during development.
+* **`COPY` with no header** — `COPY table FROM stdin;` implies column order.
+
+## Best Practice: Always List Columns [#best-practice]
+
+```sql
+-- Good: explicit, self-documenting, schema-change resilient
+INSERT INTO users (username, email, age)
+VALUES ('eshayat', 'hello@eshayat.com', 16);
+
+-- Good: multi-row with columns
+INSERT INTO users (username, email, age)
+VALUES
+  ('mizan', 'mizan@ex.com', 29),
+  ('rahman', 'rahman@ex.com', 28);
+```
+
+* **Column order independent** — add/drop columns without breaking inserts.
+* **Self-documenting** — reader sees which value maps to which column.
+* **Omitted columns** get defaults or `NULL` (if nullable).
+
+## `DEFAULT` Keyword [#default-keyword]
+
+If you must omit columns but want explicit default for one:
+
+```sql
+INSERT INTO users (username, email, age, is_active)
+VALUES ('test', 'test@ex.com', 20, DEFAULT);
+```
+
+* `DEFAULT` uses the column's default expression.
+* Only works with explicit column list.
+
+## Summary [#summary]
+
+| Approach | Pros | Cons |
+| --- | --- | --- |
+| **Explicit columns** | Safe, readable, maintainable | Slightly more verbose |
+| **No columns** | Concise for one-offs | Breaks on schema changes; silent corruption risk |
+
+**Rule:** In application code, migrations, and any reusable script — **always use explicit column lists**.
+
+This completes Module 17. The next module covers DML (SELECT, UPDATE, DELETE): [Module 18: SELECT, WHERE, JOIN](../module-18/m18-0).

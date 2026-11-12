@@ -3,13 +3,77 @@ title: "What Is PostgreSQL?"
 description: "Lesson 16.8: What Is PostgreSQL."
 ---
 
-PostgreSQL is a relational database system. It stores data in tables and provides SQL queries, constraints, and transactions for reading and changing that data.
+PostgreSQL (often "Postgres") is an open-source, object-relational database system. It extends the relational model with advanced data types, indexing methods, and extensibility while maintaining full SQL compliance and ACID guarantees.
 
-PostgreSQL:
+## Key Characteristics [#characteristics]
 
-* Open source
-* Scalability
-* Modern
-* Advanced Data Types
-* ACID Compliant
-* Indexing
+| Feature | Description |
+| --- | --- |
+| **Open source** | PostgreSQL License (MIT-like); no vendor lock-in. |
+| **ACID compliant** | Full transaction support with MVCC (no read locks). |
+| **Extensible** | Custom types, operators, functions, index methods, languages (PL/pgSQL, PL/Python, etc.). |
+| **Advanced types** | JSON/JSONB, arrays, ranges, UUID, geometric, network, full-text search vectors. |
+| **Indexing** | B-tree, Hash, GiST, SP-GiST, GIN, BRIN; partial, expression, covering indexes. |
+| **Scalability** | Partitioning, parallel query, logical replication, read replicas. |
+| **Standards** | SQL:2016 core compliance; window functions, CTEs, lateral joins. |
+
+## Why PostgreSQL [#why-postgres]
+
+| Use Case | Why Postgres |
+| --- | --- |
+| General-purpose web apps | Mature, stable, well-supported by ORMs (Prisma, Sequelize, SQLAlchemy). |
+| Analytics / OLAP | Columnar storage via `cstore_fdw`, parallel query, parallel vacuum. |
+| Geospatial | PostGIS extension — industry standard for GIS. |
+| Document storage | JSONB with GIN indexes — hybrid relational/document. |
+| Time-series | `timescaledb` extension; native partitioning. |
+| Full-text search | Built-in `tsvector`/`tsquery`; no separate Elasticsearch needed for moderate loads. |
+
+## Architecture [#architecture]
+
+* **Process-based** — each connection gets a backend process (not threads). Uses shared memory for buffers, WAL, locks.
+* **WAL (Write-Ahead Log)** — durability; every change logged before applied to data files.
+* **MVCC** — readers never block writers; writers never block readers. Snapshots via transaction IDs.
+* **Background processes** — autovacuum, checkpointer, writer, stats collector, logical replication launcher.
+
+## Installing [#installing]
+
+| Platform | Command |
+| --- | --- |
+| **macOS** | `brew install postgresql@16 && brew services start postgresql@16` |
+| **Ubuntu/Debian** | `sudo apt install postgresql-16 postgresql-client-16` |
+| **Arch** | `sudo pacman -S postgresql && sudo -u postgres initdb -D /var/lib/postgres/data` |
+| **Docker** | `docker run -d --name pg -e POSTGRES_PASSWORD=pass -p 5432:5432 postgres:16` |
+| **Windows** | Download installer from postgresql.org |
+
+## First Steps [#first-steps]
+
+```bash
+# Connect as default superuser
+sudo -u postgres psql
+
+# Or if using Docker/non-system install
+psql -h localhost -U postgres
+
+# Inside psql:
+\l              -- list databases
+\c dbname       -- connect to database
+\dt             -- list tables
+\d tablename    -- describe table
+\du             -- list users
+\q              -- quit
+```
+
+## Creating a Database and User [#creating-db]
+
+```sql
+-- Inside psql as postgres superuser:
+CREATE DATABASE blog_db;
+CREATE USER blog_user WITH ENCRYPTED PASSWORD 'secure_password';
+GRANT ALL PRIVILEGES ON DATABASE blog_db TO blog_user;
+
+-- Connect to the new DB and grant schema privileges:
+\c blog_db
+GRANT ALL ON SCHEMA public TO blog_user;
+```
+
+The next lesson covers `psql` CLI basics: [Install PostgreSQL and Explore psql CLI](./m16-9).

@@ -3,10 +3,78 @@ title: "Deleting Data"
 description: "Lesson 19.4: Deleting Data."
 ---
 
-DELETE removes rows selected by WHERE. Without that filter, every row in the target table is eligible for deletion; the statement does not merely remove the first match.
+`DELETE` removes rows selected by `WHERE`. Without that filter, every row in the target table is eligible for deletion; the statement does not merely remove the first match.
 
-The delete command can destroy the whole table if a proper condition is not given, so be careful.
+## Syntax [#syntax]
 
 ```sql
-delete from users where u_id = 8
+DELETE FROM table_name
+WHERE condition;
 ```
+
+* **`WHERE`** — filters which rows to delete. **Never omit** unless you intend to truncate the table.
+
+## Single Row [#single-row]
+
+```sql
+DELETE FROM users
+WHERE id = '550e8400-e29b-41d4-a716-446655440000';
+```
+
+## Multiple Rows [#multiple-rows]
+
+```sql
+-- By condition
+DELETE FROM users
+WHERE is_active = false AND last_login < NOW() - INTERVAL '1 year';
+
+-- By ID list
+DELETE FROM users
+WHERE id IN ('id1', 'id2', 'id3');
+```
+
+## With RETURNING [#returning]
+
+```sql
+DELETE FROM users
+WHERE is_active = false
+RETURNING id, name, email;
+```
+
+* Shows exactly what was deleted.
+* Useful for audit logs or confirming the right rows.
+
+## Safety [#safety]
+
+```sql
+-- 1. Preview first
+SELECT * FROM users WHERE is_active = false;
+
+-- 2. Soft delete alternative (add deleted_at column)
+UPDATE users SET deleted_at = NOW() WHERE is_active = false;
+
+-- 3. Foreign key behavior
+-- ON DELETE CASCADE: children deleted automatically
+-- ON DELETE RESTRICT: blocks if children exist (default)
+-- ON DELETE SET NULL: orphans children (FK must be nullable)
+```
+
+## `TRUNCATE` vs `DELETE` [#truncate-vs-delete]
+
+| Aspect | `DELETE` | `TRUNCATE` |
+| --- | --- | --- |
+| `WHERE` clause | Yes | No |
+| Triggers | Fires | No |
+| Identity/sequence | Not reset | Resets |
+| Speed | Slower (row-by-row) | Faster (metadata only) |
+| Rollback | Yes (in transaction) | Yes (in transaction) |
+
+```sql
+-- Fast full-table clear
+TRUNCATE TABLE users RESTART IDENTITY CASCADE;
+```
+
+* `RESTART IDENTITY` — resets sequences (e.g., `SERIAL`/`IDENTITY`).
+* `CASCADE` — truncates dependent tables too.
+
+The next lesson covers `GROUP BY`: [GROUP BY Explained](./m19-5).

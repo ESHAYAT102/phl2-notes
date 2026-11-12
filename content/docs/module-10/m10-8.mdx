@@ -3,42 +3,85 @@ title: "Hashing Data with the crypto Module"
 description: "Lesson 10.8: Hashing Data with the crypto Module."
 ---
 
-Hashing maps input bytes to a digest. A hash is not encryption: it is not intended to be decrypted back into the original input. Compare the digests produced for identical inputs and for an input with one changed character.
+Hashing maps input bytes to a fixed-size digest. A hash is **not encryption**: it is not intended to be decrypted back into the original input. The same input always produces the same digest; a tiny change produces a completely different digest.
 
-<CodeBlockTabs defaultValue="sha256">
-  <CodeBlockTabsList>
-    <CodeBlockTabsTrigger value="sha256">
-      sha256
-    </CodeBlockTabsTrigger>
+## Hash Functions [#hash-functions]
 
-    <CodeBlockTabsTrigger value="sha512">
-      sha512
-    </CodeBlockTabsTrigger>
-  </CodeBlockTabsList>
+```js title="hashing.js"
+import crypto from "crypto";
 
-  <CodeBlockTab value="sha256">
-    ```js
-    const crypto = require("crypto");
+const algorithms = ["sha256", "sha512", "sha3-256", "md5"]; // md5 is broken for security
 
-    const sha256hash = crypto
-      .createHash("sha256")
-      .update("password123")
-      .digest("hex");
+for (const algo of algorithms) {
+  const hash = crypto.createHash(algo)
+    .update("password123")
+    .digest("hex");
+  console.log(`${algo}: ${hash}`);
+}
+```
 
-    console.log("Input: password123\nSHA256:", sha256hash);
-    ```
-  </CodeBlockTab>
+* `crypto.createHash(algorithm)` — creates a Hash object.
+* `.update(data)` — feeds data (string, Buffer, TypedArray). Can be called multiple times for streaming.
+* `.digest(encoding)` — finalizes and returns digest. Encodings: `"hex"`, `"base64"`, `"base64url"`, or Buffer (no argument).
 
-  <CodeBlockTab value="sha512">
-    ```js
-    const crypto = require("crypto");
+## Common Algorithms [#algorithms]
 
-    const sha512hash = crypto
-      .createHash("sha512")
-      .update("password123")
-      .digest("hex");
+| Algorithm | Digest size | Security | Use case |
+| --- | --- | --- | --- |
+| `sha256` | 256-bit (64 hex) | Strong | General purpose, password hashing (with salt) |
+| `sha512` | 512-bit (128 hex) | Strong | When longer digest needed |
+| `sha3-256` | 256-bit | Strong (newer) | Modern applications |
+| `md5` | 128-bit | **Broken** | Checksums only, never for security |
+| `sha1` | 160-bit | **Deprecated** | Git commits, legacy only |
 
-    console.log("Input: password123\nSHA256:", sha512hash);
-    ```
-  </CodeBlockTab>
-</CodeBlockTabs>
+## Verifying Integrity [#verifying]
+
+```js
+function hash(data) {
+  return crypto.createHash("sha256").update(data).digest("hex");
+}
+
+const original = "important-data";
+const digest = hash(original);
+
+// Later: verify data hasn't changed
+const received = "important-data"; // from network, disk, etc.
+if (hash(received) === digest) {
+  console.log("Integrity OK");
+} else {
+  console.log("Data corrupted or tampered");
+}
+```
+
+## Password Hashing: Hash ≠ Password Storage [#passwords]
+
+**Never store raw hashes of passwords.** Use a dedicated password hashing function (bcrypt, scrypt, Argon2) that is:
+* **Slow** — deliberately expensive to compute.
+* **Salted** — unique random salt per password prevents rainbow tables.
+* **Configurable** — cost factor increases over time.
+
+```js
+// WRONG — fast hash, no salt
+const badHash = crypto.createHash("sha256").update(password).digest("hex");
+
+// CORRECT — use bcrypt (install: npm i bcrypt)
+import bcrypt from "bcrypt";
+const hash = await bcrypt.hash(password, 12); // cost factor 12
+const valid = await bcrypt.compare(password, hash);
+```
+
+The `crypto` module is for data integrity, not password storage.
+
+## HMAC: Keyed Hash [#hmac]
+
+When you need to verify both integrity **and** authenticity (sender has the secret key):
+
+```js
+const secret = process.env.HMAC_SECRET; // 32+ random bytes
+const hmac = crypto.createHmac("sha256", secret)
+  .update(message)
+  .digest("hex");
+// Sender and receiver both compute HMAC; only one with secret can produce valid tag
+```
+
+The next lesson covers configuration with dotenv: [Using dotenv with Configuration](../module-10/m10-10).

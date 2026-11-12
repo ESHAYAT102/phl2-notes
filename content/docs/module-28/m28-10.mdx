@@ -1,12 +1,124 @@
 ---
 title: "Multi-File Schema Architecture"
-description: "Lesson 28.10: Multi-File Schema Architecture."
+description: "Lesson 28-10: Multi-File Schema Architecture."
 ---
 
 Split a large Prisma schema into files by responsibility while keeping its relations coherent. The client and migration tooling must still operate on the intended complete schema.
 
-You can store different schemas in different files with different naming. Example:
+## Why Split the Schema [#why-split]
 
-* Posts - post.prisma
-* Comments - comment.prisma
-* Authentication - auth.prisma
+A single `schema.prisma` grows as the application adds models. Splitting it:
+
+* Keeps related models together (posts with comments, users with auth).
+* Reduces merge conflicts when multiple developers edit different domains.
+* Makes the schema readable — each file fits on one screen.
+
+## File Layout [#file-layout]
+
+```text
+prisma/
+├── schema.prisma          # entry point; includes the others
+├── post.prisma            # Post, PostStatus
+├── comment.prisma         # Comment, CommentStatus
+├── user.prisma            # User extensions (role, bio)
+└── enums.prisma           # shared enums (optional)
+```
+
+## Entry Point [#entry-point]
+
+`schema.prisma` uses the `generator` and `datasource` blocks, then includes the rest:
+
+```prisma title="prisma/schema.prisma"
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Include domain schemas
+// The order does not matter; Prisma merges all models.
+include "post.prisma"
+include "comment.prisma"
+include "user.prisma"
+```
+
+* `include` is a Prisma-specific directive (not standard Prisma — it requires a community tool or a custom script). The standard approach is to keep one `schema.prisma` and organize with comments, or use a build step that concatenates files.
+* **Standard Prisma (as of 2024)** does not support `include`. The practical pattern is a single `schema.prisma` with clear section headers, or a script that concatenates `*.prisma` files before `prisma generate`.
+
+## Concatenation Script (If You Want Multiple Files) [#concat-script]
+
+```ts title="./scripts/concat-prisma.ts"
+import { readFileSync, writeFileSync, readdirSync } from "fs";
+import { join } from "path";
+
+const prismaDir = join(__dirname, "../prisma");
+const files = ["post.prisma", "comment.prisma", "user.prisma", "enums.prisma"]
+  .map(f => readFileSync(join(prismaDir, f), "utf8"))
+  .join("\n\n");
+
+const header = `generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+`;
+
+writeFileSync(join(prismaDir, "schema.prisma"), header + files);
+```
+
+Add to `package.json`:
+
+```json
+{
+  "scripts": {
+    "prisma:generate": "tsx scripts/concat-prisma.ts && prisma generate",
+    "prisma:migrate": "tsx scripts/concat-prisma.ts && prisma migrate dev"
+  }
+}
+```
+
+Now `bun run prisma:generate` concatenates then generates.
+
+## Model References Across Files [#cross-file-refs]
+
+Prisma resolves relations by model name, not file location. As long as every model is included in the final `schema.prisma`, references work:
+
+```prisma title="prisma/post.prisma"
+model Post {
+  id        String   @id @default(uuid())
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments  Comment[]
+  // ...
+}
+```
+
+```prisma title="prisma/user.prisma"
+model User {
+  id      String  @id @default(uuid())
+  posts   Post[]
+  comments Comment[]
+  // ...Better Auth fields...
+}
+```
+
+`User` is defined in `user.prisma`; `Post` references it in `post.prisma`. The concatenated schema contains both, so the relation validates.
+
+## Migrations Work the Same [#migrations]
+
+`prisma migrate dev` reads the generated `schema.prisma` (after concatenation). The migration history is unchanged — Prisma sees one schema. The file split is purely a developer ergonomics choice.
+
+## When Not to Split [#when-not-to-split]
+
+* Small schemas (less than 20 models) — one file is simpler.
+* Team unfamiliar with the concat step — adds cognitive load.
+* CI/CD that runs `prisma generate` directly — must add the concat step there too.
+
+The blog application schema is small enough that a single well-organized `schema.prisma` with comment sections is fine. Multi-file is shown for reference when the project grows.

@@ -3,20 +3,72 @@ title: "Why Do We Even Need Data Structures?"
 description: "Lesson 1.3: Why Do We Even Need Data Structures."
 ---
 
-# Data Structures [#data-structures]
+JavaScript includes several built-in ways to organize data. Choosing the right one makes code clearer and often faster — not because of micro-optimizations, but because the structure matches the access pattern.
 
-## Common JavaScript data structures [#common-javascript-data-structures]
+## The Four Built-Ins [#four-built-ins]
 
-JavaScript includes several built-in ways to organize data:
+| Structure | Primary access pattern | When to reach for it |
+| --- | --- | --- |
+| **Array** | Ordered, indexed, duplicates allowed | Sequential processing, stacks/queues, small lists |
+| **Object** | String-keyed lookup | Fixed-shape records, configs, JSON serialization |
+| **Map** | Any-key lookup, insertion order preserved | Dynamic keys, frequent add/delete, need iteration order |
+| **Set** | Unique values, membership test | Deduplication, "have I seen this?", intersection/union |
 
-* Array
-* Object
-* Set
-* Map
+## Why It Matters [#why-it-matters]
 
-## Why data structures matter [#why-data-structures-matter]
+Consider "remove duplicates from an array":
 
-Each structure supports a different access pattern. Arrays are useful for ordered
-collections, objects and maps associate keys with values, and sets store unique
-values. Choosing the right structure makes code clearer and can improve its
-performance.
+```js
+// Using Array.filter + indexOf — O(n²)
+function dedupeArray(arr) {
+  return arr.filter((v, i) => arr.indexOf(v) === i);
+}
+
+// Using Set — O(n)
+function dedupeSet(arr) {
+  return [...new Set(arr)];
+}
+```
+
+Both produce the same output. The `Set` version:
+* Is shorter and self-documenting ("unique values").
+* Runs in linear time because `Set.has`/`add` are `O(1)` average.
+* Uses `O(n)` extra space — same as the filter version's implicit work.
+
+The difference is not cleverness; it is matching the **access pattern** ("have I seen this?") to the structure designed for it.
+
+## Access Pattern Cheat Sheet [#cheat-sheet]
+
+| Need | Use |
+| --- | --- |
+| "Get the 5th item" | Array (index) |
+| "Get item by ID" | Map or Object |
+| "Add/remove frequently at ends" | Array (`push`/`pop`) or Map/Set |
+| "Add/remove frequently in middle" | Map/Set (Array `splice` is O(n)) |
+| "Keep only unique values" | Set |
+| "Count occurrences" | Map (`key → count`) |
+| "Preserve insertion order, any key type" | Map |
+| "Serialize to JSON" | Object or Array (Map/Set need conversion) |
+
+## Iteration Behavior [#iteration]
+
+```js
+const arr = [1, 2, 3];
+const obj = { a: 1, b: 2 };
+const map = new Map([["a", 1], ["b", 2]]);
+const set = new Set([1, 2, 3]);
+
+for (const v of arr) console.log(v);        // 1, 2, 3
+for (const [k, v] of Object.entries(obj)) ... // "a", 1 ...
+for (const [k, v] of map) console.log(k, v); // "a", 1 ...
+for (const v of set) console.log(v);         // 1, 2, 3
+```
+
+* `Map` and `Set` iterate in **insertion order**.
+* `Object` property order is well-defined but differs: integer keys first (ascending), then string keys (insertion order), then symbols.
+
+## When Not to Overthink [#when-not-to-overthink]
+
+For small data (< 100 items), the complexity difference rarely matters in practice. Choose the structure that makes the code *readable*. Premature optimization toward `Map`/`Set` for tiny arrays adds noise. The habit to build is: **recognize the access pattern, then choose**.
+
+The next lesson defines what an algorithm is: [What Is an Algorithm, Really?](./m1-4).

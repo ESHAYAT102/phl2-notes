@@ -3,10 +3,115 @@ title: "Procedure Example 1 and 2"
 description: "Lesson 20.6: Procedure Example 1 and 2."
 ---
 
-Procedure is like functions but there are a few differences:
+A procedure is like a function but with key differences: it is executed with `CALL`, does not return a value, and can contain transaction control statements.
 
-* Procedure is executed with `call`
-* Procedure doesn't return a value
-* The variables needed are defined in a block named `declare`
-* The code inside the procedure function should be wrapped inside `begin` and `end`, this whole thing will also be wrapped in dollar signs
-* The `declare` block is defined inside the dollar signs
+## Procedure vs Function [#differences]
+
+| Aspect | Function | Procedure |
+| --- | --- | --- |
+| **Invocation** | `SELECT func(...)` | `CALL proc(...)` |
+| **Return value** | Scalar, set, or table | None (`VOID`) |
+| **Transaction control** | No | Yes (`COMMIT`/`ROLLBACK`) |
+| **Use in query** | Yes | No |
+
+## Creating a Procedure [#creating]
+
+```sql
+CREATE PROCEDURE transfer_funds(
+  p_from_id INT,
+  p_to_id INT,
+  p_amount NUMERIC
+)
+LANGUAGE PLPGSQL
+AS $$
+DECLARE
+  v_from_balance NUMERIC;
+  v_to_balance NUMERIC;
+BEGIN
+  -- Lock rows to prevent race conditions
+  SELECT balance INTO v_from_balance
+  FROM accounts WHERE id = p_from_id FOR UPDATE;
+  
+  SELECT balance INTO v_to_balance
+  FROM accounts WHERE id = p_to_id FOR UPDATE;
+  
+  -- Check sufficient funds
+  IF v_from_balance < p_amount THEN
+    RAISE EXCEPTION 'Insufficient funds: % < %', v_from_balance, p_amount;
+  END IF;
+  
+  -- Transfer
+  UPDATE accounts SET balance = balance - p_amount WHERE id = p_from_id;
+  UPDATE accounts SET balance = balance + p_amount WHERE id = p_to_id;
+  
+  -- Commit is implicit at end of procedure (or explicit COMMIT)
+END;
+$$;
+```
+
+Key elements:
+* `LANGUAGE PLPGSQL` — procedures typically use PL/pgSQL.
+* `DECLARE` — variable declarations (optional block).
+* `BEGIN ... END` — procedure body.
+* `FOR UPDATE` — row-level locks for concurrency.
+* `RAISE EXCEPTION` — abort with error message.
+
+## Calling a Procedure [#calling]
+
+```sql
+CALL transfer_funds(1, 2, 100.00);
+```
+
+* `CALL` statement — not usable in `SELECT`.
+* Runs in current transaction (commits unless rolled back).
+
+## Procedure with Explicit Transaction Control [#explicit-transaction]
+
+```sql
+CREATE PROCEDURE batch_process(p_batch_id INT)
+LANGUAGE PLPGSQL
+AS $$
+DECLARE
+  v_record RECORD;
+BEGIN
+  FOR v_record IN SELECT * FROM pending_jobs WHERE batch_id = p_batch_id LOOP
+    BEGIN
+      -- Process each job in sub-transaction
+      PERFORM process_job(v_record.id);
+      COMMIT;  -- Commit each job independently
+    EXCEPTION WHEN OTHERS THEN
+      ROLLBACK;  -- Rollback just this job
+      INSERT INTO job_errors (job_id, error_msg) VALUES (v_record.id, SQLERRM);
+    END;
+  END LOOP;
+END;
+$$;
+```
+
+* `COMMIT` / `ROLLBACK` allowed inside procedures.
+* `BEGIN ... EXCEPTION ... END` — exception handling block.
+* `SQLERRM` — error message text.
+
+## Calling the Procedure [#calling-proc]
+
+```sql
+CALL batch_process(42);
+```
+
+## Dropping a Procedure [#dropping]
+
+```sql
+DROP PROCEDURE transfer_funds(INT, INT, NUMERIC);
+-- Must match parameter types for overloaded procedures
+```
+
+## When to Use Procedures [#when]
+
+| Use Procedure When | Use Function When |
+| --- | --- |
+| Need `COMMIT`/`ROLLBACK` | Need to return value in query |
+| Batch processing with error isolation | Simple computation/transformation |
+| Multiple DML statements as unit | Reusable logic in `SELECT`/`WHERE` |
+| Side effects without return value | Pure computation |
+
+The next lesson covers triggers: [Trigger Example and Usage](./m20-8).

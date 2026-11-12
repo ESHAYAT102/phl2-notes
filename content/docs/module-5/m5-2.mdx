@@ -3,8 +3,85 @@ title: "Install Node.js using NVM"
 description: "Lesson 5.2: Install Node.js using NVM."
 ---
 
-NVM manages multiple Node.js versions on one machine. Use it to select the version required by a project without replacing your system's Node.js installation.
+NVM (Node Version Manager) manages multiple Node.js versions on one machine. Use it to select the version required by a project without replacing your system's Node.js installation.
 
-Follow the [official NVM installation instructions](https://github.com/nvm-sh/nvm#installing-and-updating), then open a terminal where NVM is available. Install the Node.js version specified by your project; if it has no requirement, start with an active LTS release. Confirm the selected runtime with `node --version` before installing the project's dependencies.
+## Installation [#installation]
 
-When switching projects, check for an `.nvmrc` file. It records the project's expected Node.js version and can be used by NVM to select that version.
+```bash
+# Linux/macOS (via curl)
+curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
+
+# Or with Homebrew (macOS)
+brew install nvm
+
+# Restart shell or run:
+source ~/.bashrc  # or ~/.zshrc
+```
+
+## Basic Usage [#basic-usage]
+
+```bash
+# List available LTS versions
+nvm list-remote --lts
+
+# Install specific version
+nvm install 20.12.0
+
+# Install latest LTS
+nvm install --lts
+
+# Use a version
+nvm use 20.12.0
+
+# Set default
+nvm alias default 20.12.0
+
+# Current version
+node --version
+```
+
+## Per-Project Version [#per-project]
+
+Create `.nvmrc` in your project root:
+
+```bash
+echo "20.12.0" > .nvmrc
+```
+
+Then in the project directory:
+
+```bash
+nvm use
+# Found '/path/to/project/.nvmrc' with version <20.12.0>
+# Now using node v20.12.0
+```
+
+* Add `.nvmrc` to version control so all contributors use the same version.
+* `nvm use` reads `.nvmrc` automatically.
+
+## Why NVM [#why-nvm]
+
+| Without NVM | With NVM |
+| --- | --- |
+| One global Node version | Per-project versions |
+| `sudo` needed for global installs | User-space installs |
+| Version conflicts between projects | Isolated per project |
+| Hard to test upgrades | Switch versions instantly |
+
+## Verify Installation [#verify]
+
+```bash
+# Check Node
+node --version
+# v20.12.0
+
+# Check npm (bundled)
+npm --version
+# 10.5.0
+
+# Check nvm
+nvm --version
+# 0.39.7
+```
+
+The next lesson covers TypeScript installation: [Install and Run TypeScript](./m5-3).

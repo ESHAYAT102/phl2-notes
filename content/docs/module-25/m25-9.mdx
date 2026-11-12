@@ -5,4 +5,102 @@ description: "Lesson 25.9: Advanced Boolean Filtering Techniques."
 
 Combine boolean filters with the other search conditions deliberately. Check the result for true, false, and an absent parameter so the API does not silently discard a valid false filter.
 
-Fixed the default output and added code to accept only `true` and `false` as the value of `isFeatured`.
+## Strict Validation [#strict-validation]
+
+The basic parser accepts any string for `isFeatured` and treats non-`"true"/"false"` as absent. For a stricter API, reject unexpected values:
+
+```ts title="./src/modules/post/post.controller.ts"
+const raw = req.query.isFeatured;
+
+let isFeatured: boolean | undefined;
+
+if (raw === "true") {
+  isFeatured = true;
+} else if (raw === "false") {
+  isFeatured = false;
+} else if (raw === undefined || raw === "") {
+  isFeatured = undefined;
+} else {
+  // Explicit invalid value — return 400 instead of silently ignoring
+  return res.status(400).json({
+    error: "Invalid value for isFeatured",
+    details: { received: raw, expected: ["true", "false"] },
+  });
+}
+```
+
+Now `?isFeatured=yes` returns `400` instead of being treated as "no filter". This prevents silent bugs where a frontend typo (`isFeatured=yes`) returns all posts without the developer noticing.
+
+## Combining with Other Filters [#combining-filters]
+
+The boolean filter composes with search, tags, status, and author exactly like any other condition — the service `where` object accumulates them:
+
+```ts title="./src/modules/post/post.service.ts"
+const where: Prisma.PostWhereInput = {};
+
+if (search) {
+  where.OR = [ /* title OR content OR tags */ ];
+}
+
+if (tags.length > 0) {
+  where.tags = { hasEvery: tags };
+}
+
+if (tagAny.length > 0) {
+  where.tags = { ...where.tags, hasSome: tagAny };
+}
+
+if (typeof isFeatured === "boolean") {
+  where.isFeatured = isFeatured;
+}
+
+if (status) {
+  where.status = status;
+}
+
+if (authorId) {
+  where.authorId = authorId;
+}
+```
+
+The order of `if` blocks does not matter — Prisma combines all top-level keys with `AND`. The result is: `(search OR group) AND (tags) AND (isFeatured) AND (status) AND (authorId)`.
+
+## Default Output Behavior [#default-output]
+
+When no boolean filter is provided, the response includes both `true` and `false` records. This is the "show everything" default. Explicitly requesting `false` narrows the result; it does not widen it.
+
+```bash
+# Default: all posts
+GET /api/posts
+
+# Only featured
+GET /api/posts?isFeatured=true
+
+# Only non-featured
+GET /api/posts?isFeatured=false
+```
+
+## Testing the Strict Parser [#testing-strict]
+
+```bash title="terminal"
+# Valid true
+curl "http://localhost:3000/api/posts?isFeatured=true"
+
+# Valid false
+curl "http://localhost:3000/api/posts?isFeatured=false"
+
+# Absent → all
+curl "http://localhost:3000/api/posts"
+
+# Invalid → 400
+curl "http://localhost:3000/api/posts?isFeatured=yes"
+# {"error":"Invalid value for isFeatured","details":{"received":"yes","expected":["true","false"]}}
+
+curl "http://localhost:3000/api/posts?isFeatured=1"
+# {"error":"Invalid value for isFeatured",...}
+
+# Combined with valid search
+curl "http://localhost:3000/api/posts?search=react&isFeatured=false"
+```
+
+The strict parser makes the API self-documenting: an invalid value produces an error that tells the caller exactly what was expected. The module concludes with the comprehensive filter: [Filtering Posts by Status and Author ID](./m25-10) — already complete.

@@ -3,6 +3,119 @@ title: "Comparison, BETWEEN and IN"
 description: "Lesson 18.6: Comparison, BETWEEN and IN."
 ---
 
-The BETWEEN operator is used for selecting the values from a range of values.
+Comparison operators, range checks, and set membership form the core of row filtering.
 
-IN is kinda an alternative for OR, it keeps the code clean and non repetitive.
+## Comparison Operators [#comparison]
+
+| Operator | Meaning | Example |
+| :--- | :--- | :--- |
+| `=` | Equal | `role = 'admin'` |
+| `!=` / `<>` | Not equal | `status <> 'deleted'` |
+| `<` | Less than | `age < 18` |
+| `>` | Greater than | `price > 100` |
+| `<=` | Less than or equal | `age <= 65` |
+| `>=` | Greater than or equal | `score >= 90` |
+
+* `<>` (not equal) is standard SQL; `!=` is PostgreSQL alias.
+* Works on any comparable types (numbers, strings, dates, UUIDs).
+
+## `BETWEEN` — Range Inclusive [#between]
+
+```sql
+WHERE age BETWEEN 18 AND 65
+-- Equivalent to: age >= 18 AND age <= 65
+```
+
+* **Inclusive** — both endpoints included.
+* Works on numbers, dates, timestamps, strings.
+* Order matters: `BETWEEN low AND high` (low must be less than or equal to high).
+
+### With Dates/Timestamps
+
+```sql
+WHERE created_at BETWEEN '2024-01-01' AND '2024-01-31 23:59:59'
+-- Better: half-open interval
+WHERE created_at >= '2024-01-01' AND created_at < '2024-02-01'
+```
+
+### `NOT BETWEEN`
+
+```sql
+WHERE age NOT BETWEEN 18 AND 65
+-- Equivalent: age < 18 OR age > 65
+```
+
+## `IN` — Set Membership [#in]
+
+```sql
+WHERE role IN ('admin', 'moderator', 'editor')
+-- Equivalent: role = 'admin' OR role = 'moderator' OR role = 'editor'
+```
+
+* Cleaner than chained `OR`.
+* Works with subqueries:
+
+```sql
+WHERE user_id IN (SELECT id FROM users WHERE is_active = true)
+```
+
+### `NOT IN`
+
+```sql
+WHERE status NOT IN ('banned', 'deleted', 'archived')
+-- Equivalent: status != 'banned' AND status != 'deleted' AND status != 'archived'
+```
+
+### `IN` with Subquery [#in-subquery]
+
+```sql
+-- Users who have posts
+SELECT * FROM users
+WHERE id IN (SELECT author_id FROM posts WHERE status = 'PUBLISHED');
+
+-- Users without posts (anti-join)
+SELECT * FROM users
+WHERE id NOT IN (SELECT author_id FROM posts);
+```
+
+**Caution:** `NOT IN` with subquery returns **no rows** if subquery returns any `NULL`. Prefer `NOT EXISTS`:
+
+```sql
+-- Safe: NOT EXISTS handles NULL correctly
+WHERE NOT EXISTS (SELECT 1 FROM posts WHERE author_id = users.id)
+```
+
+## `IN` vs `EXISTS` [#comparison]
+
+| Scenario | Best Choice |
+| :--- | :--- |
+| Single value | `col = val` |
+| Small static list (2-10) | `col IN (v1, v2, ...)` |
+| Large static list | `col = ANY(ARRAY[...])` |
+| Subquery, may return NULL | `EXISTS` / `NOT EXISTS` |
+| Subquery, guaranteed no NULL | `IN` / `NOT IN` (OK) |
+
+## `ANY` / `ALL` with Arrays [#any-all]
+
+```sql
+-- ANY: true if comparison true for ANY element
+WHERE 5 = ANY(ARRAY[1,2,3,4,5])  -- true
+WHERE age > ANY(ARRAY[18, 21, 65])  -- age > 18 OR age > 21 OR age > 65
+
+-- ALL: true if comparison true for ALL elements
+WHERE age > ALL(ARRAY[18, 21, 65])  -- age > 65 (must exceed all)
+```
+
+## Quick Reference [#quick-ref]
+
+| Need | Syntax |
+| :--- | :--- |
+| Range inclusive | `col BETWEEN low AND high` |
+| Range half-open | `col >= low AND col < high` |
+| One of list | `col IN (v1, v2, ...)` |
+| None of list | `col NOT IN (v1, v2, ...)` |
+| Subquery (safe) | `col IN (SELECT ...)` / `NOT EXISTS` |
+| Any of array | `col = ANY(ARRAY[...])` |
+| All of array | `col > ALL(ARRAY[...])` |
+
+The next lesson covers pattern matching: [LIKE vs ILIKE](./m18-7).

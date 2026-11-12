@@ -5,18 +5,134 @@ description: "Lesson 11.4: Creating a Custom Router."
 
 A custom router maps a request method and path to a handler. Keep route registration separate from request dispatch so that adding an endpoint does not require another condition in the server entry point.
 
+## Router Data Structure [#data-structure]
+
 ```ts title="./src/helpers/RouteHandler.ts"
 import { IncomingMessage, ServerResponse } from "http";
 
 type RouteHandler = (req: IncomingMessage, res: ServerResponse) => void;
-const routes: Map<string, Map<string, RouteHandler>> = new Map();
 
-const addRoutes = (method: string, path: string, handler: RouteHandler) => {
+// Map<method, Map<path, handler>>
+const routes = new Map<string, Map<string, RouteHandler>>();
+
+export const addRoute = (method: string, path: string, handler: RouteHandler) => {
   if (!routes.has(method)) {
     routes.set(method, new Map());
   }
   routes.get(method)!.set(path, handler);
 };
 
-export default addRoutes;
+export const findHandler = (method: string, path: string): RouteHandler | undefined => {
+  return routes.get(method)?.get(path);
+};
 ```
+
+* Outer `Map` keyed by HTTP method (`GET`, `POST`, etc.).
+* Inner `Map` keyed by exact path string.
+* `findHandler` returns the handler or `undefined` if no match.
+
+## Registering Routes [#registering]
+
+```ts title="./src/routes.ts"
+import { addRoute } from "./helpers/RouteHandler";
+import { IncomingMessage, ServerResponse } from "http";
+
+addRoute("GET", "/", (req, res) => {
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ message: "Welcome" }));
+});
+
+addRoute("GET", "/api/health", (req, res) => {
+  res.writeHead(200, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ status: "ok" }));
+});
+
+addRoute("POST", "/api/users", async (req, res) => {
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  try {
+    const data = JSON.parse(body);
+    res.writeHead(201, { "Content-Type": "application/json" });
+    res.end(JSON.stringify(data));
+  } catch {
+    res.writeHead(400, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: "Invalid JSON" }));
+  }
+});
+```
+
+## Dispatching in Server [#dispatching]
+
+```ts title="./src/server.ts"
+import http, { IncomingMessage, ServerResponse } from "http";
+import { findHandler } from "./helpers/RouteHandler";
+import "./routes"; // registers routes via addRoute
+import config from "./config";
+
+const server = http.createServer(
+  async (req: IncomingMessage, res: ServerResponse) => {
+    const handler = findHandler(req.method ?? "", req.url ?? "");
+
+    if (handler) {
+      try {
+        await handler(req, res);
+      } catch (err) {
+        console.error("Handler error:", err);
+        if (!res.headersSent) {
+          res.writeHead(500, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Internal server error" }));
+        }
+      }
+    } else {
+      res.writeHead(404, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "Not found" }));
+    }
+  }
+);
+
+server.listen(config.port, () => {
+  console.log(`Server on port ${config.port}`);
+});
+```
+
+* Import `./routes` to trigger registration.
+* `findHandler` does exact path match — no parameters, no wildcards yet.
+* Wrap handler in `try/catch` to prevent uncaught exceptions from crashing the server.
+
+## Limitations of This Router [#limitations]
+
+| Missing Feature | Workaround |
+| --- | --- |
+| Path parameters (`/users/:id`) | Parse manually in handler |
+| Query string parsing | Use `new URL(req.url, "http://" + req.headers.host).searchParams` in handler |
+| Middleware chain | Wrap handlers manually |
+| Method not allowed (405) | Check `routes.has(method)` separately |
+
+For production, use Express, Fastify, or Hono — they handle all of this. This router is for understanding the concept.
+
+## Adding 405 Method Not Allowed [#method-not-allowed]
+
+```ts
+export const findHandler = (method: string, path: string) => {
+  const methodMap = routes.get(method);
+  if (methodMap) {
+    const handler = methodMap.get(path);
+    if (handler) return { handler, allowed: true };
+    // Path exists but not this method
+    return { handler: null, allowed: false, allowedMethods: [...methodMap.keys()] };
+  }
+  // Path doesn't exist at all
+  return { handler: null, allowed: false, allowedMethods: [] };
+};
+
+// In server:
+const { handler, allowed, allowedMethods } = findHandler(req.method, req.url);
+if (handler) { await handler(req, res); }
+else if (!allowed) {
+  res.writeHead(405, { "Allow": allowedMethods.join(", ") });
+  res.end(JSON.stringify({ error: "Method not allowed" }));
+}
+else { /* 404 */ }
+```
+
+The next lesson summarizes the module: [Module Summary and Task](../module-11/m11-11).

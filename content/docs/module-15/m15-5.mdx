@@ -3,8 +3,68 @@ title: "Keys in Databases — Super Key"
 description: "Lesson 15.5: Keys in Databases — Super Key."
 ---
 
-#### What is a super key? [#what-is-a-super-key]
+A **super key** is an attribute or set of attributes that can uniquely identify a tuple in a relation. It is the broadest key category — any superset of a key is also a super key.
 
-* Attribute or set of attributes that can be used to find a row with unique data. (e.g. id or email)
-* Can be a single attribute or a set of attributes.
-* Can have null values in the set
+## Definition [#definition]
+
+> A super key is a set of attributes `K` such that no two distinct tuples have the same values for all attributes in `K`.
+
+Equivalently: the projection of the relation on `K` has no duplicates.
+
+## Seeing It in SQL [#sql]
+
+```sql
+CREATE TABLE users (
+  id    UUID PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  name  TEXT,
+  role  TEXT
+);
+
+-- Both queries return 0 rows: each candidate set is unique
+SELECT id, COUNT(*) FROM users GROUP BY id HAVING COUNT(*) > 1;
+SELECT email, COUNT(*) FROM users GROUP BY email HAVING COUNT(*) > 1;
+
+-- {name} is NOT a super key: this can return rows
+SELECT name, COUNT(*) FROM users GROUP BY name HAVING COUNT(*) > 1;
+```
+
+A `GROUP BY ... HAVING COUNT(*) > 1` that can return rows proves the attribute set is not a super key.
+
+## Examples [#examples]
+
+For `users(id, email, name, role)` where `id` is UUID and `email` is unique:
+
+| Attribute Set | Is Super Key? | Reason |
+| --- | --- | --- |
+| `{id}` | Yes | Primary key |
+| `{email}` | Yes | Unique constraint |
+| `{id, email}` | Yes | Superset of a key |
+| `{id, name}` | Yes | Contains `id` |
+| `{email, name}` | Yes | Contains `email` |
+| `{name}` | **No** | Names can duplicate |
+| `{role}` | **No** | Many users per role |
+
+## Minimal Super Keys = Candidate Keys [#candidate-keys]
+
+A **candidate key** is a **minimal** super key — no proper subset is a super key.
+
+In the table above:
+* `{id}` — minimal (removing anything breaks uniqueness).
+* `{email}` — minimal.
+
+`{id, email}` is a super key but **not** a candidate key (proper subset `{id}` is already a super key).
+
+## Why Super Keys Matter [#why-matter]
+
+* They define the **uniqueness space** — every candidate key and the primary key are super keys.
+* Any superset of a key is "safe" for uniqueness but wasteful (extra columns in indexes, wider foreign keys).
+* The primary key is **chosen** from the candidate keys (which are minimal super keys).
+
+## Properties [#properties]
+
+1. **Every relation has at least one super key** — the set of all attributes is always a super key (trivially, because tuples are distinct by definition).
+2. **Superset of a super key is a super key** — adding attributes cannot create duplicates.
+3. **Subset of a super key may not be a super key** — removing attributes can create duplicates.
+
+The next lesson formalizes candidate keys with set theory: [Candidate Keys, Subsets and Proper Subsets Explained](./m15-6).

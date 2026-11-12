@@ -3,25 +3,74 @@ title: "Deconstructing Problems with Data Flow"
 description: "Lesson 1.2: Deconstructing Problems with Data Flow."
 ---
 
-# Data Flow [#data-flow]
+Planning the data flow before implementation makes the work easier to reason about. A data-flow diagram (even a mental one) shows where data comes from, how it transforms, and where it goes.
 
-Planning the data flow before implementation makes the work easier to reason about.
+## The Data-Flow Template [#data-flow-template]
 
-* **Top-down approach:** Define the goal, then identify the steps needed to reach it.
-* **Decomposition:** Split the work into small, independent tasks.
+For any problem, fill in this table:
 
-## Idea of critical thinking [#idea-of-critical-thinking]
+| Stage | Question | Example: "Total price of items in cart" |
+| --- | --- | --- |
+| **Input** | What data enters? | `cart: {id, price, quantity}[]` |
+| **Transform** | What computation? | `sum(price * quantity)` |
+| **Output** | What leaves the function? | `number` (subtotal) |
+| **Side effects** | Does anything else change? | None (pure) |
 
-Define these three parts before writing code:
+If you cannot name the input and output types precisely, the problem is not ready to code.
 
-* Input
-* Process
-* Output
+## Top-Down Decomposition [#top-down]
 
-Start with the expected output, determine the required input, and then define the transformation step by step.
+Start with the goal and break it down:
 
-Three concepts help you evaluate and improve that process:
+```
+Goal: "Show user their order history"
+  ├─ Fetch orders from API
+  │   └─ Handle loading/error/empty states
+  ├─ Transform each order
+  │   ├─ Format date
+  │   ├─ Compute item count
+  │   └─ Compute total
+  └─ Render list
+      ├─ Sort by date (newest first)
+      └─ Paginate (10 per page)
+```
 
-* Data structures
-* Algorithms
-* Big O notation
+Each bullet becomes a function. The decomposition stops when a function does one clear thing.
+
+## Worked Example: Word Frequency [#word-frequency]
+
+**Problem:** Count how many times each word appears in a text.
+
+| Stage | Detail |
+| --- | --- |
+| **Input** | `string` (the text) |
+| **Normalize** | Lowercase, split on non-letters (`/\W+/`) |
+| **Count** | `Map<word, count>` — increment per occurrence |
+| **Output** | `Map` or array of `[word, count]` sorted descending |
+
+```js title="word-frequency.js"
+function wordFrequency(text) {
+  const words = text.toLowerCase().split(/\W+/).filter(Boolean);
+  const freq = new Map();
+  for (const w of words) {
+    freq.set(w, (freq.get(w) ?? 0) + 1);
+  }
+  // Return sorted array of [word, count]
+  return [...freq.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+console.log(wordFrequency("The quick brown fox jumps over the lazy dog. The dog slept."));
+// [ ["the", 3], ["dog", 2], ["quick", 1], ["brown", 1], ... ]
+```
+
+The `Map` is the right structure because we need fast `get`/`set` by key and iteration in insertion order (which becomes frequency order after sorting).
+
+## Three Supporting Concepts [#three-concepts]
+
+The rest of this module introduces the tools to evaluate your decomposition:
+
+1. **Data structures** (Lesson 1.3) — Array, Object, Set, Map; each optimizes different access patterns.
+2. **Algorithms** (Lesson 1.4) — A finite, unambiguous step sequence; multiple algorithms can solve the same problem.
+3. **Big O** (Lesson 1.5) — How resource use grows with input size; lets you compare algorithms objectively.
+
+The next lesson covers why data structure choice matters: [Why Do We Even Need Data Structures?](./m1-3).

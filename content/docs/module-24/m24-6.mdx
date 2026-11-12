@@ -5,4 +5,84 @@ description: "Lesson 24.6: Social Authentication — Sign Up and Sign in with Go
 
 Social sign-in delegates part of the identity flow to a provider. Follow the configured callback, returned identity, and local account or session creation rather than treating the provider response as an application permission check.
 
-Google auth added.
+With email and password, your server issues credentials after checking them. With Google, Google checks the credentials and your server decides what to do with the assertion: find or create a local user row, then issue your own session cookie. The session is still yours — nothing about Google's response grants access to your API by itself.
+
+## Creating Google Credentials [#google-credentials]
+
+1. Open the Google Cloud Console and create (or select) a project.
+2. Configure the OAuth consent screen; while the app is in testing, add each test account as a test user.
+3. Go to **Credentials → Create Credentials → OAuth client ID → Web application**.
+4. Add the authorized redirect URI:
+
+```text
+http://localhost:3000/api/auth/callback/google
+```
+
+5. Copy the client ID and client secret into `.env`:
+
+```bash title=".env"
+GOOGLE_CLIENT_ID=your-client-id.apps.googleusercontent.com
+GOOGLE_CLIENT_SECRET=your-client-secret
+```
+
+The redirect URI is exact — scheme, host, port, and path. It is built from your `BETTER_AUTH_URL` plus `/api/auth/callback/google`, so changing your server's port later means changing it in the Google console too. A mismatch surfaces as Google's `redirect_uri_mismatch` error before your server is ever reached.
+
+## Configuring the Provider [#configuring-the-provider]
+
+Add `socialProviders` to `auth.ts`:
+
+```ts title="./src/lib/auth.ts"
+export const auth = betterAuth({
+  // ...database, emailAndPassword, emailVerification
+  baseURL: process.env.BETTER_AUTH_URL,
+  socialProviders: {
+    google: {
+      clientId: process.env.GOOGLE_CLIENT_ID as string,
+      clientSecret: process.env.GOOGLE_CLIENT_SECRET as string,
+    },
+  },
+});
+```
+
+`baseURL` matters here: Better Auth builds the callback URL it sends to Google from it. Without an explicit, correct base URL the callback can fall back to `localhost` in production, and Google rejects the exchange.
+
+## Starting Sign-In [#starting-sign-in]
+
+From the client:
+
+```ts title="auth-client.ts"
+await authClient.signIn.social({
+  provider: "google",
+  callbackURL: "/dashboard", // where to land on success
+  errorCallbackURL: "/error", // where to land on failure
+});
+```
+
+This returns a URL and the browser navigates to Google. The server-side equivalent, when you are driving the flow yourself, is `auth.api.signInSocial({ body: { provider: "google" } })`.
+
+## What Happens Between the Click and the Session [#the-callback]
+
+1. The browser redirects to Google's consent page for `client_id` above.
+2. After consent, Google redirects to `http://localhost:3000/api/auth/callback/google` with an authorization code.
+3. Better Auth exchanges that code with Google using your client secret — this exchange happens on your server, never in the browser.
+4. Google returns the profile (sub, name, email, email-verified claim). Better Auth looks for a matching local account: none exists → one is created from the profile; one exists → it is used (accounts with the same email can be linked, since Google asserts email ownership).
+5. Better Auth sets your session cookie and redirects to `callbackURL`.
+
+The result is an ordinary Better Auth session — `auth.api.getSession` in [the middleware](./m24-8) cannot tell how it was created, and `requireAuth` protects social-signed-in users exactly the same way.
+
+## Boundary Cases [#boundary-cases]
+
+* **`redirect_uri_mismatch`** — the URI in the Google console does not byte-for-byte match what the server sent. Compare scheme, port, and path; remember `BETTER_AUTH_URL` must not end in a path.
+* **"Access blocked: app hasn't been verified"** — the consent screen is still in *Testing* mode and the Google account is not a listed test user. Add the account or publish the consent screen.
+* **The user cancels consent** — Google returns to the callback with an error; `errorCallbackURL` is where the client should land. Handle it as a cancelled sign-in, not a server fault.
+* **Email verification status comes from Google, not your flow.** `sendOnSignUp` verification mail applies to accounts whose provider does not assert a verified address; a Google-verified email is read from the provider response rather than re-sent by your nodemailer transport.
+* **Two identities, two accounts.** A person who first signed up with email/password and later uses Google with the same address gets account-linking behavior from Better Auth's `account` settings; different addresses are definitely different users. Do not assume one mailbox equals one account across providers.
+
+## Testing It [#testing-it]
+
+1. Confirm the redirect URI and `BETTER_AUTH_URL` match, then restart the server so it picks up the new `.env` values.
+2. Click the sign-in button in the browser: consent screen → callback → your app, with a session cookie set.
+3. `SELECT * FROM "user";` shows the new row with `emailVerified` taken from Google's claim.
+4. Call `http://localhost:3000/api/auth/get-session` with the cookie — the same session object a password sign-in produces.
+
+Configuration details that keep all of this repeatable across development and production — session lifetimes, rate limits, origins — are covered in [Advanced Authentication Configuration](./m24-7).

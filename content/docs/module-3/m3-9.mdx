@@ -3,75 +3,45 @@ title: "Linked List Implementation: Insert()"
 description: "Lesson 3.9: Linked List Implementation: Insert()."
 ---
 
-# Linked list [#linked-list]
-
-## Methods [#methods]
-
 Implement middle insertion by locating the node before the requested index, then reconnecting its `next` reference through the new node.
 
-### Creating the methods [#creating-the-methods]
+## Insert Cases [#insert-cases]
 
-#### Creating the insert method [#creating-the-insert-method]
+| Index | Action |
+| --- | --- |
+| `0` | Prepend — new node becomes head |
+| `length` | Append — new node becomes tail |
+| `0 < index < length` | Middle — splice between nodes |
+| Out of bounds | Error (or clamp, depending on spec) |
 
-Properly handling the indices of the `mid` case:
+## Middle Insertion Logic [#middle-logic]
 
-```js
-class LinkedList {
-  constructor() {...}
+```
+Before:     A ──▶ B ──▶ C
+                ▲
+             index=1 (insert between A and B)
 
-  append(...) {...}
-  prepend(...) {...}
+Steps:
+1. Find node at index-1 (A) → leadingNode
+2. Save A.next (B) → holdingNode
+3. Create newNode(value)
+4. A.next = newNode
+5. newNode.next = holdingNode (B)
+6. length++
 
-  insert(index, value) {
-    // code for other conditions...
-
-    let count = 0; // [!code --]
-    let leadingNode = this.head; // [!code --]
-
-    while(count !== index -1) { // [!code --]
-      leadingNode = leadingNode.next; // [!code --]
-      count++; // [!code --]
-    } // [!code --]
-
-    const leadingNode = this._traverseToIndex(index - 1); // [!code ++]
-    const holdingNode = leadingNode.next; // [!code ++]
-
-    const newNode = new Node(value); // [!code ++]
-
-    leadingNode.next = newNode; // [!code ++]
-    newNode.next = holdingNode; // [!code ++]
-
-    this.length++; // [!code ++]
-  }
-  _traverseToIndex(index) { // [!code ++]
-    let count = 0; // [!code ++]
-    let currentNode = this.head; // [!code ++]
-
-    while(count !== index) { // [!code ++]
-      currentNode = currentNode.next; // [!code ++]
-      count++; // [!code ++]
-    } // [!code ++]
-
-    return currentNode; // [!code ++]
-  } // [!code ++]
-
-  remove() {}
-  print(...) {...}
-}
+After:      A ──▶ NEW ──▶ B ──▶ C
 ```
 
-Moved the function for `mid` case to a separate function for better code.
-The underscore marks the helper as internal by convention. It does not enforce privacy in JavaScript.
+## Implementation [#implementation]
 
-***
+```js title="linked-list-insert.js"
+class Node {
+  constructor(value) {
+    this.value = value;
+    this.next = null;
+  }
+}
 
-Continue with [Remove](./m3-10) to handle deletion and its boundary cases.
-
-## Code cleanup [#code-cleanup]
-
-The final code:
-
-```js
 class LinkedList {
   constructor() {
     this.head = null;
@@ -81,87 +51,112 @@ class LinkedList {
 
   append(value) {
     const newNode = new Node(value);
-
-    if (this.head === null) {
+    if (!this.head) {
       this.head = newNode;
       this.tail = newNode;
     } else {
       this.tail.next = newNode;
       this.tail = newNode;
     }
-
     this.length++;
-
-    return this; // [!code highlight]
+    return this; // enable chaining
   }
 
   prepend(value) {
     const newNode = new Node(value);
-
-    if (this.head === null) {
+    if (!this.head) {
       this.head = newNode;
       this.tail = newNode;
     } else {
       newNode.next = this.head;
       this.head = newNode;
     }
-
     this.length++;
-
-    return this; // [!code highlight]
+    return this;
   }
 
   insert(index, value) {
+    // Bounds check
     if (index < 0 || index > this.length) {
-      console.error("Index out of bound");
+      console.error("Index out of bounds");
       return undefined;
     }
 
-    if (index === 0) {
-      return this.prepend(value);
-    }
+    // Delegate to existing methods for edge cases
+    if (index === 0) return this.prepend(value);
+    if (index === this.length) return this.append(value);
 
-    if (index === this.length) {
-      return this.append(value);
-    }
-
+    // Middle case
     const leadingNode = this._traverseToIndex(index - 1);
     const holdingNode = leadingNode.next;
 
     const newNode = new Node(value);
-
     leadingNode.next = newNode;
     newNode.next = holdingNode;
 
     this.length++;
+    return this;
   }
 
   _traverseToIndex(index) {
+    let current = this.head;
     let count = 0;
-    let currentNode = this.head;
-
-    while (count !== index) {
-      currentNode = currentNode.next;
+    while (count !== index && current) {
+      current = current.next;
       count++;
     }
-
-    return currentNode;
+    return current;
   }
-
-  remove() {}
 
   print() {
     const arr = [];
-    let currentNode = this.head;
-
-    while (currentNode !== null) {
-      arr.push(currentNode.value);
-      currentNode = currentNode.next;
+    let current = this.head;
+    while (current) {
+      arr.push(current.value);
+      current = current.next;
     }
-
-    console.log(arr.join(" -> "), "-> null");
+    console.log(arr.join(" -> ") + " -> null");
   }
 }
+
+// Demo
+const list = new LinkedList();
+list.append(1).append(2).append(3);     // 1 -> 2 -> 3
+list.insert(1, 99);                      // 1 -> 99 -> 2 -> 3
+list.print();                            // 1 -> 99 -> 2 -> 3 -> null
 ```
 
-Added return statements for enabling chaining for the `append` and `prepend` methods.
+## Boundary Checks [#boundary-checks]
+
+* `index < 0` → error.
+* `index > length` → error (not `>=` — `length` is valid for append).
+* `index === 0` → prepend (handles empty list).
+* `index === length` → append (handles empty list).
+
+The `_traverseToIndex` helper assumes valid index (0 to length-1). Callers must validate first.
+
+## Time Complexity [#time-complexity]
+
+| Case | Time | Reason |
+| --- | --- | --- |
+| Prepend | `O(1)` | Head update only |
+| Append | `O(1)` | Tail update only |
+| Middle insert | `O(n)` | Traverse to index-1 |
+| Middle insert (given node ref) | `O(1)` | No traversal needed |
+
+If you have a reference to the node *before* the insertion point (e.g., in a cursor-based editor), insertion is `O(1)`. The list API above doesn't expose that, but the internal `_traverseToIndex` is the cost.
+
+## Chaining [#chaining]
+
+`append`, `prepend`, and `insert` return `this` so you can chain:
+
+```js
+new LinkedList()
+  .append(1)
+  .append(2)
+  .prepend(0)
+  .insert(2, 1.5);
+// 0 -> 1 -> 1.5 -> 2
+```
+
+The next lesson covers `remove`: [Linked List Implementation: Remove()](./m3-10).

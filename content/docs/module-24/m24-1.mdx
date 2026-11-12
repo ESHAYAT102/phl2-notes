@@ -3,9 +3,9 @@ title: "Introduction to Email and Password Authentication (Better Auth Setup)"
 description: "Lesson 24.1: Introduction to Email and Password Authentication (Better Auth Setup)."
 ---
 
-## Installing and setting up Better Auth. [#installing-and-setting-up-better-auth]
+Better Auth handles password hashing, session cookies, and account records so you configure where users are stored instead of writing those parts yourself. This lesson installs it, connects it to Prisma and PostgreSQL, generates the tables it needs, and mounts it on an Express server.
 
-### Install `better-auth` with bun [#install-better-auth-with-bun]
+## Installing Better Auth [#installing-and-setting-up-better-auth]
 
 Run this in the terminal:
 
@@ -13,27 +13,32 @@ Run this in the terminal:
 bun add better-auth
 ```
 
-### Environment Variables [#environment-variables]
+## Environment Variables [#environment-variables]
 
-Add these in the `.env` file:
+Add these to the `.env` file:
 
-```bash
+```bash title=".env"
 BETTER_AUTH_SECRET=a_secret_code
 BETTER_AUTH_URL=http://localhost:3000 # Base URL of your app
 ```
 
-### Creating the `auth.ts` file [#creating-the-authts-file]
+* `BETTER_AUTH_SECRET` signs and encrypts cookie data. Anyone who has it can forge that data, so treat it like a password: keep `.env` out of version control and generate a real value instead of typing one by hand. The CLI can do that for you:
 
-Create a file named `auth.ts` in one of these locations:
+```bash title="terminal"
+bun x auth@latest secret
+```
 
-`lib/` directory
-`utils/` directory
+* `BETTER_AUTH_URL` is the public address of this server. Better Auth builds OAuth callbacks and checks request origins against it, so it must match the URL you actually serve on — scheme, host, and port included. The examples in this module use `http://localhost:3000`; if your server listens on another port, use that port everywhere instead.
 
-### Prisma Setup [#prisma-setup]
+## Creating the Auth Config File [#creating-the-authts-file]
 
-Paste this code in the auth.ts file:
+Create a file named `auth.ts` in your `lib/` directory (for example `src/lib/auth.ts` in a project with a `src/` layout). Everything Better Auth does is configured from this one file: the database adapter, sign-in methods, session policy, and the hooks you add in later lessons.
 
-```ts
+## Connecting Prisma [#prisma-setup]
+
+Paste this code into `auth.ts`:
+
+```ts title="./src/lib/auth.ts"
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 // If your Prisma file is located elsewhere, you can change the path
@@ -44,19 +49,76 @@ export const auth = betterAuth({
   database: prismaAdapter(prisma, {
     provider: "postgresql",
   }),
+  emailAndPassword: {
+    enabled: true,
+  },
 });
 ```
 
-It uses Prisma with PostgreSQL.
+Two parts matter here. `prismaAdapter` translates Better Auth's operations into Prisma queries, and `provider: "postgresql"` tells it which dialect to generate SQL for — it must match the database in your `DATABASE_URL`. `emailAndPassword.enabled` turns on the email and password sign-up and sign-in routes; without it, only the endpoints you configure yourself exist.
 
-### Prisma Schema Generation [#prisma-schema-generation]
+## Generating the Schema [#prisma-schema-generation]
 
-```bash
-bunx @better-auth/cli generate
+Better Auth stores users, sessions, accounts, and verification tokens in four tables. This command writes the matching models into your Prisma schema:
+
+```bash title="terminal"
+bun x auth@latest generate
 ```
 
-#### Prisma Schema Migration [#prisma-schema-migration]
+It only edits `prisma/schema.prisma`; it does not touch the database. (Older material shows this command as `bunx @better-auth/cli generate` — same command, shipped in the `auth` package now.)
 
-```bash
+## Applying the Migration [#prisma-schema-migration]
+
+Generate writes the schema; migrate makes the database match it:
+
+```bash title="terminal"
 bunx prisma migrate dev
 ```
+
+Prisma creates a migration file, prompts you to name it, and runs it against the database in `DATABASE_URL`. Until this step succeeds, every sign-up request fails with a SQL error about a missing table, because the tables `generate` described do not exist yet.
+
+## Mounting the Handler [#mounting-the-handler]
+
+Better Auth serves its own routes (`/api/auth/sign-up/email`, `/api/auth/sign-in/email`, and the rest) through a single catch-all handler. Mount it before any body parser:
+
+```ts title="./src/server.ts"
+import express from "express";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./lib/auth";
+
+const app = express();
+const port = 3000;
+
+// Better Auth reads the request body itself, so this must come
+// before express.json() — a body parser consumes the stream first.
+app.all("/api/auth/*", toNodeHandler(auth)); // Express v4 path pattern
+app.use(express.json());
+
+app.get("/", (_req, res) => {
+  res.send("Blog API is running");
+});
+
+app.listen(port, () => {
+  console.log(`Server listening on http://localhost:${port}`);
+});
+```
+
+If you use Express v5, the pattern is `"/api/auth/*splat"` instead. The Node handler also requires ECMAScript Modules, so keep `"type": "module"` (or your bundler's ESM setup) rather than CommonJS.
+
+<Callout type="warning">
+  Mounting `toNodeHandler` after `express.json()` is a common cause of sign-in
+  requests that hang forever: the body parser has already consumed the request
+  stream before Better Auth sees it.
+</Callout>
+
+## Checking the Setup [#checking-the-setup]
+
+With the server running, ask Better Auth whether it is reachable:
+
+```bash title="terminal"
+curl http://localhost:3000/api/auth/ok
+```
+
+A JSON response means the handler is mounted and the config loads. If you get a 404, the catch-all path does not match your Express version; if the server crashes on boot, the config file has an import or environment problem.
+
+The next lessons extend the user model with application fields such as roles — see [Extending the User Model](./m24-2).

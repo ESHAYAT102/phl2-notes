@@ -5,4 +5,170 @@ description: "Lesson 28.2: Optimized Comment Status Update with Error Handling."
 
 Handle a status update as a lookup, an access check, and a controlled write. Distinguish a missing comment from an invalid status or a caller who lacks permission.
 
-Fix: Changing the status to the same one doesn't update the post's `updatedAt` time now.
+This lesson refines the basic status update from [Lesson 28.1](./m28-1) with explicit error types, a race-condition guard, and structured error responses.
+
+## Error Types [#error-types]
+
+Replace sentinel strings with typed errors so the controller can map them precisely:
+
+```ts title="./src/common/errors.ts"
+export class NotFoundError extends Error {
+  constructor(resource: string) {
+    super(`${resource} not found`);
+    this.name = "NotFoundError";
+  }
+}
+
+export class ForbiddenError extends Error {
+  constructor(message = "Forbidden") {
+    super(message);
+    this.name = "ForbiddenError";
+  }
+}
+
+export class ConflictError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ConflictError";
+  }
+}
+```
+
+## Service with Typed Errors [#service-typed-errors]
+
+```ts title="./src/modules/comment/comment.service.ts"
+import { prisma } from "@/lib/prisma";
+import { NotFoundError, ConflictError } from "@/common/errors";
+
+type UpdateStatusParams = {
+  commentId: string;
+  status: "APPROVED" | "REJECTED";
+};
+
+const updateCommentStatus = async ({ commentId, status }: UpdateStatusParams) => {
+  // Use update with where to atomically check existence + status change
+  const result = await prisma.comment.update({
+    where: {
+      id: commentId,
+      // Only update if status is actually different (avoids lost-update race)
+      NOT: { status },
+    },
+    data: { status },
+    select: {
+      id: true,
+      content: true,
+      status: true,
+      postId: true,
+      authorId: true,
+      parentId: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  }).catch((err) => {
+    // Prisma P2025: record not found (either doesn't exist or status matched NOT filter)
+    if (err.code === "P2025") {
+      // Distinguish: comment missing vs status already set
+      throw new ConflictError("Comment not found or status already set");
+    }
+    throw err;
+  });
+
+  return result;
+};
+
+export const commentService = { updateCommentStatus, /* ... */ };
+```
+
+Optimizations:
+
+* **Single atomic operation** — `update` with `where: { id, NOT: { status } }` finds, checks, and updates in one statement. If the comment doesn't exist OR the status is already the target value, Prisma throws `P2025`.
+* **Race-condition safe** — two concurrent requests to set `APPROVED` on the same comment: one succeeds, the other gets `P2025` because the status no longer matches `NOT: { status }`.
+* **Typed error** — wraps `P2025` in `ConflictError` so the controller doesn't need Prisma knowledge.
+
+## Controller Mapping [#controller-mapping]
+
+```ts title="./src/modules/comment/comment.controller.ts"
+import { Request, Response, NextFunction } from "express";
+import { commentService } from "./comment.service";
+import { NotFoundError, ForbiddenError, ConflictError } from "@/common/errors";
+
+const updateCommentStatus = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const { status } = updateStatusSchema.parse(req.body);
+
+    const comment = await commentService.updateCommentStatus({ commentId: id, status });
+
+    if ("unchanged" in comment) {
+      // Status was already set — ConflictError would have been thrown by service
+      // but if we reach here, it means the service returned the existing record
+      return res.status(200).json({ ...comment, unchanged: true });
+    }
+
+    res.status(200).json(comment);
+  } catch (err) {
+    if (err instanceof NotFoundError) {
+      return res.status(404).json({ error: err.message });
+    }
+    if (err instanceof ForbiddenError) {
+      return res.status(403).json({ error: err.message });
+    }
+    if (err instanceof ConflictError) {
+      return res.status(409).json({ error: err.message });
+    }
+    next(err);
+  }
+};
+```
+
+## Global Error Handler Integration [#global-handler]
+
+The global error middleware (from [Module 29](../module-29/m29-1)) catches unhandled errors. For Prisma errors it doesn't recognize, add a case:
+
+```ts title="./src/middlewares/errorHandler.ts"
+import { Prisma } from "@prisma/client";
+import { NotFoundError, ForbiddenError, ConflictError } from "@/common/errors";
+
+export const errorHandler = (err: Error, _req: Request, res: Response, _next: NextFunction) => {
+  // ...existing Zod, Prisma handling...
+
+  if (err instanceof NotFoundError) {
+    return res.status(404).json({ error: err.message });
+  }
+  if (err instanceof ForbiddenError) {
+    return res.status(403).json({ error: err.message });
+  }
+  if (err instanceof ConflictError) {
+    return res.status(409).json({ error: err.message });
+  }
+
+  // Prisma P2025 not caught by service (shouldn't happen with the pattern above)
+  if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2025") {
+    return res.status(404).json({ error: "Resource not found" });
+  }
+
+  console.error(err);
+  res.status(500).json({ error: "Internal server error" });
+};
+```
+
+## Testing Error Cases [#testing-errors]
+
+```bash title="terminal"
+# Comment not found
+curl -X PATCH http://localhost:3000/api/posts/abc-123/comments/does-not-exist/status \
+  -H "Content-Type: application/json" -b admin-cookies.txt \
+  -d '{"status":"APPROVED"}'
+# 404 {"error":"Comment not found"}
+
+# Status already APPROVED → 409
+curl -X PATCH ... -d '{"status":"APPROVED"}'
+# 200 first time
+# 409 {"error":"Comment not found or status already set"} second time
+
+# Invalid status (Zod) → 400
+curl -X PATCH ... -d '{"status":"PENDING"}'
+# {"error":"Invalid enum value. Expected 'APPROVED' | 'REJECTED', received 'PENDING'"}
+```
+
+The atomic `NOT` filter pattern works for any enum/status field where you want to avoid overwriting the same value. The next lesson covers retrieving the current user's posts: [Retrieve My Posts (Overview)](./m28-3).

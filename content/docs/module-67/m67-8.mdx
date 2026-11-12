@@ -3,16 +3,89 @@ title: "Using Third-Party Packages"
 description: "Lesson 67.8: Using Third-Party Packages."
 ---
 
-Use `go get` to install third-party packages. Example:
+Go's package ecosystem is managed via modules. Third-party packages are installed with `go get`.
+
+## Installing [#installing]
 
 ```bash
-go get charm.land/lipgloss/v2
+# Latest version
+go get github.com/gin-gonic/gin
+
+# Specific version
+go get github.com/gin-gonic/gin@v1.9.1
+
+# Update to latest
+go get -u github.com/gin-gonic/gin
 ```
 
-Then import it by the same name:
+* Downloads to module cache (`$GOPATH/pkg/mod` or `$GOMODCACHE`).
+* Updates `go.mod` and `go.sum`.
+
+## Importing [#importing]
 
 ```go
-import "charm.land/lipgloss/v2"
+import (
+    "fmt"
+    "github.com/gin-gonic/gin"
+    "github.com/lib/pq"
+)
 ```
 
-Now you can use it following the package's docs.
+* Use full module path from `go.mod`.
+* Alias if name conflicts: `import mylib "github.com/user/lib"`.
+
+## `go.sum` [#go-sum]
+
+* Records cryptographic checksums of dependencies.
+* Ensures reproducible builds.
+* Commit `go.sum` to version control.
+
+## Versioning [#versioning]
+
+| Specifier | Meaning |
+| --- | --- |
+| `v1.2.3` | Exact version |
+| `v1.2.x` | Patch versions (Go 1.16+) |
+| `latest` | Latest release |
+| `main` / `master` | Branch |
+
+```bash
+go get example.com/pkg@latest
+go get example.com/pkg@v1.2.3
+go get example.com/pkg@main
+```
+
+## Updating [#updating]
+
+```bash
+# Update all
+go get -u ./...
+
+# Update specific
+go get -u github.com/gin-gonic/gin
+
+# Check for updates
+go list -m -u all
+```
+
+## Vendoring [#vendoring]
+
+```bash
+go mod vendor
+# Creates vendor/ directory with all dependencies
+```
+
+* Useful for air-gapped environments.
+* Build with `go build -mod=vendor`.
+
+## Best Practices [#best-practices]
+
+| Practice | Reason |
+| --- | --- |
+| Run `go mod tidy` before commit | Clean unused deps |
+| Pin versions in `go.mod` | Reproducible builds |
+| Use `replace` for local forks | Test forks without publishing |
+| Set `GOPROXY` in CI | Faster, reliable downloads |
+| Keep `go.sum` committed | Verify integrity |
+
+The next lesson covers `go mod tidy` and `init`: [`go mod tidy` and the `init` Function](./m67-9).

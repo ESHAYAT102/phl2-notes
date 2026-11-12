@@ -5,4 +5,153 @@ description: "Lesson 23.9: Implementing Create Post API: Part 1."
 
 Start the create-post operation by defining how a request reaches the post controller and service. Follow the input fields and established author identity into the database operation.
 
-Created a post route.
+## The Create-Post Request Path [#request-path]
+
+```text
+POST /api/posts
+  │
+  ├─ requireAuth middleware  → validates session, sets req.user
+  │
+  ├─ createPost controller   → reads req.body, calls service
+  │
+  └─ createPost service      → writes to database via Prisma
+```
+
+Every layer has one job: middleware decides *who*, controller translates *HTTP*, service decides *what the operation means*, Prisma runs *SQL*.
+
+## Validation Schema [#validation]
+
+Define the shape the caller must send before writing the handler:
+
+```ts title="./src/modules/post/post.validation.ts"
+import { z } from "zod";
+
+export const createPostSchema = z.object({
+  title: z.string().min(1).max(200),
+  content: z.string().min(1),
+  tags: z.array(z.string().max(50)).max(10).default([]),
+  isFeatured: z.boolean().default(false),
+  status: z.enum(["DRAFT", "PUBLISHED", "ARCHIVED"]).default("DRAFT"),
+});
+
+export type CreatePostInput = z.infer<typeof createPostSchema>;
+```
+
+Zod parses, validates, and infers the TypeScript type in one definition. `default` means the caller may omit the field; the parsed result will contain the default value.
+
+## Controller [#controller]
+
+```ts title="./src/modules/post/post.controller.ts"
+import { Request, Response, NextFunction } from "express";
+import { postService } from "./post.service";
+import { createPostSchema } from "./post.validation";
+
+const createPost = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user; // set by requireAuth
+    if (!user) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+
+    // Validate body — throws ZodError if invalid
+    const input = createPostSchema.parse(req.body);
+
+    const post = await postService.createPost(input, user.id);
+    res.status(201).json(post);
+  } catch (err) {
+    next(err); // forwarded to global error handler
+  }
+};
+
+export const PostController = { createPost };
+```
+
+Notes:
+
+* `req.user` is available because `requireAuth` ran first (mounted in `post.router.ts` below).
+* `createPostSchema.parse(req.body)` throws on invalid input; the global error handler (built in [Module 29](../module-29/m29-0)) catches `ZodError` and returns `400` with field-level messages.
+* `201 Created` is the correct status for a successful resource creation.
+
+## Service [#service]
+
+```ts title="./src/modules/post/post.service.ts"
+import { prisma } from "@/lib/prisma";
+import type { CreatePostInput } from "./post.validation";
+
+const createPost = async (input: CreatePostInput, authorId: string) => {
+  return prisma.post.create({
+    data: {
+      title: input.title,
+      content: input.content,
+      tags: input.tags,
+      isFeatured: input.isFeatured,
+      status: input.status,
+      authorId,
+    },
+    select: {
+      id: true,
+      title: true,
+      content: true,
+      tags: true,
+      isFeatured: true,
+      status: true,
+      authorId: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+};
+
+export const postService = { createPost };
+```
+
+* `authorId` comes from the authenticated session, never from the request body — the client cannot choose the author.
+* `select` limits the returned fields (omits relations unless needed). Explicit selection avoids over-fetching and makes the API contract stable.
+
+## Router [#router]
+
+```ts title="./src/modules/post/post.router.ts"
+import { Router } from "express";
+import { PostController } from "./post.controller";
+import { requireAuth } from "@/middlewares/requireAuth";
+
+const router = Router();
+
+router.post("/", requireAuth, PostController.createPost);
+
+export const postRouter = router;
+```
+
+Mounted in `server.ts` as `app.use("/api/posts", postRouter)` so the full path is `POST /api/posts`.
+
+## Testing the Endpoint [#testing]
+
+```bash title="terminal"
+# 1. Sign in (get cookie)
+curl -X POST http://localhost:3000/api/auth/sign-in/email \
+  -H "Content-Type: application/json" \
+  -H "Origin: http://localhost:3000" \
+  -d '{"email":"author@example.com","password":"password"}' \
+  -c cookies.txt
+
+# 2. Create a post (with cookie)
+curl -X POST http://localhost:3000/api/posts \
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '{"title":"Hello Blog","content":"First post","tags":["intro"]}'
+
+# 3. Without cookie → 401
+curl -X POST http://localhost:3000/api/posts \
+  -H "Content-Type: application/json" \
+  -d '{"title":"No Auth"}'
+# {"error":"Authentication required"}
+
+# 4. Invalid body → 400
+curl -X POST http://localhost:3000/api/posts \
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '{"title":""}'
+# {"error":"Invalid input","details":[...]}
+```
+
+Part 2 completes the create-post path with error handling details and the get-all-posts operation: [Implementing Create Post API: Part 2](./m23-10).

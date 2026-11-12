@@ -3,8 +3,172 @@ title: "Aggregate Functions Explained"
 description: "Lesson 18.9: Aggregate Functions Explained."
 ---
 
-* avg - finds the average of the values in a column.
-* min - finds the minimum value of the column.
-* max - finds maximum value of the column.
-* sum - adds all the values of tje column.
-* count - shows how many values there are in the column.
+Aggregate functions compute a single result from a set of input rows. They are the foundation of `GROUP BY` and analytical queries.
+
+## Core Aggregates [#core]
+
+| Function | Input | Output | Ignores NULL? |
+| --- | --- | --- | --- |
+| `COUNT(*)` | Any | `BIGINT` | No (counts rows) |
+| `COUNT(col)` | Any | `BIGINT` | Yes |
+| `SUM(col)` | Numeric | Numeric | Yes |
+| `AVG(col)` | Numeric | `NUMERIC` | Yes |
+| `MIN(col)` | Any ordered | Same type | Yes |
+| `MAX(col)` | Any ordered | Same type | Yes |
+
+```sql
+SELECT
+  COUNT(*) AS total_users,
+  COUNT(email) AS users_with_email,
+  AVG(age)::NUMERIC(10,2) AS avg_age,
+  MIN(created_at) AS first_user,
+  MAX(created_at) AS last_user
+FROM users;
+```
+
+## `COUNT` Variants [#count-variants]
+
+| Form | Counts |
+| --- | --- |
+| `COUNT(*)` | All rows (including NULLs) |
+| `COUNT(col)` | Non-NULL values in `col` |
+| `COUNT(DISTINCT col)` | Distinct non-NULL values |
+| `COUNT(*) FILTER (WHERE ...)` | Conditional count (PostgreSQL) |
+
+```sql
+SELECT
+  COUNT(*) AS total,
+  COUNT(email) AS with_email,
+  COUNT(DISTINCT role) AS unique_roles,
+  COUNT(*) FILTER (WHERE is_active) AS active_users
+FROM users;
+```
+
+## Filtering Aggregates: `FILTER` [#filter]
+
+```sql
+SELECT
+  COUNT(*) AS total,
+  COUNT(*) FILTER (WHERE is_active) AS active,
+  COUNT(*) FILTER (WHERE role = 'admin') AS admins,
+  AVG(age) FILTER (WHERE is_active) AS avg_active_age
+FROM users;
+```
+
+* Cleaner than `CASE WHEN ... THEN 1 END` inside aggregate.
+* Multiple `FILTER` clauses in one `SELECT` — single pass over data.
+
+## Grouping: `GROUP BY` [#group-by]
+
+```sql
+SELECT role, COUNT(*) AS user_count
+FROM users
+GROUP BY role;
+```
+
+* Each unique combination of `GROUP BY` columns produces one output row.
+* Non-grouped columns in `SELECT` must be inside an aggregate function.
+
+```sql
+-- Valid
+SELECT role, COUNT(*) FROM users GROUP BY role;
+
+-- Invalid: name not in GROUP BY and not aggregated
+SELECT role, name, COUNT(*) FROM users GROUP BY role;
+-- ERROR: column "users.name" must appear in GROUP BY
+```
+
+### Multiple Grouping Columns [#multi-group]
+
+```sql
+SELECT role, is_active, COUNT(*)
+FROM users
+GROUP BY role, is_active;
+-- (admin, true): 5
+-- (admin, false): 1
+-- (user, true): 100
+-- (user, false): 10
+```
+
+### `GROUPING SETS`, `ROLLUP`, `CUBE` [#advanced-group]
+
+```sql
+-- Multiple groupings in one query
+SELECT role, is_active, COUNT(*)
+FROM users
+GROUP BY GROUPING SETS ((role), (is_active), ());
+
+-- Hierarchical totals
+SELECT role, is_active, COUNT(*)
+FROM users
+GROUP BY ROLLUP (role, is_active);
+-- role, is_active, count
+-- role, NULL, count (subtotal per role)
+-- NULL, NULL, count (grand total)
+
+-- All combinations
+SELECT role, is_active, COUNT(*)
+FROM users
+GROUP BY CUBE (role, is_active);
+```
+
+## `HAVING` — Filter Groups [#having]
+
+```sql
+SELECT role, COUNT(*) AS cnt
+FROM users
+GROUP BY role
+HAVING COUNT(*) > 10;
+```
+
+* `WHERE` filters **input rows** (before grouping).
+* `HAVING` filters **output groups** (after aggregation).
+
+```sql
+-- Roles with more than 10 active users
+SELECT role, COUNT(*) AS cnt
+FROM users
+WHERE is_active = true          -- WHERE: filter rows first
+GROUP BY role
+HAVING COUNT(*) > 10;           -- HAVING: filter groups
+```
+
+* `HAVING` can use aggregates; `WHERE` cannot.
+* `HAVING` without `GROUP BY` treats whole table as one group.
+
+## Window Functions (Preview) [#window]
+
+Aggregates can also run as window functions — compute over a "window" of rows without collapsing groups:
+
+```sql
+SELECT
+  name,
+  age,
+  AVG(age) OVER () AS avg_all,
+  AVG(age) OVER (PARTITION BY role) AS avg_by_role,
+  ROW_NUMBER() OVER (ORDER BY created_at) AS rn
+FROM users;
+```
+
+* `OVER ()` — entire result set.
+* `OVER (PARTITION BY role)` — separate window per role.
+* `ORDER BY` inside `OVER` for running totals, rankings.
+
+## Quick Reference [#quick-ref]
+
+| Task | Syntax |
+| --- | --- |
+| Count all rows | `COUNT(*)` |
+| Count non-null | `COUNT(col)` |
+| Count distinct | `COUNT(DISTINCT col)` |
+| Conditional count | `COUNT(*) FILTER (WHERE cond)` |
+| Sum | `SUM(col)` |
+| Average | `AVG(col)` |
+| Min/Max | `MIN(col)` / `MAX(col)` |
+| Group by | `GROUP BY col1, col2` |
+| Filter groups | `HAVING COUNT(*) > 10` |
+| Multiple groupings | `GROUP BY GROUPING SETS (...)` |
+| Running total | `SUM(x) OVER (ORDER BY t)` |
+| Partitioned avg | `AVG(x) OVER (PARTITION BY g)` |
+
+This completes Module 18. The next module covers data modification: [Module 19: NULL, UPDATE, DELETE, JOINs](../module-19/m19-0).

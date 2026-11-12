@@ -3,64 +3,170 @@ title: "Struct Basics"
 description: "Lesson 65.8: Struct Basics."
 ---
 
-A struct is a concrete value type containing named fields. Unlike a TypeScript interface, it describes stored data, not only a compile-time contract.
+A struct is a composite type grouping related fields. It's a concrete value type, not an interface.
 
-Example:
+## Definition [#definition]
 
 ```go
-package main
-
-import "fmt"
-
-type person struct { // [!code highlight]
-	name     string // [!code highlight]
-	age      int // [!code highlight]
-	isFamous bool // [!code highlight]
-}
-
-func main() {
-	MJ := person{name: "Michael Jackson", age: 51, isFamous: true} // [!code highlight]
-	fmt.Println(MJ)
+type Person struct {
+    Name  string
+    Age   int
+    Email string
 }
 ```
 
-There's a more shorter approach, but it's less readable/understandable.
+* Field names capitalized = exported (public).
+* Field names lowercase = unexported (private).
+
+## Creating Structs [#creation]
 
 ```go
-package main
+// Field order (fragile)
+p := Person{"Ada", 36, "ada@ex.com"}
 
-import "fmt"
-
-type person struct {
-	name     string
-	age      int
-	isFamous bool
+// Named fields (preferred)
+p := Person{
+    Name:  "Ada",
+    Age:   36,
+    Email: "ada@ex.com",
 }
 
-func main() {
-	MJ := person{"Michael Jackson", 51, true} // [!code highlight]
-	fmt.Println(MJ)
+// Zero value
+var p Person // {"" 0 ""}
+
+// Pointer
+p := &Person{Name: "Ada"}
+```
+
+## Field Access [#access]
+
+```go
+p := Person{Name: "Ada", Age: 36}
+p.Age = 37           // Mutation
+fmt.Println(p.Name)  // "Ada"
+
+// Pointer auto-dereferences
+ptr := &p
+ptr.Age = 38         // (*ptr).Age = 38
+```
+
+## Zero Values [#zero]
+
+```go
+var p Person
+fmt.Println(p.Name) // ""
+fmt.Println(p.Age)  // 0
+fmt.Println(p.Email) // ""
+```
+
+* All fields zeroed automatically.
+
+## Embedding (Composition) [#embedding]
+
+```go
+type Address struct {
+    City  string
+    Zip   string
+}
+
+type Person struct {
+    Name    string
+    Address // Embedded (promoted)
+}
+
+p := Person{
+    Name: "Ada",
+    Address: Address{City: "NYC", Zip: "10001"},
+}
+
+fmt.Println(p.City)        // "NYC" (promoted)
+fmt.Println(p.Address.City) // "NYC" (explicit)
+```
+
+* No field name on embedded field.
+* Promoted fields/methods accessible directly.
+
+## Struct Tags [#tags]
+
+```go
+type User struct {
+    Name  string `json:"name"`
+    Age   int    `json:"age,omitempty"`
+    Email string `json:"email" validate:"email"`
 }
 ```
 
-You can reassign a value from a struct based variable like this:
+* Metadata for JSON, validation, ORM.
+* Format: `key:"value"`.
+
+## Methods [#methods]
 
 ```go
-package main
-
-import "fmt"
-
-type person struct {
-	name     string
-	age      int
-	isFamous bool
+type Circle struct {
+    Radius float64
 }
 
-func main() {
-	MJ := person{"Michael Jackson", 51, true}
+// Value receiver
+func (c Circle) Area() float64 {
+    return math.Pi * c.Radius * c.Radius
+}
 
-	MJ.age = 68 // [!code highlight]
-
-	fmt.Println(MJ)
+// Pointer receiver (mutates)
+func (c *Circle) Scale(factor float64) {
+    c.Radius *= factor
 }
 ```
+
+* Value receiver (`T`) — copy, cannot mutate.
+* Pointer receiver (`*T`) — pointer, can mutate.
+
+## Anonymous Fields [#anonymous]
+
+```go
+type Person struct {
+    string // Anonymous
+    int
+}
+
+p := Person{"Ada", 36}
+fmt.Println(p.string) // "Ada"
+```
+
+* Access via type name.
+* Rarely used; prefer named fields.
+
+## Equality [#equality]
+
+```go
+p1 := Person{Name: "Ada", Age: 36}
+p2 := Person{Name: "Ada", Age: 36}
+p1 == p2 // true
+
+// Not comparable if contains:
+// - slice, map, function
+// - struct with uncomparable field
+```
+
+## Memory Layout [#layout]
+
+```go
+type Small struct {
+    A bool   // 1 byte
+    B int64  // 8 bytes (8-byte aligned)
+    C bool   // 1 byte + 7 padding
+}
+// Total: 24 bytes
+
+type Better struct {
+    A int64  // 8 bytes
+    B bool   // 1 byte
+    C bool   // 1 byte
+    // 6 bytes padding
+}
+// Total: 16 bytes
+```
+
+* Fields aligned to their size.
+* Order largest to smallest to minimize padding.
+
+The next lesson covers more structs: [More on Structs](./m65-9).

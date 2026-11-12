@@ -3,10 +3,23 @@ title: "Custom ServeMux and More Routes"
 description: "Lesson 71.5: Custom ServeMux and More Routes."
 ---
 
-You can use different `mux`es for different type of things.
-Like, you can use separate `mux`es for user related routes, api related routes, etc...
+Passing `nil` to `ListenAndServe` uses the global default multiplexer. Creating your own `http.ServeMux` gives you a route table you control — you can build several of them (one per route group) and compose them.
 
-Here's an example of how to use `mux` and make different routes:
+## Why a Custom Mux [#why-custom]
+
+```go
+// Global mux: routes are registered anywhere in the package,
+// and any code can add to them — hard to see the full table.
+http.HandleFunc("/health", healthHandler)
+
+// Custom mux: one variable, one place where routes are declared.
+mux := http.NewServeMux()
+mux.HandleFunc("/health", healthHandler)
+```
+
+With a custom mux you know every route by reading `main` — and you can build a second mux for a different set of routes (an admin API, an internal health server on another port).
+
+## Multiple Routes on One Mux [#multiple-routes]
 
 ```go
 package main
@@ -37,3 +50,49 @@ func healthHandler(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintln(w, "ok")
 }
 ```
+
+```bash
+$ curl localhost:5000/
+Go Server Running
+
+$ curl localhost:5000/health
+ok
+```
+
+* `http.NewServeMux()` creates an empty multiplexer.
+* `mux.HandleFunc` registers routes on that instance.
+* Passing `mux` (not `nil`) to `ListenAndServe` makes it the active route table.
+
+## Two Muxes, Two Servers [#two-muxes]
+
+The same pattern scales to separate route groups — for example, a public API and an admin API:
+
+```go
+func main() {
+	public := http.NewServeMux()
+	public.HandleFunc("/", rootHandler)
+	public.HandleFunc("/health", healthHandler)
+
+	admin := http.NewServeMux()
+	admin.HandleFunc("/stats", statsHandler)
+
+	// Public server on :5000, admin server on :5001
+	go http.ListenAndServe(":5000", public)
+	http.ListenAndServe(":5001", admin)
+}
+```
+
+Each mux only answers for its own routes; a request to `:5000/stats` gets `404` because `/stats` lives on the admin mux.
+
+## Routing Behavior to Know [#behavior]
+
+| Path pattern | Matches |
+| --- | --- |
+| `/` | Everything not matched by a longer pattern (the catch-all) |
+| `/health` | Exactly `/health` |
+| `/users/` (trailing slash) | `/users`, `/users/1`, `/users/1/edit` — any path with that prefix |
+| `/users` (no slash) | Exactly `/users` — no subtree |
+
+Go 1.22+ adds method and wildcard patterns (`GET /users/{id}`), which remove most of the manual parsing shown in later lessons — but the fundamentals here work on every Go version.
+
+The next lesson covers [HTTP Methods and Create User Route](./m71-6).

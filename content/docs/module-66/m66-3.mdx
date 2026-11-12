@@ -3,39 +3,96 @@ title: "Maps in Go"
 description: "Lesson 66.3: Maps in Go."
 ---
 
-A map stores key-value entries that can be added and removed at runtime. Its type specifies one key type and one value type; a struct instead has a fixed set of named fields.
+A map stores key-value pairs and provides fast lookups, insertions, and deletions.
 
-## Declaring [#declaring]
-
-```go
-myMap := make(map[string]int)
-```
-
-or
+## Declaration [#declaration]
 
 ```go
-myMap := map[string]int{}
+// Empty map (must use make)
+m := make(map[string]int)
+
+// Literal with initial values
+m := map[string]int{"apple": 1, "banana": 2}
+
+// Nil map (read-only, panic on write)
+var nilMap map[string]int
+// nilMap["x"] = 1 // PANIC!
 ```
 
-In the example, the type in the square brackets is the type of the key, which is `string`, and `int` is the type of the values
-(maps are like JSON)
+* `make` allocates and initializes internal structure.
+* Nil map is read-only — writes panic.
 
-## Assigning [#assigning]
+## Operations [#operations]
 
 ```go
-myMap["myData"] = 51
+m := make(map[string]int)
+
+// Insert / Update
+m["apple"] = 1
+m["banana"] = 2
+
+// Read (returns zero value if missing)
+v := m["apple"] // 1
+
+// Check existence
+v, ok := m["orange"]
+if ok { fmt.Println("found:", v) }
+
+// Delete
+delete(m, "apple")
+
+// Length
+len(m) // 1
+
+// Iterate (order not guaranteed)
+for k, v := range m {
+    fmt.Println(k, v)
+}
 ```
 
-## Seeing [#seeing]
+## Key Requirements [#keys]
 
-To see a value, you need to use the array syntax.
+* Keys must be **comparable** (equality operator works).
+* Valid: `string`, `int`, `float`, `bool`, `pointer`, `struct` (if all fields comparable), `interface{}`, `array`.
+* Invalid: `slice`, `map`, `function`.
+
+## Zero Value [#zero]
 
 ```go
-fmt.Println(myMap["myData"])
+var m map[string]int // nil
+m["x"] = 1 // PANIC!
+
+// Always initialize:
+m := make(map[string]int)
 ```
 
-## Declaring & Assigning [#declaring--assigning]
+## Map of Slices [#map-slices]
 
 ```go
-myMap := map[string]int{"myData": 51}
+m := map[string][]int{
+    "evens": {2, 4, 6},
+    "odds":  {1, 3, 5},
+}
+m["evens"] = append(m["evens"], 8)
 ```
+
+## Concurrency [#concurrency]
+
+```go
+// NOT safe for concurrent access
+// Use sync.Map or mutex
+
+var mu sync.Mutex
+m := make(map[string]int)
+
+func set(k string, v int) {
+    mu.Lock()
+    m[k] = v
+    mu.Unlock()
+}
+```
+
+* Standard map is **not** goroutine-safe.
+* Use `sync.RWMutex` or `sync.Map` for concurrent access.
+
+The next lesson covers [Payment Service Example](./m66-9).

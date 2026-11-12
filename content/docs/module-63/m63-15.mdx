@@ -1,0 +1,133 @@
+---
+title: "Go Modules and Packages"
+description: "Lesson 63.15: Go Modules and Packages."
+---
+
+## Modules [#modules]
+
+A **module** is a collection of packages released together. Defined by `go.mod`.
+
+### `go.mod` [#go-mod]
+
+```text
+module github.com/user/myproject
+
+go 1.22
+
+require (
+    github.com/gin-gonic/gin v1.9.1
+    github.com/lib/pq v1.10.9
+)
+```
+
+* `module` — module path (import prefix).
+* `go` — minimum Go version.
+* `require` — dependencies with versions.
+
+## Common Commands [#commands]
+
+| Command | Purpose |
+| --- | --- |
+| `go mod init <path>` | Initialize new module |
+| `go mod tidy` | Add missing, remove unused |
+| `go get <pkg>` | Add/update dependency |
+| `go mod download` | Download dependencies |
+| `go mod verify` | Verify checksums |
+| `go list -m all` | List all dependencies |
+
+## Packages [#packages]
+
+Every `.go` file starts with `package <name>`.
+
+```
+myproject/
+├── go.mod
+├── main.go        // package main
+├── utils/
+│   └── strings.go // package utils
+└── models/
+    └── user.go    // package models
+```
+
+### Naming [#naming]
+
+| Rule | Example |
+| --- | --- |
+| Lowercase | `utils`, `http`, `json` |
+| Short, descriptive | `auth`, `db`, `config` |
+| No underscores | `userprofile` not `user_profile` |
+| Match directory name | `utils/strings.go` → `package utils` |
+
+### Visibility [#visibility]
+
+```go
+package utils
+
+func PublicFunc() { ... }     // Exported (capitalized)
+func privateFunc() { ... }    // Internal (lowercase)
+
+type PublicStruct struct {
+    PublicField int    // Exported
+    privateField int   // Internal
+}
+```
+
+* Capitalized = exported (visible outside package).
+* Lowercase = internal (package-only).
+
+## Importing [#importing]
+
+```go
+import (
+    "fmt"
+    "github.com/gin-gonic/gin"
+    myutils "myproject/utils" // Alias
+)
+```
+
+* Standard library first, then third-party, then local.
+* Grouped with blank line between groups.
+
+## `go.mod` vs `vendor/` [#vendor]
+
+```bash
+go mod vendor   # Copy deps to vendor/
+go build -mod=vendor
+```
+
+* `vendor/` commits dependencies for reproducible builds.
+* Not required with module proxy (`GOPROXY`).
+
+## Versioning [#versioning]
+
+* **Semantic Versioning** — `v1.2.3`
+* **Pseudo-versions** — `v0.0.0-20230101120000-abc123`
+* **Major version** in import path: `github.com/user/pkg/v2`
+
+```go
+require (
+    github.com/user/pkg v1.2.3
+    github.com/user/pkg/v2 v2.0.0
+)
+```
+
+## Workspaces [#workspaces]
+
+```bash
+go work init ./service1 ./service2
+```
+
+* Multi-module development.
+* Shared dependencies, single `go.work`.
+
+## Best Practices [#best-practices]
+
+| Practice | Reason |
+| --- | --- |
+| `go mod tidy` before commit | Clean deps |
+| Pin versions in `go.mod` | Reproducible builds |
+| Use `replace` for local forks | Test forks without publishing |
+| Set `GOPROXY` in CI | Faster, reliable downloads |
+| Keep `go.sum` committed | Verify integrity |
+
+This completes Module 63 (Go Fundamentals). The next module covers Go functions and control flow: [Module 64: Go Functions and Control Flow](../module-64/m64-0).

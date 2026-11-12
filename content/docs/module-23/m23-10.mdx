@@ -5,4 +5,208 @@ description: "Lesson 23.10: Implementing Create Post API: Part 2."
 
 Complete the create-post request path and inspect both successful and rejected inputs. A database record and an HTTP response are separate outputs that the handler must coordinate.
 
-Making the Post API work.
+## Error Handling in the Controller [#error-handling]
+
+The global error handler (built in [Module 29](../module-29/m29-0)) catches thrown errors, but the controller can also return specific responses for expected failure modes:
+
+```ts title="./src/modules/post/post.controller.ts"
+import { Request, Response, NextFunction } from "express";
+import { postService } from "./post.service";
+import { createPostSchema, updatePostSchema } from "./post.validation";
+import { Prisma } from "@prisma/client";
+
+const createPost = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user;
+    if (!user) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+
+    const input = createPostSchema.parse(req.body);
+    const post = await postService.createPost(input, user.id);
+    res.status(201).json(post);
+  } catch (err) {
+    // Let Zod errors and Prisma errors reach the global handler
+    next(err);
+  }
+};
+
+const getAllPosts = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { search, tags, isFeatured, status, authorId, page, limit } = req.query;
+
+    const result = await postService.getAllPosts({
+      search: search as string | undefined,
+      tags: tags ? (tags as string).split(",") : [],
+      isFeatured: isFeatured === "true" ? true : isFeatured === "false" ? false : undefined,
+      status: status as "DRAFT" | "PUBLISHED" | "ARCHIVED" | undefined,
+      authorId: authorId as string | undefined,
+      page: page ? Number(page) : 1,
+      limit: limit ? Number(limit) : 10,
+    });
+
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const PostController = { createPost, getAllPosts };
+```
+
+The controller stays thin: it translates HTTP to service calls and HTTP responses. Business logic (what "get all posts" means with filters) lives in the service.
+
+## Service: Composable Filters [#composable-filters]
+
+```ts title="./src/modules/post/post.service.ts"
+import { prisma } from "@/lib/prisma";
+import type { CreatePostInput } from "./post.validation";
+import { Prisma } from "@prisma/client";
+
+const createPost = async (input: CreatePostInput, authorId: string) => {
+  return prisma.post.create({
+    data: {
+      title: input.title,
+      content: input.content,
+      tags: input.tags,
+      isFeatured: input.isFeatured,
+      status: input.status,
+      authorId,
+    },
+    select: {
+      id: true,
+      title: true,
+      content: true,
+      tags: true,
+      isFeatured: true,
+      status: true,
+      authorId: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+};
+
+type GetAllPostsParams = {
+  search?: string;
+  tags: string[];
+  isFeatured?: boolean;
+  status?: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  authorId?: string;
+  page: number;
+  limit: number;
+};
+
+const getAllPosts = async (params: GetAllPostsParams) => {
+  const { search, tags, isFeatured, status, authorId, page, limit } = params;
+
+  const where: Prisma.PostWhereInput = {};
+
+  // Text search across title and content
+  if (search) {
+    where.OR = [
+      { title: { contains: search, mode: "insensitive" } },
+      { content: { contains: search, mode: "insensitive" } },
+    ];
+  }
+
+  // Tag filter: match ALL provided tags (hasEvery)
+  if (tags.length > 0) {
+    where.tags = { hasEvery: tags };
+  }
+
+  // Boolean filter: only add when explicitly true/false
+  if (typeof isFeatured === "boolean") {
+    where.isFeatured = isFeatured;
+  }
+
+  // Enum filter
+  if (status) {
+    where.status = status;
+  }
+
+  // Author filter
+  if (authorId) {
+    where.authorId = authorId;
+  }
+
+  const [posts, total] = await Promise.all([
+    prisma.post.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+      select: {
+        id: true,
+        title: true,
+        content: true,
+        tags: true,
+        isFeatured: true,
+        status: true,
+        authorId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.post.count({ where }),
+  ]);
+
+  return {
+    posts,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+};
+
+export const postService = { createPost, getAllPosts };
+```
+
+Key patterns:
+
+* **`where` object built incrementally** — each optional parameter adds its condition only when provided. Omitted parameters do not constrain the query.
+* **`hasEvery` for tags** — the caller sends `?tags=typescript,prisma`; the query returns posts that have *both* tags.
+* **Boolean parsing** — `isFeatured` is only added when the parsed value is exactly `true` or `false`; an omitted query string leaves it undefined, which the service treats as "no filter".
+* **`Promise.all` for data + count** — runs both queries in parallel; the count enables client-side pagination controls.
+* **Stable ordering** — `orderBy: { createdAt: "desc" }` ensures pagination is repeatable (same page returns same items).
+
+## Router with Both Endpoints [#router]
+
+```ts title="./src/modules/post/post.router.ts"
+import { Router } from "express";
+import { PostController } from "./post.controller";
+import { requireAuth } from "@/middlewares/requireAuth";
+
+const router = Router();
+
+router.get("/", PostController.getAllPosts);          // public
+router.post("/", requireAuth, PostController.createPost); // protected
+
+export const postRouter = router;
+```
+
+`GET /api/posts` is public (no `requireAuth`), so guests can browse published posts. `POST` requires authentication.
+
+## Testing the Full Path [#testing-full]
+
+```bash title="terminal"
+# 1. Public list (no auth)
+curl "http://localhost:3000/api/posts?search=hello&page=1&limit=5"
+
+# 2. Create (auth)
+curl -X POST http://localhost:3000/api/posts \
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '{"title":"Part 2","content":"Continued","tags":["series"],"status":"PUBLISHED"}'
+
+# 3. Filter by author (your own posts)
+curl "http://localhost:3000/api/posts?authorId=<your-user-id>"
+
+# 4. Filter by status (admins only typically)
+curl "http://localhost:3000/api/posts?status=DRAFT"
+```
+
+The search and filter patterns here are generalized in [Module 25](../module-25/m25-0) — Building Blog Search and Filtering. The next module covers CORS and cross-origin requests: [Understanding CORS](../module-25/m25-1).

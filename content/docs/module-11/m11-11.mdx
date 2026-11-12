@@ -5,4 +5,94 @@ description: "Lesson 11.11: Module Summary and Task."
 
 Review how routing, body parsing, JSON responses, and file persistence fit together. To check your understanding, trace a create request and a read request through the same server without skipping the error paths.
 
-**Task**: Add **DELETE** method.
+## Module 11 Recap [#recap]
+
+| Lesson | Concept | Key Point |
+| --- | --- | --- |
+| 11.1 | Raw HTTP server | `http.createServer`, `req.on("data"/"end")` |
+| 11.2 | JSON responses | `writeHead` + `end(JSON.stringify(...))` |
+| 11.3 | GET vs POST | GET = read (safe, idempotent); POST = create (neither) |
+| 11.4 | Custom router | `Map<method, Map<path, handler>>` |
+| 11.5 | File persistence | `fs.promises` read/write JSON file as data store |
+| 11.6 | Path params | Parse `:id` from URL manually |
+| 11.7 | Query string | `new URL(req.url).searchParams` |
+| 11.8 | Middleware concept | Wrap handlers for logging, auth, errors |
+| 11.9 | Error handling | Try/catch in handlers; 400/404/500 mapping |
+| 11.10 | Testing | `curl` with `-X`, `-H`, `-d` |
+
+## Request Flow: Create User [#create-flow]
+
+```
+POST /api/users  {"name":"Ada"}
+    │
+    ▼
+Router finds handler for POST /api/users
+    │
+    ▼
+Handler accumulates body chunks → "{"name":"Ada"}"
+    │
+    ▼
+JSON.parse → { name: "Ada" }
+    │
+    ▼
+Validate (required fields, format)
+    │
+    ▼
+Generate ID, add timestamp
+    │
+    ▼
+Read users.json → parse → array
+    │
+    ▼
+Push new user → write users.json
+    │
+    ▼
+Respond 201 + created user
+```
+
+## Request Flow: Get User [#get-flow]
+
+```
+GET /api/users/123
+    │
+    ▼
+Router finds handler for GET /api/users/:id (parse :id)
+    │
+    ▼
+Read users.json → parse → array
+    │
+    ▼
+Find user by ID
+    │
+    ▼
+If found: 200 + user
+If not:   404 + { error: "User not found" }
+```
+
+## Error Paths to Trace [#error-paths]
+
+1. **Invalid JSON in POST** → `400 Bad Request`
+2. **Missing required field** → `400 Bad Request`
+3. **GET unknown ID** → `404 Not Found`
+4. **File read fails (permissions)** → `500 Internal Server Error`
+5. **File write fails (disk full)** → `500 Internal Server Error`
+6. **Unknown route** → `404 Not Found`
+7. **Wrong method on known route** → `405 Method Not Allowed`
+
+## Task: Add DELETE Method [#task]
+
+Implement `DELETE /api/users/:id`:
+
+1. Parse `:id` from path.
+2. Read `users.json`.
+3. Find user index; if not found → `404`.
+4. Remove from array (`splice`).
+5. Write updated array to `users.json`.
+6. Respond `204 No Content` (or `200` with deleted user).
+
+Test with:
+```bash
+curl -X DELETE http://localhost:3000/api/users/123
+```
+
+The next module introduces Express.js: [Module 12: Express.js and TypeScript](../module-12/m12-0).

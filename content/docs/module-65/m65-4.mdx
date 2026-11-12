@@ -3,6 +3,108 @@ title: "Slice Length and Capacity"
 description: "Lesson 65.4: Slice Length and Capacity."
 ---
 
-The length is the number of elements currently accessible through a slice. Capacity is the number of elements available from its starting position in the backing array; it is not always the length of the entire array.
+## Length [#length]
 
-Appending beyond the available capacity allocates a new backing array. Keep the slice returned by `append()`: it may refer to different storage. If there is spare capacity, an append can reuse the existing array.
+```go
+s := []int{1, 2, 3}
+len(s) // 3
+```
+
+* Number of accessible elements.
+* `len(s)` is O(1).
+
+## Capacity [#capacity]
+
+```go
+s := make([]int, 3, 10) // len=3, cap=10
+cap(s) // 10
+```
+
+* Maximum elements before reallocation.
+* `cap(s) >= len(s)` always.
+* `cap(s) == len(s)` when created with literal or exact `make`.
+
+## Growth [#growth]
+
+```go
+s := []int{1, 2, 3} // len=3, cap=3
+
+s = append(s, 4) // len=4, cap=6 (doubled)
+s = append(s, 5, 6) // len=6, cap=6
+s = append(s, 7) // len=7, cap=12 (doubled)
+```
+
+* Growth strategy: ~2x for small slices, ~1.25x for large.
+* Reallocation = new backing array + copy.
+
+## `make` with Capacity [#make-cap]
+
+```go
+// Pre-allocate for known size
+s := make([]int, 0, 1000) // len=0, cap=1000
+for i := 0; i < 1000; i++ {
+    s = append(s, i) // No reallocation!
+}
+```
+
+* Pre-allocate when size known → avoids reallocations.
+* `make([]T, len, cap)` — `len` initialized, `cap` reserved.
+
+## Capacity After Slicing [#cap-slice]
+
+```go
+s := []int{0, 1, 2, 3, 4, 5} // len=6, cap=6
+t := s[2:4] // len=2, cap=4 (from index 2 to end)
+```
+
+* Subslice shares backing array.
+* `cap(t) = cap(s) - start_index`.
+
+## Full Slice Expression [#full-slice]
+
+```go
+s := []int{1, 2, 3, 4, 5}
+t := s[1:4:4] // len=3, cap=3 (low:high:max)
+```
+
+* `s[low:high:max]` — limits capacity.
+* Prevents accidental growth beyond `max`.
+
+## Pre-allocation Patterns [#patterns]
+
+```go
+// Known final size
+func filter(s []int) []int {
+    result := make([]int, 0, len(s)) // Reserve capacity
+    for _, v := range s {
+        if v > 10 { result = append(result, v) }
+    }
+    return result
+}
+
+// Two-pass: count then fill
+func dedup(s []int) []int {
+    seen := make(map[int]bool, len(s))
+    for _, v := range s { seen[v] = true }
+    result := make([]int, 0, len(seen))
+    for v := range seen { result = append(result, v) }
+    return result
+}
+```
+
+## `append` Behavior [#append]
+
+```go
+// Reuses backing array if capacity allows
+s := make([]int, 0, 3)
+s = append(s, 1) // cap=3
+s = append(s, 2) // cap=3
+s = append(s, 3) // cap=3
+s = append(s, 4) // NEW allocation, cap=6
+
+// Spread
+s = append(s, 5, 6, 7)
+s = append(s, otherSlice...)
+```
+
+The next lesson covers pointers: [Pointers in Go](./m65-5).

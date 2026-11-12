@@ -3,4 +3,87 @@ title: "Resolving Many-to-Many Relationship"
 description: "Lesson 16.6: Resolving Many-to-Many Relationship."
 ---
 
-Instead of making a many to many relationship, you can create another table that works like an address register, it will have the IDs of both table's rows and the relationship will be one-to-many-to-one.
+A many-to-many relationship cannot be represented directly in a relational table. Resolve it with a **junction table** (also called associative or link table) that references both participating tables.
+
+## The Problem [#problem]
+
+```
+Student N ──── M Course
+```
+
+A student takes many courses; a course has many students. You cannot put a `student_id` in `courses` (one course → many students) or a `course_id` in `students` (one student → many courses).
+
+## The Solution: Junction Table [#junction-table]
+
+Create a third table that references both:
+
+```
+Student 1 ────< Enrollment >──── M Course
+```
+
+```sql
+CREATE TABLE enrollments (
+  student_id UUID NOT NULL REFERENCES students(id) ON DELETE CASCADE,
+  course_id  UUID NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
+  grade      VARCHAR(2),           -- A, B, C, etc.
+  enrolled_at TIMESTAMPTZ DEFAULT now(),
+  PRIMARY KEY (student_id, course_id)  -- composite PK prevents duplicates
+);
+```
+
+* **Two FKs** — one to each parent table.
+* **Composite PK** — `(student_id, course_id)` ensures a student can't enroll in the same course twice.
+* **CASCADE** — deleting a student or course removes their enrollments.
+* **Additional columns** — grade, enrollment date, status, etc., live here.
+
+## Querying Through the Junction [#querying]
+
+```sql
+-- Courses for a student
+SELECT c.* FROM courses c
+JOIN enrollments e ON c.id = e.course_id
+WHERE e.student_id = $1;
+
+-- Students in a course
+SELECT s.* FROM students s
+JOIN enrollments e ON s.id = e.student_id
+WHERE e.course_id = $1;
+
+-- Student's grade in a course
+SELECT grade FROM enrollments
+WHERE student_id = $1 AND course_id = $2;
+```
+
+## Adding Payload to the Junction [#payload]
+
+The junction table can hold attributes **specific to the relationship**:
+
+| Column | Meaning |
+| --- | --- |
+| `grade` | Student's grade in this course |
+| `enrolled_at` | When they enrolled |
+| `status` | `active`, `dropped`, `completed` |
+| `semester` | `Fall 2024`, `Spring 2025` |
+
+These belong in the junction because they describe **this specific student-course pairing**, not the student or course alone.
+
+## Alternative: Separate Surrogate Key [#surrogate-key]
+
+Some designs prefer a single-column PK on the junction:
+
+```sql
+CREATE TABLE enrollments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id UUID NOT NULL REFERENCES students(id),
+  course_id UUID NOT NULL REFERENCES courses(id),
+  UNIQUE (student_id, course_id),  -- still prevent duplicates
+  ...
+);
+```
+
+* **Pros:** Simpler FK references from other tables (e.g., `waitlist.enrollment_id`).
+* **Cons:** Slightly wider rows; must still enforce uniqueness with `UNIQUE` constraint.
+
+Both work; composite PK is more common for pure junctions.
+
+The next lesson covers updating the ER diagram: [Updating ER Diagram using Junction Table](./m16-7).

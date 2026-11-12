@@ -1,8 +1,133 @@
 ---
-title: "GROUP by Explained"
-description: "Lesson 19.5: GROUP by Explained."
+title: "GROUP BY Explained"
+description: "Lesson 19.5: GROUP BY Explained."
 ---
 
-GROUP BY collects rows with the same grouping values so aggregate functions can calculate a result for each group. Decide what one output row should represent before choosing the grouping columns.
+`GROUP BY` collects rows with the same grouping values so aggregate functions can calculate a result for each group. Decide what one output row should represent before choosing the grouping columns.
 
-A group is like a collection of columns but you can have columns through functions. Like having an average of some value in a column.
+## Basic Syntax [#syntax]
+
+```sql
+SELECT grouping_column, aggregate_function(other_column)
+FROM table_name
+WHERE condition
+GROUP BY grouping_column;
+```
+
+* Each unique combination of `GROUP BY` columns produces **one output row**.
+* Non-grouped columns in `SELECT` must be inside an aggregate function.
+
+## Simple Example [#simple]
+
+```sql
+SELECT role, COUNT(*) AS user_count
+FROM users
+GROUP BY role;
+```
+
+Output:
+```
+ role  | user_count
+-------+------------
+ admin | 2
+ user  | 145
+```
+
+## Multiple Grouping Columns [#multiple-columns]
+
+```sql
+SELECT role, is_active, COUNT(*) AS cnt
+FROM users
+GROUP BY role, is_active;
+```
+
+Output:
+```
+ role  | is_active | cnt
+-------+-----------+-----
+ admin | true      | 2
+ admin | false     | 1
+ user  | true      | 140
+ user  | false     | 5
+```
+
+* Each unique `(role, is_active)` pair gets a row.
+* Order of columns in `GROUP BY` doesn't matter.
+
+## Valid vs Invalid SELECT [#valid-invalid]
+
+```sql
+-- Valid: role is in GROUP BY, COUNT is aggregate
+SELECT role, COUNT(*) FROM users GROUP BY role;
+
+-- Invalid: name not in GROUP BY and not aggregated
+SELECT role, name, COUNT(*) FROM users GROUP BY role;
+-- ERROR: column "users.name" must appear in GROUP BY clause
+```
+
+* Every `SELECT` column must either be in `GROUP BY` or wrapped in an aggregate.
+
+## Aggregates with GROUP BY [#aggregates]
+
+```sql
+SELECT
+  role,
+  COUNT(*) AS total,
+  COUNT(*) FILTER (WHERE is_active) AS active,
+  AVG(age)::NUMERIC(10,2) AS avg_age,
+  MIN(created_at) AS earliest,
+  MAX(created_at) AS latest
+FROM users
+GROUP BY role;
+```
+
+* Multiple aggregates per group.
+* `FILTER` clause for conditional aggregates (PostgreSQL).
+
+## `HAVING` — Filter Groups [#having]
+
+```sql
+SELECT role, COUNT(*) AS cnt
+FROM users
+GROUP BY role
+HAVING COUNT(*) > 10;
+```
+
+* `WHERE` filters **input rows** (before grouping).
+* `HAVING` filters **output groups** (after aggregation).
+
+```sql
+-- Roles with more than 10 active users
+SELECT role, COUNT(*) AS cnt
+FROM users
+WHERE is_active = true          -- WHERE: filter rows first
+GROUP BY role
+HAVING COUNT(*) > 10;           -- HAVING: filter groups
+```
+
+* `HAVING` can use aggregates; `WHERE` cannot.
+* `HAVING` without `GROUP BY` treats whole table as one group.
+
+## Advanced: `GROUPING SETS`, `ROLLUP`, `CUBE` [#advanced]
+
+```sql
+-- Multiple groupings in one query
+SELECT role, is_active, COUNT(*)
+FROM users
+GROUP BY GROUPING SETS ((role), (is_active), ());
+
+-- Hierarchical totals
+SELECT role, is_active, COUNT(*)
+FROM users
+GROUP BY ROLLUP (role, is_active);
+-- role, is_active, count
+-- role, NULL, count (subtotal per role)
+-- NULL, NULL, count (grand total)
+
+-- All combinations
+SELECT role, is_active, COUNT(*)
+FROM users
+GROUP BY CUBE (role, is_active);
+```
+
+The next lesson covers `GROUP BY` with `HAVING`: [GROUP BY with HAVING](./m19-6).

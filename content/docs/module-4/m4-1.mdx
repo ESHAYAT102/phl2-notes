@@ -3,37 +3,142 @@ title: "Basic Cache Implementation with Map"
 description: "Lesson 4.1: Basic Cache Implementation with Map."
 ---
 
-# Cache [#cache]
-
 A cache stores a previously computed or retrieved value under a key. Check the `Map` before repeating the work; on a miss, compute the value and store it for the next request.
 
-```js
+## The Cache Pattern [#cache-pattern]
+
+```js title="cache.js"
 const dataCache = new Map();
 
 const expensiveTask = (id) => {
   console.log("Ran the expensive task for:", id);
-
   return {
-    id: id,
+    id,
     data: `Some data for id: ${id}.`,
-    timestamp: new Date().getTime(),
+    timestamp: Date.now(),
   };
 };
 
 const getData = (id) => {
   if (dataCache.has(id)) {
-    console.log("Cache hit for id: ${id}");
+    console.log(`Cache hit for id: ${id}`);
     return dataCache.get(id);
   }
 
-  console.log("Cache miss for id: ${id}");
+  console.log(`Cache miss for id: ${id}`);
   const data = expensiveTask(id);
   dataCache.set(id, data);
-
   return data;
 };
 
-console.log(getData(123));
-
-console.log(dataCache);
+console.log(getData(123)); // miss → runs expensiveTask
+console.log(getData(123)); // hit  → returns cached
+console.log(getData(456)); // miss
+console.log(getData(123)); // hit
 ```
+
+* `Map.has(key)` — `O(1)` average lookup.
+* `Map.get(key)` — retrieves value.
+* `Map.set(key, value)` — stores value.
+* **Cache hit** — key exists, return stored value.
+* **Cache miss** — key absent, compute, store, return.
+
+## Why `Map` Not `Object` [#why-map]
+
+| Aspect | `Map` | `Object` |
+| --- | --- | --- |
+| Key types | Any (objects, functions, primitives) | Strings/Symbols only |
+| Size | `map.size` | `Object.keys(obj).length` |
+| Iteration order | Insertion order | Integer keys first, then insertion |
+| Prototype pollution | No | Yes (`obj["__proto__"]`) |
+| Performance | Optimized for frequent add/delete | Optimized for static string keys |
+
+For a cache with arbitrary keys (IDs, objects, tuples), `Map` is the correct choice.
+
+## Closure-Based Cache (Module Pattern) [#closure-cache]
+
+Encapsulate the cache so external code cannot mutate it directly:
+
+```js title="cache-module.js"
+const createCache = () => {
+  const store = new Map();
+
+  return {
+    get(key) {
+      return store.get(key);
+    },
+    set(key, value) {
+      store.set(key, value);
+    },
+    has(key) {
+      return store.has(key);
+    },
+    clear() {
+      store.clear();
+    },
+    size() {
+      return store.size;
+    },
+  };
+};
+
+const userCache = createCache();
+userCache.set("user:1", { name: "Ada" });
+console.log(userCache.get("user:1")); // { name: "Ada" }
+// userCache.store is not accessible
+```
+
+## Cache Invalidation [#invalidation]
+
+A cache without invalidation grows unbounded and serves stale data. Strategies:
+
+| Strategy | How it works | Use case |
+| --- | --- | --- |
+| **TTL (Time-To-Live)** | Store `{ value, expiresAt }`; check on get | Data that expires (tokens, prices) |
+| **LRU (Least Recently Used)** | Evict oldest when capacity reached | Bounded memory (browser cache) |
+| **Explicit invalidation** | `cache.delete(key)` on data change | Known mutations (user updates profile) |
+| **Write-through** | Update cache on every write | Strong consistency needed |
+
+### TTL Example
+
+```js title="cache-ttl.js"
+const ttlCache = new Map();
+const TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+const getWithTTL = (key, fetcher) => {
+  const entry = ttlCache.get(key);
+  const now = Date.now();
+
+  if (entry && entry.expiresAt > now) {
+    return entry.value; // hit
+  }
+
+  const value = await fetcher(); // miss or expired
+  ttlCache.set(key, { value, expiresAt: now + TTL_MS });
+  return value;
+};
+```
+
+## Memoization [#memoization]
+
+A pure function cache — same inputs always produce same output:
+
+```js
+const memoize = (fn) => {
+  const cache = new Map();
+  return (...args) => {
+    const key = JSON.stringify(args); // works for primitive args
+    if (cache.has(key)) return cache.get(key);
+    const result = fn(...args);
+    cache.set(key, result);
+    return result;
+  };
+};
+
+const fib = memoize(n => n <= 1 ? n : fib(n - 1) + fib(n - 2));
+console.log(fib(40)); // instant (was exponential without memo)
+```
+
+* `JSON.stringify` as key works for primitives; for objects use a stable serializer or `WeakMap`.
+
+The next lesson covers `O(log n)` complexity: [Let Us Talk About O(log N)](./m4-7).

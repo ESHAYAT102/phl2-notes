@@ -3,6 +3,102 @@ title: "Right and Full Join"
 description: "Lesson 19.11: Right and Full Join."
 ---
 
-An outer join preserves rows from a specified side even when no row matches on the other side. The unmatched columns appear as NULL values in the result.
+An outer join preserves rows from a specified side even when no row matches on the other side. The unmatched columns appear as `NULL` values in the result.
 
-Exactly the same as left table but for the right table (the second table).
+## Right Join [#right-join]
+
+```sql
+SELECT columns
+FROM table_a
+RIGHT JOIN table_b
+  ON table_a.key = table_b.key;
+```
+
+* All rows from `table_b` (right) appear.
+* Matching rows from `table_a` appended.
+* No match → left columns are `NULL`.
+
+```sql
+-- Equivalent to LEFT JOIN with tables swapped
+SELECT u.name, p.title
+FROM posts p
+RIGHT JOIN users u ON p.author_id = u.id;
+-- Same as: users LEFT JOIN posts
+```
+
+* `A RIGHT JOIN B` = `B LEFT JOIN A`.
+* Rarely used directly — prefer `LEFT JOIN` with tables swapped for readability.
+
+## Full Join [#full-join]
+
+```sql
+SELECT columns
+FROM table_a
+FULL JOIN table_b
+  ON table_a.key = table_b.key;
+```
+
+* All rows from **both** tables appear.
+* Matches combined into one row.
+* No match on left → right columns present, left columns `NULL`.
+* No match on right → left columns present, right columns `NULL`.
+
+```sql
+SELECT u.name, p.title
+FROM users u
+FULL JOIN posts p ON u.id = p.author_id;
+```
+
+Output:
+```
+ name  | title
+-------+-----------
+ Ada   | "Hello"
+ Ada   | "World"
+ Alan  | NULL
+ NULL  | "Orphan Post"
+```
+
+* Alan (user, no posts) → `title` is `NULL`.
+* "Orphan Post" (post, no user) → `name` is `NULL`.
+
+## When to Use Each [#when]
+
+| Join | Preserves | Use Case |
+| --- | --- | --- |
+| `INNER` | Matches only | Strict relationships |
+| `LEFT` | Left table | Optional child, required parent |
+| `RIGHT` | Right table | Rare; swap tables and use LEFT |
+| `FULL` | Both tables | Reconciliation, sync, audit |
+
+## Combining Outer Joins [#combining]
+
+```sql
+SELECT u.name, p.title, c.name AS category
+FROM users u
+LEFT JOIN posts p ON u.id = p.author_id
+LEFT JOIN categories c ON p.category_id = c.id;
+```
+
+* Chain `LEFT JOIN`s for optional children.
+* For full outer chain, use `FULL JOIN` at each step (rare).
+
+## Coalesce for Display [#coalesce]
+
+```sql
+SELECT
+  COALESCE(u.name, 'No User') AS user_name,
+  COALESCE(p.title, 'No Post') AS post_title
+FROM users u
+FULL JOIN posts p ON u.id = p.author_id;
+```
+
+* `COALESCE` replaces `NULL` with friendly text for display.
+
+## Performance [#performance]
+
+* `FULL JOIN` is most expensive — must process both tables fully.
+* Use indexes on join columns.
+* Avoid `FULL JOIN` on large tables unless necessary.
+
+This completes the JOIN lessons. The next lesson covers all join types: [All Joins Overview (Cross and Natural Too)](./m19-12).

@@ -1,0 +1,152 @@
+---
+title: "Interfaces in Go"
+description: "Lesson 63.14: Interfaces in Go."
+---
+
+## Interface Definition [#definition]
+
+```go
+type Shape interface {
+    Area() float64
+    Perimeter() float64
+}
+```
+
+* Collection of method signatures.
+* Implemented **implicitly** — no `implements` keyword.
+* Satisfied by any type with matching methods.
+
+## Implementation [#implementation]
+
+```go
+type Circle struct {
+    Radius float64
+}
+
+func (c Circle) Area() float64 {
+    return math.Pi * c.Radius * c.Radius
+}
+
+func (c Circle) Perimeter() float64 {
+    return 2 * math.Pi * c.Radius
+}
+
+var s Shape = Circle{Radius: 5} // Circle implements Shape
+```
+
+* No explicit declaration needed.
+* Structural typing (duck typing at compile time).
+
+## Empty Interface [#empty]
+
+```go
+// Old style
+var x interface{} = "hello"
+
+// Modern (Go 1.18+)
+var x any = "hello"
+```
+
+* `any` = alias for `interface{}`.
+* Can hold any value.
+* Must type-assert to use.
+
+## Type Assertion [#assertion]
+
+```go
+var i any = "hello"
+
+s, ok := i.(string)
+if ok {
+    fmt.Println(s) // "hello"
+}
+```
+
+### Type Switch [#type-switch]
+
+```go
+func describe(v any) {
+    switch v := v.(type) {
+    case int:
+        fmt.Println("int:", v)
+    case string:
+        fmt.Println("string:", v)
+    case []int:
+        fmt.Println("slice of int")
+    default:
+        fmt.Println("unknown")
+    }
+}
+```
+
+## Interface Composition [#composition]
+
+```go
+type Reader interface {
+    Read(p []byte) (n int, err error)
+}
+
+type Writer interface {
+    Write(p []byte) (n int, err error)
+}
+
+type ReadWriter interface {
+    Reader
+    Writer
+}
+```
+
+* Embed interfaces to compose.
+* `io.ReadWriter` in standard library.
+
+## Interface Values [#values]
+
+```go
+var w io.Writer
+
+w = os.Stdout          // *os.File implements io.Writer
+w = new(bytes.Buffer)  // *bytes.Buffer implements io.Writer
+w = &myCustomWriter{}  // Custom type
+
+// Under the hood: (type, value) pair
+// nil interface: (nil, nil)
+// nil pointer in interface: (*MyType, nil) — NOT nil!
+```
+
+## Nil Interface vs Nil Pointer [#nil]
+
+```go
+var i any = nil           // nil interface (type=nil, value=nil)
+var p *MyType = nil
+var i2 any = p            // NOT nil (type=*MyType, value=nil)
+
+i == nil   // true
+i2 == nil  // false!
+```
+
+* Interface is nil only if both type and value are nil.
+* Use `== nil` carefully; prefer `== nil` on the concrete value.
+
+## Empty Interface vs Generics [#generics]
+
+```go
+// Before generics (pre-1.18)
+func PrintAny(v interface{}) { fmt.Println(v) }
+
+// With generics (1.18+)
+func PrintAny[T any](v T) { fmt.Println(v) }
+```
+
+* Generics preferred for type-safe code.
+* `any` still useful for truly dynamic values.
+
+## Best Practices [#best-practices]
+
+| Do | Don't |
+| --- | --- |
+| Define small interfaces (1-3 methods) | Large interfaces |
+| Accept interfaces, return structs | Return interfaces |
+| Use `io.Reader`/`Writer` for I/O | Define custom I/O interfaces |
+| Use `any` for truly dynamic values | Use `any` as default parameter |
+
+The next lesson covers Go modules and packages: [Go Modules and Packages](./m63-15).

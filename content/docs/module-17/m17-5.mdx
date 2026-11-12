@@ -3,29 +3,104 @@ title: "Character, Date and UUID Types"
 description: "Lesson 17.5: Character, Date and UUID Types."
 ---
 
-## Character / String [#character--string]
+Text, temporal, and identifier types complete the core type toolkit.
 
-| Data Type  | Storage  | Length             | Use Case                                                     |
-| ---------- | -------- | ------------------ | ------------------------------------------------------------ |
-| CHAR(n)    | n bytes  | Fixed length `n`   | When you know the exact length (country code, phone numbers) |
-| VARCHAR(N) | Variable | Upto `n` character | Flexible length but with a max limit (username, email)       |
-| TEXT       | Variable | Unlimited          | Long text (comment, description)                             |
+## Character / String Types [#character]
 
-In `CHAR(n)`, of the passed value is not the legth that is set then it'll add spaces to fill in the character length.
+| Type | Storage | Length | Use Case |
+| --- | --- | --- | --- |
+| `CHAR(n)` | `n` bytes | Fixed `n` | Country codes, fixed-length codes (ISO country, currency) |
+| `VARCHAR(n)` | Variable + overhead | Up to `n` | Usernames, emails, titles (max length enforced) |
+| `TEXT` | Variable + overhead | Unlimited (1 GB) | Descriptions, comments, long content |
 
-## Date [#date]
+### `CHAR` vs `VARCHAR` vs `TEXT` [#char-vs-varchar]
 
-| Data Type   | Example                                        |
-| ----------- | ---------------------------------------------- |
-| DATE        | "1980-12-20" or "20-Dec-1980" or "Dec-20-1980" |
-| TIME        | "14:00:00"                                     |
-| TIMETZ      | "14:00:00+06"                                  |
-| TIMESTAMP   | "1980-12-20 14:00:00"                          |
-| TIMESTAMPTZ | "1980-12-20 14:00:00+06"                       |
-| INTERVAL    | "3days 4 hours"                                |
+| Aspect | `CHAR(n)` | `VARCHAR(n)` | `TEXT` |
+| --- | --- | --- | --- |
+| **Padding** | Space-pads to `n` | No padding | No padding |
+| **Max length** | Exactly `n` | `n` | 1 GB |
+| **Performance** | Slightly faster (fixed) | Standard | Standard |
+| **Use when** | Length truly fixed | Max length known | Unlimited or unknown |
 
-## UUID [#uuid]
+* **Default to `TEXT`** unless you need a constraint — no performance penalty in PostgreSQL.
+* `VARCHAR(n)` without `n` (`VARCHAR`) = `TEXT`.
+* `CHAR` without `n` = `CHAR(1)`.
 
-| Data Type | Example                                |
-| --------- | -------------------------------------- |
-| UUID      | "550e8400-e29b-41d4-a716-446655440000" |
+---
+
+## Date / Time Types [#date-time]
+
+| Type | Storage | Example | Use Case |
+| --- | --- | --- | --- |
+| `DATE` | 4 bytes | `2024-01-15` | Birthdays, deadlines (no time) |
+| `TIME` | 8 bytes | `14:30:00` | Daily schedule (no date) |
+| `TIME WITH TIME ZONE` (`TIMETZ`) | 12 bytes | `14:30:00+05:30` | Rare; prefer `TIMESTAMPTZ` |
+| `TIMESTAMP` | 8 bytes | `2024-01-15 14:30:00` | Logical time (no zone) |
+| `TIMESTAMP WITH TIME ZONE` (`TIMESTAMPTZ`) | 8 bytes | `2024-01-15 14:30:00+05:30` | **Default for all timestamps** |
+| `INTERVAL` | 16 bytes | `3 days 04:05:06` | Durations, ages |
+
+### `TIMESTAMP` vs `TIMESTAMPTZ` [#ts-vs-tstz]
+
+| Type | Stores | On Read | Use Case |
+| --- | --- | --- | --- |
+| `TIMESTAMP` | Naive datetime (no zone) | As stored | Logical time (e.g., "meeting at 2 PM" regardless of zone) |
+| `TIMESTAMPTZ` | UTC internally | Converts to session `TimeZone` | **All real-world moments** (created_at, updated_at, event times) |
+
+**Rule:** Use `TIMESTAMPTZ` for `created_at`, `updated_at`, event timestamps. Store user's timezone separately if you need to reconstruct their local view.
+
+### Input Formats [#input-formats]
+
+```sql
+DATE:        '2024-01-15', 'Jan 15, 2024', '15-JAN-24'
+TIME:        '14:30', '14:30:00', '14:30:00.123'
+TIMESTAMP:   '2024-01-15 14:30:00', '2024-01-15T14:30:00'
+TIMESTAMPTZ: '2024-01-15 14:30:00+05:30', '2024-01-15T14:30:00Z'
+INTERVAL:    '3 days', '2 hours 30 minutes', '1 year 2 months'
+```
+
+### Useful Functions [#date-functions]
+
+```sql
+NOW()                    -- current TIMESTAMPTZ
+CURRENT_DATE             -- current DATE
+CURRENT_TIMESTAMP        -- same as NOW()
+AGE(TIMESTAMPTZ)         -- interval since timestamp
+DATE_TRUNC('day', ts)    -- truncate to day/hour/minute
+ts AT TIME ZONE 'UTC'    -- convert TIMESTAMPTZ to TIMESTAMP in zone
+EXTRACT(DAY FROM ts)     -- day, month, year, hour, etc.
+```
+
+---
+
+## UUID Type [#uuid]
+
+```sql
+id UUID PRIMARY KEY DEFAULT gen_random_uuid()
+```
+
+* **128-bit** identifier (16 bytes).
+* **Standard format:** `550e8400-e29b-41d4-a716-446655440000`.
+* **Generation:** `gen_random_uuid()` (v4, random) — requires `pgcrypto` extension.
+* **Alternative:** `uuid_generate_v4()` from `uuid-ossp` extension (older).
+
+### Why UUID [#why-uuid]
+
+* **Globally unique** — no coordination needed across shards/services.
+* **No enumeration** — can't guess next ID (unlike serial).
+* **Merge-safe** — combine data from multiple sources without conflicts.
+* **URL-safe** — standard hex format works in URLs.
+
+### UUID vs BIGINT [#uuid-vs-bigint]
+
+| Aspect | UUID | BIGINT |
+| --- | --- | --- |
+| Size | 16 bytes | 8 bytes |
+| Index size | Larger | Smaller |
+| Generation | Distributed, no coordination | Centralized (sequence) |
+| Sortability | Random (v4) | Sequential |
+| Readability | Low | High |
+
+* **Use UUID** for distributed systems, public APIs, merge scenarios.
+* **Use BIGINT** for single-server apps, internal IDs, when index size matters.
+
+The next lesson covers create/drop database and table: [Create and Drop DB/Table](./m17-6).

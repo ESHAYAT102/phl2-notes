@@ -5,4 +5,145 @@ description: "Lesson 27.4: Find Post Comments and Replies."
 
 Comments and replies form a parent-child relationship. Query the post's comments and include related replies according to the response structure the client needs.
 
-Created `get` API to fetch comments and replies.
+## Visibility Rules [#visibility]
+
+Not every comment is visible to every caller:
+
+| Caller | Sees |
+| --- | --- |
+| Guest / other user | Only `status: "APPROVED"` top-level comments + their approved replies |
+| Comment author | All their own comments (any status) + approved replies |
+| Admin | All comments (any status) + all replies |
+
+The service applies these rules by building different `where` clauses based on `req.user` (if present) and `req.user.role`.
+
+## Service: Fetch with Replies [#service-fetch]
+
+```ts title="./src/modules/comment/comment.service.ts"
+import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
+
+type GetPostCommentsParams = {
+  postId: string;
+  page: number;
+  limit: number;
+  viewerId?: string;      // authenticated user's id (or undefined)
+  viewerRole?: string;    // "user" | "admin" | undefined
+};
+
+const getPostComments = async (params: GetPostCommentsParams) => {
+  const { postId, page, limit, viewerId, viewerRole } = params;
+  const skip = (page - 1) * limit;
+
+  // Base where: top-level comments only (no parent)
+  const where: Prisma.CommentWhereInput = {
+    postId,
+    parentId: null,
+  };
+
+  // Visibility: non-authors/non-admins see only approved
+  const isAdmin = viewerRole === "admin";
+  if (!isAdmin) {
+    where.status = "APPROVED";
+  }
+
+  // For authors, also include their own pending/rejected comments
+  // This requires a more complex query (OR: approved OR (authorId === viewerId))
+  // Simplified here: admins see all, others see approved only.
+  // Full author-visibility requires an OR clause:
+  if (viewerId && !isAdmin) {
+    where.OR = [
+      { status: "APPROVED" },
+      { authorId: viewerId },
+    ];
+    delete where.status; // replaced by OR
+  }
+
+  const [comments, total] = await Promise.all([
+    prisma.comment.findMany({
+      where,
+      orderBy: { createdAt: "desc" }, // or "asc" for oldest-first; see Lesson 27.5
+      skip,
+      take: limit,
+      include: {
+        author: { select: { id: true, name: true, image: true } },
+        replies: {
+          where: isAdmin ? {} : { status: "APPROVED" },
+          orderBy: { createdAt: "asc" },
+          include: {
+            author: { select: { id: true, name: true, image: true } },
+          },
+        },
+      },
+    }),
+    prisma.comment.count({ where }),
+  ]);
+
+  return {
+    comments,
+    pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+  };
+};
+
+export const commentService = { getPostComments, /* ... */ };
+```
+
+Key points:
+
+* `parentId: null` — fetches only top-level comments; replies are included via `include: { replies }`.
+* `include.replies.where` — filters replies by status (admins see all, others only approved).
+* `include.author` — selects only safe author fields (not email, role, etc.).
+* `OR` clause for author visibility — a user sees their own comments regardless of status, plus approved comments from others.
+
+## Controller [#controller]
+
+```ts title="./src/modules/comment/comment.controller.ts"
+const getPostComments = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { postId } = req.params;
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+
+    const viewerId = req.user?.id;
+    const viewerRole = req.user?.role;
+
+    const result = await commentService.getPostComments({
+      postId,
+      page,
+      limit,
+      viewerId,
+      viewerRole,
+    });
+
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+```
+
+## Router [#router]
+
+```ts title="./src/modules/comment/comment.router.ts"
+router.get("/", CommentController.getPostComments);
+```
+
+Public endpoint — no `requireAuth`. The service handles visibility based on whether `req.user` exists.
+
+## Testing [#testing]
+
+```bash title="terminal"
+# Guest sees only approved
+curl "http://localhost:3000/api/posts/abc-123/comments"
+
+# Author sees own pending + approved
+curl "http://localhost:3000/api/posts/abc-123/comments" -b cookies.txt
+
+# Admin sees all
+curl "http://localhost:3000/api/posts/abc-123/comments" -b admin-cookies.txt
+
+# Pagination
+curl "http://localhost:3000/api/posts/abc-123/comments?page=2&limit=5"
+```
+
+The response nests replies under each comment. The next lesson covers ordering and counts: [Comment Count and Ordering](./m27-5).

@@ -3,13 +3,105 @@ title: "Linked-list: a Visual Representation"
 description: "Lesson 3.5: Linked-list: a Visual Representation."
 ---
 
-# Linked list [#linked-list]
+A linked list is a linear data structure where each element (node) contains a value and a reference to the next node. Unlike arrays, nodes are not stored contiguously in memory — they are allocated separately and linked by pointers.
 
-Linked lists usually have 2 more elements along with the main data.
-Each element is called a `node`.
+## Node Structure [#node-structure]
 
-* previous node
-* main data
-* next node
+```js
+class Node {
+  constructor(value) {
+    this.value = value;
+    this.next = null; // reference to next node
+  }
+}
+```
 
-The head identifies the first node; in a doubly linked list, it has no previous node. The tail identifies the last node and has no next node. To find the length, either traverse and count the nodes or maintain a separate length counter as items are added and removed.
+Each node has:
+* **`value`** — the data payload (any type).
+* **`next`** — pointer to the next node (`null` for the last node).
+
+## Visual Representation [#visual]
+
+```
+HEAD                                              TAIL
+  │                                                │
+  ▼                                                ▼
+┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐
+│ value:1 │───▶│ value:2 │───▶│ value:3 │───▶│ value:4 │───▶ null
+│ next:── │    │ next:── │    │ next:── │    │ next:── │
+└─────────┘    └─────────┘    └─────────┘    └─────────┘
+```
+
+* **Head** — reference to the first node.
+* **Tail** — reference to the last node (optional, enables `O(1)` append).
+* **Length** — number of nodes (optional, enables `O(1)` size).
+
+## Doubly Linked List [#doubly]
+
+Each node also has a `prev` pointer:
+
+```
+┌─────────┐    ┌─────────┐    ┌─────────┐
+│ prev:null│◀───│ prev:── │◀───│ prev:── │
+│ value:1 │───▶│ value:2 │───▶│ value:3 │───▶ null
+│ next:── │    │ next:── │    │ next:── │
+└─────────┘    └─────────┘    └─────────┘
+  HEAD                                      TAIL
+```
+
+Enables `O(1)` prepend, `O(1)` delete (given node reference), and reverse iteration.
+
+## Why Use a Linked List [#why-linked-list]
+
+| Operation | Array | Singly Linked List | Doubly Linked List |
+| --- | --- | --- | --- |
+| Access by index | `O(1)` | `O(n)` | `O(n)` |
+| Prepend | `O(n)` | `O(1)` | `O(1)` |
+| Append | `O(1)`* | `O(1)` (with tail) | `O(1)` |
+| Insert at index | `O(n)` | `O(n)` (traverse) | `O(n)` |
+| Delete at index | `O(n)` | `O(n)` (traverse) | `O(1)` (given node) |
+| Search | `O(n)` | `O(n)` | `O(n)` |
+
+*\* Amortized; occasional resize is `O(n)`.*
+
+**Use a linked list when:**
+* Frequent prepends/appends, rare random access.
+* You need `O(1)` insertion/deletion at known positions (e.g., LRU cache with doubly linked list).
+* Memory is fragmented and you cannot allocate a large contiguous array.
+
+**Use an array when:**
+* Random access by index is common.
+* Data fits in memory contiguously.
+* Cache locality matters (arrays are faster in practice for most workloads).
+
+## Building the List Class [#building]
+
+The `LinkedList` class manages head, tail, and length:
+
+```js
+class LinkedList {
+  constructor() {
+    this.head = null;
+    this.tail = null;
+    this.length = 0;
+  }
+
+  // Helper: find node at index
+  _traverseToIndex(index) {
+    let current = this.head;
+    let count = 0;
+    while (count !== index && current) {
+      current = current.next;
+      count++;
+    }
+    return current;
+  }
+
+  // ... append, prepend, insert, remove, print
+}
+```
+
+* `_traverseToIndex` — internal helper (underscore convention).
+* Returns the node at `index`, or `null` if out of bounds.
+
+The next lesson implements `insert`: [Linked List Implementation: Insert()](./m3-9).

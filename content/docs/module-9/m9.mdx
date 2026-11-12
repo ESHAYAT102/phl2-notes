@@ -3,4 +3,135 @@ title: "Essential Web Development Terms"
 description: "Notes for Module 09: Essential Web Development Terms."
 ---
 
-There's not much to write cuz it's all known 'common sense'-ish knowledge :)
+This module defines the core vocabulary used across web development — HTTP, APIs, security, databases, and deployment. Each term includes a one-sentence definition and context for when you'll encounter it.
+
+## HTTP & Networking [#http-networking]
+
+| Term | Definition |
+| --- | --- |
+| **HTTP** | HyperText Transfer Protocol — the application-layer protocol for transferring hypermedia documents (HTML, JSON, images) between client and server. |
+| **HTTPS** | HTTP over TLS — encrypts the request/response so intermediaries cannot read or modify it. |
+| **Request / Response** | Client sends a request (method, URL, headers, body); server replies with a response (status code, headers, body). |
+| **Method** | `GET` (read), `POST` (create), `PUT` (replace), `PATCH` (partial update), `DELETE` (remove), `OPTIONS` (preflight). |
+| **Status Code** | 3-digit result: `2xx` success, `3xx` redirect, `4xx` client error, `5xx` server error. |
+| **Headers** | Key-value metadata (e.g., `Content-Type`, `Authorization`, `Cache-Control`). |
+| **Body** | Payload — JSON, form data, file upload, etc. |
+| **Query String** | `?key=value&foo=bar` — appended to URL; used for filters, pagination. |
+| **Path Parameters** | `/users/:id` — dynamic segments in the route path. |
+| **Cookie** | Small key-value stored by browser; sent automatically with requests to the same domain. |
+| **Session** | Server-side state identified by a session ID (often in a cookie). |
+| **CORS** | Cross-Origin Resource Sharing — browser mechanism that lets a server declare which origins may read its responses. |
+| **Preflight** | `OPTIONS` request sent by browser before a cross-origin request with non-simple headers/methods. |
+| **DNS** | Domain Name System — resolves `example.com` to an IP address. |
+| **TLS / SSL** | Transport Layer Security — encrypts TCP connections; certificates verify server identity. |
+
+## API Design [#api-design]
+
+| Term | Definition |
+| --- | --- |
+| **REST** | Architectural style: resources as nouns, HTTP methods as verbs, stateless, cacheable. |
+| **Resource** | A noun-addressable entity (`/posts`, `/posts/123`). |
+| **Endpoint** | A specific URL + method combination (`GET /posts/123`). |
+| **Payload** | The JSON (or other format) sent in a request/response body. |
+| **Serialization** | Converting an object to a transmittable format (JSON, Protocol Buffers). |
+| **Idempotency** | `PUT`, `DELETE`, `GET` are idempotent — repeating them has the same effect. `POST` is not. |
+| **Pagination** | Splitting a large collection into pages (`?page=2&limit=20`). |
+| **Cursor Pagination** | Using an opaque token (`after=abc123`) instead of page numbers. |
+| **Filtering / Search** | Query parameters that narrow results (`?status=published&q=react`). |
+| **Versioning** | `/api/v1/...` in URL or `Accept: application/vnd.myapi.v1+json` header. |
+| **Rate Limiting** | Restricting requests per time window (`X-RateLimit-Limit` headers). |
+| **Webhook** | HTTP callback — server POSTs to a client URL when an event occurs. |
+
+## Authentication & Authorization [#auth]
+
+| Term | Definition |
+| --- | --- |
+| **Authentication** | Verifying *who* the caller is (credentials → identity). |
+| **Authorization** | Deciding *what* an authenticated identity may do. |
+| **JWT** | JSON Web Token — self-contained, signed token with claims (header.payload.signature). |
+| **Access Token** | Short-lived token sent with requests (Bearer token). |
+| **Refresh Token** | Long-lived token used to obtain new access tokens. |
+| **OAuth 2.0** | Authorization framework — user grants client limited access via consent screen. |
+| **OpenID Connect (OIDC)** | Identity layer on OAuth 2.0 — standardizes user info (`sub`, `email`, `name`). |
+| **CSRF** | Cross-Site Request Forgery — attacker tricks victim's browser into sending a request with their cookies. Prevented by `SameSite` cookies, CSRF tokens, `Origin` checks. |
+| **XSS** | Cross-Site Scripting — attacker injects script that runs in victim's browser. Prevented by output encoding, CSP. |
+| **RBAC** | Role-Based Access Control — permissions assigned to roles, roles to users. |
+| **ABAC** | Attribute-Based Access Control — policies evaluate attributes (user, resource, environment). |
+
+## Databases [#databases]
+
+| Term | Definition |
+| --- | --- |
+| **SQL** | Structured Query Language — declarative language for relational databases. |
+| **Primary Key** | Unique, non-null identifier for a row. |
+| **Foreign Key** | Column referencing another table's primary key — enforces referential integrity. |
+| **Index** | Data structure (B-tree, hash) that speeds up `WHERE`, `JOIN`, `ORDER BY`. |
+| **Migration** | Versioned schema change script (up/down); run in order to evolve the database. |
+| **Transaction** | Atomic unit: all operations succeed or all roll back (ACID). |
+| **ACID** | Atomicity, Consistency, Isolation, Durability — transaction guarantees. |
+| **ORM** | Object-Relational Mapper — maps database rows to objects (Prisma, Sequelize, TypeORM). |
+| **N+1 Problem** | Fetching a list, then querying each item's relation separately — fix with `include`/`join`. |
+| **Connection Pool** | Reusable database connections — avoids handshake overhead per request. |
+
+## Deployment & Operations [#deployment]
+
+| Term | Definition |
+| --- | --- |
+| **CI/CD** | Continuous Integration / Continuous Deployment — automated build, test, deploy. |
+| **Container** | Lightweight, isolated process (Docker) — packages app + dependencies. |
+| **Orchestration** | Managing containers at scale (Kubernetes, ECS, Nomad). |
+| **Load Balancer** | Distributes incoming requests across multiple app instances. |
+| **Reverse Proxy** | Sits in front of app servers; handles TLS termination, caching, routing (nginx, Caddy). |
+| **CDN** | Content Delivery Network — caches static assets at edge locations. |
+| **Blue/Green Deploy** | Two identical environments; switch traffic to new version instantly. |
+| **Canary Deploy** | Route small % of traffic to new version; monitor before full rollout. |
+| **Observability** | Logs, metrics, traces — the three pillars of understanding system behavior. |
+| **SLA / SLO / SLI** | Service Level Agreement/Objective/Indicator — reliability targets and measurements. |
+
+## Frontend [#frontend]
+
+| Term | Definition |
+| --- | --- |
+| **SSR** | Server-Side Rendering — HTML generated on server per request. |
+| **SSG** | Static Site Generation — HTML generated at build time. |
+| **CSR** | Client-Side Rendering — HTML shell + JS builds UI in browser. |
+| **ISR** | Incremental Static Regeneration — rebuild static pages on demand after deploy. |
+| **Hydration** | Attaching event listeners to server-rendered HTML to make it interactive. |
+| **Virtual DOM** | In-memory tree representing UI; diffed to minimize real DOM mutations. |
+| **Component** | Reusable UI piece with state, props, and lifecycle. |
+| **State Management** | Centralized (Redux, Zustand) or local (`useState`) data flow. |
+| **Bundle** | Combined JS/CSS files served to browser; code-splitting loads only what's needed. |
+| **Tree Shaking** | Dead-code elimination — removes unused exports from bundle. |
+
+This glossary is a reference — you don't need to memorize all at once. Return when you encounter an unfamiliar term in later modules.
+
+## Terms in Context [#in-context]
+
+A few of the terms above, seen working together in one request:
+
+```http
+POST /api/v1/posts HTTP/1.1            <!-- endpoint, versioning, method -->
+Host: example.com
+Content-Type: application/json         <!-- header -->
+Authorization: Bearer eyJhbGciOi...    <!-- JWT access token -->
+
+{"title": "Hello", "status": "draft"}  <!-- payload, serialization -->
+```
+
+```http
+HTTP/1.1 201 Created                   <!-- 2xx status code -->
+Location: /api/v1/posts/123
+Content-Type: application/json
+
+{"id": 123, "title": "Hello"}          <!-- resource representation -->
+```
+
+```json
+// A JWT is three base64url segments joined by dots:
+// header.payload.signature
+eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMiLCJleHAiOjE3MDAwMDAwMDB9.SflKxwRJ
+```
+
+* **Request line** = method + endpoint; **headers** carry metadata; the **body** carries the payload.
+* The response's status code (`201`) and body together describe the result — clients branch on the code, humans read the body.
+* The JWT payload decodes (without verification) to claims like `sub` (subject) and `exp` (expiry) — which is why tokens must be verified, never trusted.

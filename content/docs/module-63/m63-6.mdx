@@ -1,67 +1,108 @@
 ---
-title: "Go Data Types"
-description: "Lesson 63.6: Go Data Types."
+title: "Zero Values and Type Inference"
+description: "Lesson 63.6: Zero Values and Type Inference."
 ---
 
-## What a Data Type Does [#what-a-data-type-does]
+## Zero Values [#zero-values]
 
-A type tells Go:
+Every variable in Go has a well-defined **zero value** when declared without an explicit initializer. This eliminates undefined behavior.
 
-* What kind of data a variable holds
-* How much memory to allocate
-* What operations are allowed
-
-## Common Built-In Types [#common-built-in-types]
-
-### Integers [#integers]
-
-* Signed: `int`, `int8`, `int16`, `int32`, `int64`
-* Unsigned: `uint`, `uint8`, `uint16`, `uint32`, `uint64`, `uintptr`
-* Aliases: `byte` is `uint8`; `rune` is `int32`
-
-Use `int` for ordinary counts and indexes. Use a fixed-width type for binary
-formats or protocols that require an exact size. Unsigned integers include zero;
-they are not simply “positive integers.”
-
-### Floating-Point and Complex Numbers [#floating-point-and-complex-numbers]
-
-* `float32`, `float64`
-* `complex64`, `complex128`
-
-Go has no type named `float`; use `float64` unless a specific size is required.
-Floating-point values are approximate, so do not use them for exact currency.
-
-### Booleans and Strings [#booleans-and-strings]
-
-* `bool` stores `true` or `false`.
-* `string` stores an immutable sequence of bytes, conventionally UTF-8 text.
-
-Indexing a string returns a byte. Use `for range` when iterating over Unicode
-code points (`rune` values).
-
-## Type Inference and Conversion [#type-inference-and-conversion]
-
-Go infers a type from an initializer, but it does not perform implicit numeric
-conversions:
+| Type | Zero Value | Example |
+| --- | --- | --- |
+| `int`, `int8`, `int16`, `int32`, `int64` | `0` | `var i int` → `0` |
+| `uint`, `uint8`, ... | `0` | `var u uint` → `0` |
+| `float32`, `float64` | `0.0` | `var f float64` → `0.0` |
+| `complex64`, `complex128` | `0+0i` | `var c complex128` → `0+0i` |
+| `bool` | `false` | `var b bool` → `false` |
+| `string` | `""` | `var s string` → `""` |
+| `pointer` | `nil` | `var p *int` → `nil` |
+| `slice` | `nil` | `var s []int` → `nil` |
+| `map` | `nil` | `var m map[string]int` → `nil` |
+| `channel` | `nil` | `var ch chan int` → `nil` |
+| `function` | `nil` | `var f func()` → `nil` |
+| `interface` | `nil` | `var i any` → `nil` |
+| `array` | All elements zeroed | `[3]int` → `[0,0,0]` |
+| `struct` | All fields zeroed | `struct{int}` → `{0}` |
 
 ```go
-count := 3        // int
-ratio := 0.5      // float64
-total := float64(count) * ratio
+var (
+    i int     // 0
+    f float64 // 0.0
+    b bool    // false
+    s string  // ""
+    p *int    // nil
+    sl []int  // nil
+    m map[string]int // nil
+    ch chan int      // nil
+)
 ```
 
-Conversions are explicit because different numeric types can have different
-ranges and precision.
+## Type Inference [#inference]
 
-## Composite Types [#composite-types]
+Go infers types when possible, reducing verbosity.
 
-Arrays, slices, maps, structs, pointers, functions, interfaces, and channels are
-also types. Their behavior—such as whether they are comparable or have a `nil`
-value—depends on the specific type.
+### Variable Declaration [#var-inference]
 
-## Related Concepts [#related-concepts]
+```go
+// Explicit type
+var x int = 42
 
-* [Variables in Go](./m63-4)
-* [Zero Values and fmt.Printf](./m63-7)
-* [Arrays in Go](../module-65/m65-1)
-* [Struct Basics](../module-65/m65-8)
+// Inferred from initializer
+var x = 42        // int
+var y = 3.14      // float64
+var z = "hello"   // string
+var b = true      // bool
+```
+
+### Short Declaration (`:=`) [#short-decl]
+
+```go
+// Only inside functions
+x := 42       // int
+y := 3.14     // float64
+z := "hello"  // string
+b := true     // bool
+
+// Multiple
+a, b, c := 1, 2.5, "hi"
+```
+
+* `:=` declares **and** initializes.
+* Cannot use outside functions.
+* Cannot redeclare same variable in same scope (but can shadow in inner block).
+
+### Constant Inference [#const-inference]
+
+```go
+const Pi = 3.14159          // float64
+const Max = 100             // int
+const Greeting = "Hello"    // string
+
+// Explicit type
+const Timeout time.Duration = 5 * time.Second
+```
+
+### Function Return Inference [#func-inference]
+
+```go
+func add(a, b int) int { return a + b } // Explicit return
+
+func add(a, b int) (int, error) {       // Multiple returns
+    return a + b, nil
+}
+
+func identity(x int) int { return x }   // Single return, explicit
+```
+
+## Blank Identifier (`_`) [#blank]
+
+```go
+// Discard unwanted return values
+_, err := os.Open("file.txt")
+if err != nil { ... }
+
+// Discard loop index
+for _, v := range slice { ... }
+```
+
+The next lesson covers control flow: [Control Flow in Go](./m63-7).

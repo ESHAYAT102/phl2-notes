@@ -5,4 +5,73 @@ description: "Lesson 23.3: Designing the ER Diagram for the Blog App and Underst
 
 Use the ER diagram to check how users, posts, and comments relate. Decide where references are stored and which relationships allow multiple related records.
 
-ERD designing for DB.
+## Entities and Their Fields [#entities]
+
+| Entity | Key fields | Notes |
+| --- | --- | --- |
+| **User** | `id` (UUID), `email`, `name`, `role`, `emailVerified`, `createdAt` | Extended from Better Auth's user table via `additionalFields` (see [Module 24](../module-24/m24-2)). |
+| **Post** | `id`, `title`, `content`, `tags[]`, `isFeatured`, `status`, `authorId`, `createdAt`, `updatedAt` | `status` is an enum: `DRAFT` \| `PUBLISHED` \| `ARCHIVED`. |
+| **Comment** | `id`, `content`, `postId`, `authorId`, `parentId?`, `status`, `createdAt`, `updatedAt` | `parentId` enables replies (self-relation); `status`: `APPROVED` \| `REJECTED` \| `PENDING`. |
+
+## Relationships [#relationships]
+
+```mermaid title="ER Diagram"
+erDiagram
+    USER ||--o{ POST : "author"
+    USER ||--o{ COMMENT : "author"
+    POST ||--o{ COMMENT : "post"
+    COMMENT ||--o{ COMMENT : "replies"
+```
+
+```text
+User 1 ──────< Post           # User has many posts (author)
+User 1 ──────< Comment        # User has many comments
+Post 1 ──────< Comment        # Post has many comments
+Comment 1 ──< Comment         # Parent comment has many replies (self-relation)
+```
+
+All three lines are *one-to-many*: the "many" side holds the foreign key. In Prisma that means `authorId` on `Post`, `authorId` and `postId` on `Comment`, and `parentId` on `Comment` pointing to its own `id`. The diagram never puts arrays on the "one" side — `Post` does not store an array of comment IDs; the comments store `postId`.
+
+## Prisma Relation Syntax [#prisma-syntax]
+
+Each ER line translates to two Prisma fields — the owning side (FK + relation) and the inverse side (array):
+
+```prisma title="prisma/schema.prisma (excerpt)"
+model Post {
+  authorId String
+  author   User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments Comment[]
+}
+
+model Comment {
+  postId  String
+  post    Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId String
+  author  User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parentId String?
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+}
+```
+
+* The owning side (`postId`, `authorId`, `parentId`) holds the foreign key column.
+* The `@relation` attribute maps the FK to the target model's primary key.
+* `onDelete: Cascade` — deleting the parent deletes the children (see [Lesson 27.9](../module-27/m27-9)).
+* The inverse side (`comments`, `replies`) is an array Prisma populates by querying the owning side.
+
+## Reading an ER Diagram [#reading]
+
+* **Box** = table/model.
+* **Line ending in crow's foot** = many.
+* **Line ending in single bar** = one.
+* **PK** = primary key; **FK** = foreign key (the column on the "many" side).
+
+When you see `Post 1 ──────< Comment`, the `Comment` model gets `postId: String` with `@relation(fields: [postId], references: [id])`. The `Post` model gets `comments: Comment[]` — an *inverse* relation that Prisma resolves by querying `Comment` where `postId` matches. You query the inverse (`post.comments`) when you want them together; you query the owning side (`Comment` with `postId`) when you need to filter or paginate comments independently.
+
+## Decisions the Diagram Does Not Make [#gaps]
+
+* **Cascade on delete** — when a `Post` is deleted, what happens to its comments? The diagram shows the relation; the deletion rule is a separate choice (see [Delete Comment with Cascade](../module-27/m27-9)).
+* **Indexes** — foreign keys are not automatically indexed in every database; Prisma adds `@@index([authorId])` on the owning side when you write the relation (see [Indexing, Mapping and Self-Relations](./m23-7)).
+* **Soft vs. hard delete** — the diagram has no opinion; the service layer decides.
+
+The next lesson writes these models into `prisma/schema.prisma`: [Defining Post and Comment Models using Prisma Schema](./m23-6).

@@ -1,55 +1,149 @@
 ---
-title: "For Loop Break and Continue"
-description: "Lesson 64.7: For Loop Break and Continue."
+title: "Defer in Go"
+description: "Lesson 64.7: Defer in Go."
 ---
 
-## Break [#break]
-
-Example of `break`:
+## Basic Syntax [#syntax]
 
 ```go
-package main
-
-import "fmt"
-
-func projectHailMary(number int) {
-	fmt.Printf("%d Grace Rocky Save Stars\n", number)
-}
-
 func main() {
-	for i := range [10]int{} {
-        if i > 5 {
-            break
-		}
-        projectHailMary(i)
-	}
+    defer fmt.Println("World") // Runs at function exit
+    fmt.Println("Hello")
+}
+// Output: Hello, World
+```
+
+* Executes at function return (normal or panic).
+* Arguments evaluated immediately; call deferred.
+
+## LIFO Order [#lifo]
+
+```go
+func main() {
+    defer fmt.Println("1")
+    defer fmt.Println("2")
+    defer fmt.Println("3")
+    fmt.Println("Start")
+}
+// Output: Start, 3, 2, 1
+```
+
+* Last In, First Out (stack).
+
+## Common Use Cases [#use-cases]
+
+### Resource Cleanup [#cleanup]
+
+```go
+func readFile(path string) (string, error) {
+    f, err := os.Open(path)
+    if err != nil {
+        return "", err
+    }
+    defer f.Close() // Guaranteed close
+
+    b, err := io.ReadAll(f)
+    return string(b), err
 }
 ```
 
-`break` simply breaks the loop, making it stop.
+* File handles, network connections, mutex locks.
 
-## Continue [#continue]
-
-Example:
+### Mutex Unlock [#mutex]
 
 ```go
-package main
-
-import "fmt"
-
-func projectHailMary(number int) {
-	fmt.Printf("%d Grace Rocky Save Stars\n", number)
-}
-
-func main() {
-	for i := range [10]int{} {
-		if i%2 != 0 {
-			continue
-		}
-		projectHailMary(i)
-	}
+func safeUpdate(m *sync.Mutex, data *int) {
+    m.Lock()
+    defer m.Unlock() // Guaranteed unlock
+    *data++
 }
 ```
 
-`continue` makes the loop skip the iteration if the condition meets.
-In this example, the odd index of iterations are getting skiped.
+### Tracing [#tracing]
+
+```go
+func trace(name string) func() {
+    fmt.Println("Enter:", name)
+    return func() {
+        fmt.Println("Exit:", name)
+    }
+}
+
+func foo() {
+    defer trace("foo")()
+    // ...
+}
+```
+
+## `defer` with Returns [#defer-return]
+
+```go
+func compute() (int, error) {
+    x := 1
+    defer func() { x = 2 }() // Runs before return
+    return x, nil // Returns 1, then x becomes 2
+}
+```
+
+* Deferred function sees return values before they're returned.
+* Can modify named return values.
+
+```go
+func div(a, b int) (result int, err error) {
+    defer func() {
+        if r := recover(); r != nil {
+            err = fmt.Errorf("panic: %v", r)
+            result = 0
+        }
+    }()
+    if b == 0 {
+        return 0, errors.New("div by zero")
+    }
+    return a / b, nil
+}
+```
+
+## `defer` in Loops [#defer-loop]
+
+```go
+// WRONG: defers accumulate, run at function exit
+for _, file := range files {
+    f, _ := os.Open(file)
+    defer f.Close() // All run at function end!
+}
+
+// CORRECT: wrap in function
+for _, file := range files {
+    func(f *os.File) {
+        defer f.Close()
+        // process f
+    }(file)
+}
+```
+
+* Defers in loops stack up — run at function end, not iteration end.
+* Wrap in anonymous function for per-iteration defer.
+
+## `defer` with `recover` [#defer-recover]
+
+```go
+func safe() {
+    defer func() {
+        if r := recover(); r != nil {
+            fmt.Println("Recovered:", r)
+        }
+    }()
+    panic("oops")
+}
+```
+
+* Only works in deferred function.
+* Converts panic to normal flow.
+
+## Performance [#performance]
+
+* Small overhead (function call + stack frame).
+* Avoid in hot loops; use explicit cleanup instead.
+* Compiler optimizes simple defers.
+
+The next lesson covers panic and recover: [Panic and Recover in Go](./m64-8).

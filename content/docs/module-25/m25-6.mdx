@@ -5,4 +5,104 @@ description: "Lesson 25.6: Filtering Posts by Tags."
 
 Filter posts by their stored tags rather than by a display label. Decide whether the query should match any requested tag or require every requested tag.
 
-Used `AND` for searching.
+## Tag Storage [#tag-storage]
+
+The `Post` model stores tags as a `String[]` (PostgreSQL `text[]`):
+
+```prisma title="prisma/schema.prisma"
+model Post {
+  tags String[] @default([])
+  // ...
+}
+```
+
+Each element is a single tag string. No separate tag table — tags are denormalized into the post row. This simplifies queries (`has`, `hasEvery`, `hasSome`) but means tag renaming requires updating every post.
+
+## Two Tag-Filter Modes [#two-modes]
+
+| Mode | Query param | Prisma operator | Use case |
+| --- | --- | --- | --- |
+| **Match any** (OR) | `?tagAny=react,hooks` | `hasSome` | "Show posts about React or hooks" |
+| **Match all** (AND) | `?tags=react,hooks` | `hasEvery` | "Show posts about React AND hooks" |
+
+The service exposes both:
+
+```ts title="./src/modules/post/post.service.ts"
+type GetAllPostsParams = {
+  // ...other params
+  tags?: string[];       // match ALL (hasEvery)
+  tagAny?: string[];     // match ANY (hasSome)
+};
+
+const getAllPosts = async (params: GetAllPostsParams) => {
+  const { tags, tagAny, /* ... */ } = params;
+  const where: Prisma.PostWhereInput = {};
+
+  if (tags && tags.length > 0) {
+    where.tags = { hasEvery: tags };
+  }
+
+  if (tagAny && tagAny.length > 0) {
+    // Combine with existing tags condition if both provided
+    where.tags = {
+      ...(where.tags as object),
+      hasSome: tagAny,
+    };
+  }
+  // ...
+};
+```
+
+When both `tags` and `tagAny` are provided, the `tags` condition (`hasEvery`) and `tagAny` condition (`hasSome`) are `AND`ed together — a post must have all required tags **and** at least one of the optional tags.
+
+## Controller Parsing [#controller-parsing]
+
+```ts title="./src/modules/post/post.controller.ts"
+const { tags, tagAny } = req.query;
+
+const tagArray = tags
+  ? (tags as string).split(",").map(t => t.trim()).filter(Boolean)
+  : [];
+
+const tagAnyArray = tagAny
+  ? (tagAny as string).split(",").map(t => t.trim()).filter(Boolean)
+  : [];
+```
+
+* Split by comma.
+* Trim whitespace from each tag.
+* Filter out empty strings (e.g., `tags=react,,hooks` → `["react","hooks"]`).
+
+## Indexing for Tag Queries [#indexing]
+
+Array containment queries (`has`, `hasEvery`, `hasSome`) benefit from a GIN index on PostgreSQL:
+
+```prisma title="prisma/schema.prisma"
+model Post {
+  tags String[] @default([])
+  // ...
+  @@index([tags], { type: "Gin" }) // requires pg_trgm or native array GIN
+  @@map("posts")
+}
+```
+
+Prisma supports `@@index([tags], { type: "Gin" })` on PostgreSQL. Without it, `hasEvery` scans the table. For the course dataset size, a sequential scan is acceptable; the index is shown for completeness.
+
+## Testing Tag Filters [#testing]
+
+```bash title="terminal"
+# Must have both tags
+curl "http://localhost:3000/api/posts?tags=typescript,prisma"
+
+# Must have at least one of these tags
+curl "http://localhost:3000/api/posts?tagAny=react,vue,svelte"
+
+# Combined: must have "tutorial" AND at least one of "react","vue"
+curl "http://localhost:3000/api/posts?tags=tutorial&tagAny=react,vue"
+
+# Empty or whitespace → no filter
+curl "http://localhost:3000/api/posts?tags="
+curl "http://localhost:3000/api/posts?tagAny= , "
+```
+
+The next lesson covers combining multiple AND conditions cleanly: [Combining AND Conditions](./m25-7).

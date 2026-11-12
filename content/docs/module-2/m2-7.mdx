@@ -3,53 +3,96 @@ title: "Scenario-Based Activity: Grouping Data"
 description: "Lesson 2.7: Scenario-Based Activity: Grouping Data."
 ---
 
-# Lookup table [#lookup-table]
+A lookup table maps keys to aggregated values. This lesson builds one with `reduce` to count survey responses.
 
-This is an example of a lookup table. The goal here is to output the array elements with the number of times they are in the array.
+## The Problem [#problem]
 
-<CodeBlockTabs defaultValue="code">
-  <CodeBlockTabsList>
-    <CodeBlockTabsTrigger value="code">
-      code
-    </CodeBlockTabsTrigger>
+**Input:** Array of responses (strings)  
+**Output:** Object mapping each response to its count
 
-    <CodeBlockTabsTrigger value="result">
-      result
-    </CodeBlockTabsTrigger>
-  </CodeBlockTabsList>
+```js
+const options = [
+  "A", "C", "B", "A", "B", "B", "C", "A", "B", "D", "A", "C", "B", "A"
+];
 
-  <CodeBlockTab value="code">
-    ```js
-    const options = [
-      "A",
-      "C",
-      "B",
-      "A",
-      "B",
-      "B",
-      "C",
-      "A",
-      "B",
-      "D",
-      "A",
-      "C",
-      "B",
-      "A",
-    ];
+// Expected: { A: 5, B: 5, C: 3, D: 1 }
+```
 
-    const count = options.reduce((table, response) => {
-      // [!code highlight]
-      table[response] = (table[response] || 0) + 1; // [!code highlight]
-      return table; // [!code highlight]
-    }, {}); // [!code highlight]
+## Solution with `reduce` [#solution]
 
-    console.log(count);
-    ```
-  </CodeBlockTab>
+```js title="grouping.js"
+const counts = options.reduce((table, response) => {
+  table[response] = (table[response] ?? 0) + 1;
+  return table;
+}, {});
 
-  <CodeBlockTab value="result">
-    ```js
-    { A: 5, C: 3, B: 5, D: 1 }
-    ```
-  </CodeBlockTab>
-</CodeBlockTabs>
+console.log(counts);
+// { A: 5, C: 3, B: 5, D: 1 }
+```
+
+Line by line:
+
+1. **`initialValue: {}`** — start with an empty object.
+2. **`table[response] ?? 0`** — read current count; if missing, use `0`.
+3. **`+ 1`** — increment.
+4. **`return table`** — pass the same object to the next iteration.
+
+The object is mutated in place, which is fine because it's created fresh for this call and not shared.
+
+## Alternative: `Map` for Non-String Keys [#map-alternative]
+
+If responses could be numbers, objects, or you need guaranteed insertion order:
+
+```js
+const counts = options.reduce((map, response) => {
+  map.set(response, (map.get(response) ?? 0) + 1);
+  return map;
+}, new Map());
+
+// Map(4) { 'A' => 5, 'C' => 3, 'B' => 5, 'D' => 1 }
+```
+
+* `Map` accepts any type as key.
+* Iteration order = insertion order (first occurrence of each key).
+
+## Verifying the Result [#verifying]
+
+```js
+// Total responses should equal input length
+const total = Object.values(counts).reduce((a, b) => a + b, 0);
+console.assert(total === options.length, "Count mismatch");
+
+// Each count should be positive
+for (const c of Object.values(counts)) {
+  console.assert(c > 0, "Non-positive count");
+}
+```
+
+## Extending: Grouping Objects by Property [#extending]
+
+Same pattern, different key extractor:
+
+```js
+const posts = [
+  { id: 1, category: "tech", title: "JS" },
+  { id: 2, category: "life", title: "Walk" },
+  { id: 3, category: "tech", title: "TS" },
+];
+
+const byCategory = posts.reduce((groups, post) => {
+  const cat = post.category;
+  (groups[cat] ??= []).push(post);
+  return groups;
+}, {});
+
+// { tech: [{id:1,...}, {id:3,...}], life: [{id:2,...}] }
+```
+
+* `groups[cat] ??= []` — nullish assignment creates the array on first use.
+* `push` mutates the array in place; `groups` is returned for the next iteration.
+
+## When to Stop Using `reduce` [#when-stop]
+
+If the grouping logic grows complex (multiple levels, conditional keys, post-processing), extract a helper function or use a library like `lodash.groupBy`. `reduce` is great for one-pass aggregations; it becomes hard to read when the callback exceeds ~15 lines.
+
+This completes the array transformation toolkit. The next module introduces stateful programming with objects and classes: [Module 3: Stateful vs Stateless](../module-3/m3-0).

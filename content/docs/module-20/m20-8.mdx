@@ -3,6 +3,135 @@ title: "Trigger Example and Usage"
 description: "Lesson 20.8: Trigger Example and Usage."
 ---
 
-A trigger runs in response to a specified database event. Identify the table, event, and timing, then inspect which row values are available to the triggered function.
+A trigger runs a function automatically in response to a specified database event. Identify the table, event, and timing, then inspect which row values are available to the triggered function.
 
-Trigger is generally used for logging. It can track delete, update, insert, and all those operations on a table.
+## Trigger Components [#components]
+
+| Component | Options |
+| --- | --- |
+| **Timing** | `BEFORE`, `AFTER`, `INSTEAD OF` |
+| **Event** | `INSERT`, `UPDATE`, `DELETE`, `TRUNCATE` |
+| **Level** | `FOR EACH ROW`, `FOR EACH STATEMENT` |
+| **Condition** | `WHEN (condition)` (optional) |
+
+## Trigger Function [#function]
+
+```sql
+CREATE FUNCTION log_post_changes()
+RETURNS TRIGGER
+LANGUAGE PLPGSQL
+AS $$
+BEGIN
+  IF TG_OP = 'INSERT' THEN
+    INSERT INTO audit_log (table_name, operation, new_data, changed_at)
+    VALUES ('posts', 'INSERT', to_jsonb(NEW), NOW());
+    RETURN NEW;
+  ELSIF TG_OP = 'UPDATE' THEN
+    INSERT INTO audit_log (table_name, operation, old_data, new_data, changed_at)
+    VALUES ('posts', 'UPDATE', to_jsonb(OLD), to_jsonb(NEW), NOW());
+    RETURN NEW;
+  ELSIF TG_OP = 'DELETE' THEN
+    INSERT INTO audit_log (table_name, operation, old_data, changed_at)
+    VALUES ('posts', 'DELETE', to_jsonb(OLD), NOW());
+    RETURN OLD;
+  END IF;
+  RETURN NULL;
+END;
+$$ LANGUAGE PLPGSQL;
+```
+
+* `RETURNS TRIGGER` — required for trigger functions.
+* `TG_OP` — operation type (`INSERT`, `UPDATE`, `DELETE`, `TRUNCATE`).
+* `NEW` — new row (for `INSERT`, `UPDATE`).
+* `OLD` — old row (for `UPDATE`, `DELETE`).
+* Return `NEW`/`OLD`/`NULL` depending on timing.
+
+## Creating the Trigger [#creating-trigger]
+
+```sql
+-- Row-level trigger (fires once per affected row)
+CREATE TRIGGER audit_posts
+AFTER INSERT OR UPDATE OR DELETE ON posts
+FOR EACH ROW
+EXECUTE FUNCTION log_post_changes();
+
+-- With condition (only for published posts)
+CREATE TRIGGER audit_published_posts
+AFTER UPDATE ON posts
+FOR EACH ROW
+WHEN (NEW.status = 'PUBLISHED')
+EXECUTE FUNCTION log_post_changes();
+```
+
+## Timing: BEFORE vs AFTER [#timing]
+
+| Timing | Use Case | Can Modify NEW? |
+| --- | --- | --- |
+| `BEFORE` | Validation, defaults, modify NEW | Yes |
+| `AFTER` | Logging, cascading, notifications | No |
+| `INSTEAD OF` | Views (redirect DML) | N/A |
+
+```sql
+-- BEFORE: validate and auto-set
+CREATE FUNCTION set_updated_at()
+RETURNS TRIGGER LANGUAGE PLPGSQL AS $$
+BEGIN
+  NEW.updated_at = NOW();
+  RETURN NEW;
+END; $$;
+
+CREATE TRIGGER set_posts_updated
+BEFORE UPDATE ON posts
+FOR EACH ROW EXECUTE FUNCTION set_updated_at();
+```
+
+## Row-Level vs Statement-Level [#level]
+
+| Level | Fires | Use Case |
+| --- | --- | --- |
+| `FOR EACH ROW` | Once per affected row | Validation, logging per row |
+| `FOR EACH STATEMENT` | Once per SQL statement | Aggregate checks, cross-row constraints |
+
+```sql
+-- Statement-level: check total posts per user after batch insert
+CREATE TRIGGER check_post_limit
+AFTER INSERT ON posts
+FOR EACH STATEMENT
+EXECUTE FUNCTION enforce_post_limit();
+```
+
+## Accessing OLD/NEW [#old-new]
+
+| Operation | `OLD` | `NEW` |
+| --- | --- | --- |
+| `INSERT` | `NULL` | New row |
+| `UPDATE` | Old row | Modified row |
+| `DELETE` | Old row | `NULL` |
+| `TRUNCATE` | `NULL` | `NULL` |
+
+## Dropping a Trigger [#dropping]
+
+```sql
+DROP TRIGGER audit_posts ON posts;
+DROP FUNCTION log_post_changes();
+```
+
+## Common Use Cases [#use-cases]
+
+| Use Case | Timing | Level |
+| --- | --- | --- |
+| Auto-set `updated_at` | `BEFORE` | Row |
+| Validate data | `BEFORE` | Row |
+| Audit logging | `AFTER` | Row |
+| Cascade soft-delete | `AFTER` | Row |
+| Recompute aggregates | `AFTER` | Statement |
+| Enforce cross-row rules | `AFTER` | Statement |
+
+## Performance Notes [#performance]
+
+* Triggers add overhead to every DML — keep logic minimal.
+* `FOR EACH STATEMENT` cheaper for bulk operations.
+* Avoid heavy queries in triggers; consider async (pg_notify + worker).
+* `WHEN` clause avoids function call overhead for irrelevant rows.
+
+The next lesson covers indexing: [Indexing Explained](./m20-10).

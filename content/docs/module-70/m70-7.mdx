@@ -3,9 +3,11 @@ title: "Custom Errors and Type Assertions"
 description: "Lesson 70.7: Custom Errors and Type Assertions."
 ---
 
-A custom error type can carry structured information, such as an application error code, while still satisfying Go's `error` interface.
+The built-in `error` interface only carries a message string. A custom error type can satisfy that same interface while carrying structured information — an application error code, a HTTP status, a field name — that callers can read with a type assertion.
 
-Define an error type and implement its `Error()` method:
+## Defining a Custom Error [#define]
+
+Any type with an `Error() string` method is an error:
 
 ```go
 package main
@@ -17,31 +19,109 @@ type CustomError struct {
 	code    int
 }
 
+// The only requirement: Error() returns the message.
 func (ce *CustomError) Error() string {
 	return ce.message
 }
+```
 
+* `CustomError` now satisfies the `error` interface.
+* `code` is extra data the standard `errors.New` cannot hold.
+
+## Returning It as `error` [#returning]
+
+```go
 func login(password string) error {
-	if password != "1234" {
-		return nil
-	} else {
-		return &CustomError{
-			message: "Password not secure",
-			code:    401,
+	if len(password) < 4 {
+		return &CustomError{ // return the pointer, not the value
+			message: "Password too short",
+			code:    400,
 		}
 	}
+	return nil // success
 }
+```
 
+* Return `*CustomError` (a pointer) — `Error()` is defined on the pointer receiver, so only `*CustomError` implements the interface.
+* Callers see an ordinary `error`; the concrete type rides along inside.
+
+## Reading It Back with a Type Assertion [#assertion]
+
+```go
 func main() {
 	err := login("1234")
 	if err != nil {
-		customError := err.(*CustomError)
-		fmt.Println(customError)
-		fmt.Println(customError.code)
+		// Narrow error back to *CustomError
+		customError, ok := err.(*CustomError)
+		if ok {
+			fmt.Println(customError.message) // Password too short
+			fmt.Println(customError.code)    // 400
+		} else {
+			fmt.Println("some other error:", err)
+		}
 	}
 }
 ```
 
-## Why create a custom error? [#why-create-a-custom-error]
+Two forms of assertion:
 
-You should use custom errors to be able to send extra information besides the error message if an error occurs.
+```go
+// Comma-ok form: safe, ok is false if the type does not match
+ce, ok := err.(*CustomError)
+
+// Direct form: panics if err is not *CustomError
+ce := err.(*CustomError)
+```
+
+| Form | On mismatch | Use when |
+| --- | --- | --- |
+| `v, ok := err.(T)` | `ok == false`, no panic | The error might genuinely be another type |
+| `v := err.(T)` | Panic | You control every error in the path |
+
+## Prefer `errors.As` in Modern Go [#errors-as]
+
+```go
+var ce *CustomError
+if errors.As(err, &ce) {
+	fmt.Println("code:", ce.code)
+}
+```
+
+* `errors.As` walks the error chain (works through `fmt.Errorf("...: %w", err)` wrappers); a direct assertion does not.
+* Direct assertion fails the moment anyone wraps your error — `errors.As` is the robust default.
+
+## Why Create a Custom Error? [#why]
+
+`errors.New("login failed")` answers *what went wrong*. A custom error also answers *how bad, for whom, and what to do*:
+
+```go
+type ValidationError struct {
+	Field   string
+	Message string
+}
+
+func (e *ValidationError) Error() string {
+	return fmt.Sprintf("%s: %s", e.Field, e.Message)
+}
+
+func validateAge(age int) error {
+	if age < 0 {
+		return &ValidationError{Field: "age", Message: "must be positive"}
+	}
+	return nil
+}
+```
+
+The HTTP layer can now map structure to response codes — `ValidationError` becomes `422` with the field name in the body — instead of pattern-matching on message strings, which breaks the moment anyone rewords an error.
+
+## Custom Errors vs Sentinel Errors [#vs-sentinel]
+
+| | Custom type | Sentinel (`var ErrX = errors.New`) |
+| --- | --- | --- |
+| Compare with | `errors.As` | `errors.Is(err, ErrNotFound)` |
+| Carries data | Yes (any fields) | No — just the message |
+| Use when | Callers need fields | Callers need a yes/no identity |
+
+Both compose with wrapping: `fmt.Errorf("login: %w", err)` keeps the chain intact so `errors.As`/`errors.Is` still find the original.
+
+The next lesson covers [Understanding log.Fatal and Fatal Errors](./m70-10).

@@ -3,13 +3,137 @@ title: "Updating and Deleting Records"
 description: "Lesson 22.9: Updating and Deleting Records."
 ---
 
+Use the `where` keyword to select the record to update or delete, and pass the new data in the `data` key.
+
 ## Update [#update]
 
-Use the `where` keyword to select the section that you want to update, and pass the data in the `data` key.
-Must use `update` method.
+```ts
+const updated = await prisma.user.update({
+  where: { id: 1 },
+  data: {
+    name: 'Ada Lovelace',
+    email: 'ada.lovelace@ex.com',
+  },
+});
+```
 
-***
+* `where` — unique filter (must match exactly one record).
+* `data` — fields to update (only provided fields change).
+* Returns the updated record.
+
+### Update Many [#update-many]
+
+```ts
+const result = await prisma.user.updateMany({
+  where: { isActive: false },
+  data: { isActive: true },
+});
+
+console.log(result.count); // number of affected rows
+```
+
+* No `where` = update all (use carefully).
+* Returns `{ count: number }`, not records.
+
+### Increment/Decrement [#increment]
+
+```ts
+await prisma.post.update({
+  where: { id: 1 },
+  data: { viewCount: { increment: 1 } },
+});
+
+await prisma.user.update({
+  where: { id: 1 },
+  data: { loginCount: { decrement: 1 } },
+});
+```
+
+* Atomic database operation — no race condition.
+* Works with `Int`, `BigInt`, `Float`, `Decimal`.
+
+### Conditional Update [#conditional]
+
+```ts
+await prisma.user.update({
+  where: { id: 1 },
+  data: {
+    lastLogin: new Date(),
+    loginCount: { increment: 1 },
+  },
+  // Optional: only update if condition met
+  // (requires raw query or middleware for complex conditions)
+});
+```
 
 ## Delete [#delete]
 
-Use the `where` keyword for delete too. Must delete all the linked data to delete the value/row.
+```ts
+await prisma.user.delete({
+  where: { id: 1 },
+});
+```
+
+* `where` — unique filter (must match exactly one).
+* Returns deleted record.
+* Throws `P2025` if not found.
+
+### Delete Many [#delete-many]
+
+```ts
+const result = await prisma.user.deleteMany({
+  where: { isActive: false, lastLogin: { lt: new Date('2023-01-01') } },
+});
+
+console.log(result.count); // number of deleted rows
+```
+
+* No `where` = delete all (use `TRUNCATE` for speed).
+* Returns `{ count: number }`.
+
+## Cascade Deletes [#cascade]
+
+```prisma
+model Post {
+  author   User  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId Int
+}
+```
+
+* `onDelete: Cascade` — deleting user deletes their posts automatically.
+* Without cascade: delete fails if children exist (or set null if nullable).
+
+## Transactions [#transactions]
+
+```ts
+await prisma.$transaction(async (tx) => {
+  const user = await tx.user.create({ data: { email: 'new@ex.com' } });
+  await tx.profile.create({ data: { userId: user.id, bio: 'Hello' } });
+});
+```
+
+* All operations succeed or all roll back.
+* Sequential array also works: `prisma.$transaction([prisma.user.create(...), prisma.post.create(...)])`.
+
+## Error Handling [#errors]
+
+```ts
+import { Prisma } from '@prisma/client';
+
+try {
+  await prisma.user.update({ where: { id: 999 }, data: { name: 'Test' } });
+} catch (e) {
+  if (e instanceof Prisma.PrismaClientKnownRequestError) {
+    if (e.code === 'P2025') {
+      // Record not found
+    }
+  }
+}
+```
+
+Common codes:
+* `P2025` — Record not found (update/delete/connect).
+* `P2002` — Unique constraint violation.
+* `P2003` — Foreign key constraint violation.
+
+The next lesson covers upsert: [Upsert in Prisma](./m22-10).

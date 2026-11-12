@@ -5,11 +5,128 @@ description: "Lesson 17.7: Column Constraints."
 
 A column constraint expresses a rule the database enforces when data is written. Use the examples to distinguish allowed types and values from rules that apply across rows or related tables.
 
-Mainly useful constraints:
+## Main Constraints [#main-constraints]
 
-* NOT NULL
-* UNIQUE
-* PRIMARY KEY
-* REFERENCES
-* DEFAULT
-* CHECK
+| Constraint | Purpose | Syntax |
+| --- | --- | --- |
+| `NOT NULL` | Value must be provided | `email VARCHAR(255) NOT NULL` |
+| `UNIQUE` | All values distinct | `email VARCHAR(255) UNIQUE` |
+| `PRIMARY KEY` | Unique + not null (one per table) | `id UUID PRIMARY KEY` |
+| `FOREIGN KEY` / `REFERENCES` | References another table's PK | `author_id UUID REFERENCES users(id)` |
+| `DEFAULT` | Value when omitted | `created_at TIMESTAMPTZ DEFAULT now()` |
+| `CHECK` | Boolean expression must be true | `age SMALLINT CHECK (age >= 13)` |
+| `GENERATED AS IDENTITY` | Auto-generated value | `id BIGINT GENERATED ALWAYS AS IDENTITY` |
+
+## Inline vs Table-Level [#inline-vs-table]
+
+### Inline (Column-Level) [#inline]
+
+```sql
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email VARCHAR(255) NOT NULL UNIQUE,
+  name VARCHAR(100) NOT NULL,
+  age SMALLINT CHECK (age >= 13)
+);
+```
+
+* Attaches to a single column.
+* Simpler for single-column constraints.
+
+### Table-Level [#table-level]
+
+```sql
+CREATE TABLE users (
+  id UUID,
+  email VARCHAR(255) NOT NULL,
+  name VARCHAR(100) NOT NULL,
+  age SMALLINT,
+  PRIMARY KEY (id),
+  UNIQUE (email),
+  CHECK (age >= 13)
+);
+```
+
+* Required for **composite** constraints (multiple columns).
+* Clearer separation of structure vs rules.
+
+## Composite Constraints [#composite]
+
+```sql
+-- Composite PK (junction table)
+CREATE TABLE enrollments (
+  student_id UUID REFERENCES students(id),
+  course_id UUID REFERENCES courses(id),
+  PRIMARY KEY (student_id, course_id)
+);
+
+-- Composite UNIQUE (prevent duplicate enrollment per semester)
+CREATE TABLE enrollments (
+  student_id UUID,
+  course_id UUID,
+  semester VARCHAR(20),
+  UNIQUE (student_id, course_id, semester)
+);
+
+-- Composite CHECK (multi-column rule)
+CREATE TABLE events (
+  start_time TIMESTAMPTZ,
+  end_time TIMESTAMPTZ,
+  CHECK (end_time > start_time)
+);
+```
+
+## Constraint Naming [#naming]
+
+```sql
+-- Auto-generated name: users_email_key
+email VARCHAR(255) UNIQUE
+
+-- Explicit name (recommended for production)
+CONSTRAINT uq_users_email UNIQUE (email)
+
+-- Drop by name
+ALTER TABLE users DROP CONSTRAINT uq_users_email;
+```
+
+* Auto names: `table_column_key` (e.g., `users_email_key`).
+* Explicit names: stable, searchable, document intent.
+
+## `CHECK` Constraint Examples [#check-examples]
+
+```sql
+-- Range
+age SMALLINT CHECK (age BETWEEN 13 AND 120)
+
+-- Enum-like
+status VARCHAR(20) CHECK (status IN ('DRAFT', 'PUBLISHED', 'ARCHIVED'))
+
+-- Pattern
+email VARCHAR(255) CHECK (email ~* '^[^@]+@[^@]+\.[^@]+$')
+
+-- Cross-column
+start_date DATE,
+end_date DATE,
+CHECK (end_date >= start_date)
+
+-- Function call
+updated_at TIMESTAMPTZ,
+CHECK (updated_at >= created_at)
+```
+
+* `CHECK` expressions must be **immutable** (no volatile functions like `now()`, `random()`).
+* Evaluated on `INSERT` and `UPDATE`; not on `SELECT`.
+
+## Disabling Constraints [#disabling]
+
+```sql
+-- Disable (for bulk load, then re-enable)
+ALTER TABLE users DISABLE TRIGGER ALL;  -- also disables FKs
+-- ... bulk insert ...
+ALTER TABLE users ENABLE TRIGGER ALL;
+
+-- Or deferrable FKs (checked at commit)
+FOREIGN KEY (author_id) REFERENCES users(id) DEFERRABLE INITIALLY DEFERRED
+```
+
+The next lesson covers multiple constraints and `INSERT`: [Multiple Constraints and Insert](./m17-8).

@@ -5,4 +5,140 @@ description: "Lesson 23.5: Project Initialization and Setup for the Blog App."
 
 Initialize the application structure and its dependencies before adding resource operations. Keep startup configuration separate from the modules that define routes and business logic.
 
-Setting up the codebase by following the docs.
+## Project Layout [#project-layout]
+
+Create the folders that will hold each layer. The structure mirrors the system design from [High-Level System Design for the Blog App](./m23-2):
+
+```bash title="terminal"
+mkdir -p src/{lib,middlewares,modules/{post,comment},generated/prisma}
+```
+
+## Core Dependencies [#dependencies]
+
+```bash title="terminal"
+# Runtime
+bun add express cors dotenv better-auth @prisma/client zod
+
+# Development
+bun add -d typescript @types/express @types/node @types/cors prisma tsx
+```
+
+* `express` + `@types/express` — the HTTP server.
+* `cors` — cross-origin headers for the frontend.
+* `dotenv` — loads `.env` into `process.env` before code runs.
+* `better-auth` + `@prisma/client` — authentication and database (configured in [Module 24](../module-24/m24-0)).
+* `zod` — request validation (used in later modules).
+* `prisma` (dev) — migration CLI; `@prisma/client` (runtime) — generated query builder.
+* `tsx` — TypeScript execution without a separate compile step during development.
+
+## TypeScript Config [#typescript-config]
+
+Minimal `tsconfig.json` for a modern Node/Express project:
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["src/*"]
+    }
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}
+```
+
+* `module: "NodeNext"` + `moduleResolution: "NodeNext"` makes `import` paths with extensions work at runtime (Node's native ESM resolution).
+* `paths` lets you write `import { prisma } from "@/lib/prisma"` instead of relative `../../../lib/prisma`.
+
+## Environment File [#environment-file]
+
+Create `.env` (not committed):
+
+```bash title=".env"
+DATABASE_URL=postgresql://user:password@localhost:5432/blog_db?schema=public
+BETTER_AUTH_SECRET=generate-with-bun-x-auth-latest-secret
+BETTER_AUTH_URL=http://localhost:3000
+```
+
+* `DATABASE_URL` — connection string for PostgreSQL. Run `createdb blog_db` locally or use your provider's URL.
+* `BETTER_AUTH_SECRET` — 32+ random bytes; generate it with `bun x auth@latest secret`.
+* `BETTER_AUTH_URL` — the public origin of this API; must match the frontend origin for cookie and OAuth behavior.
+
+## Shared Prisma Client [#shared-prisma]
+
+One client instance, exported for every module:
+
+```ts title="./src/lib/prisma.ts"
+import { PrismaClient } from "@prisma/client";
+
+const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
+
+export const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient({
+    log: process.env.NODE_ENV === "development" ? ["query", "error", "warn"] : ["error"],
+  });
+
+if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+```
+
+The `globalThis` pattern prevents multiple clients in development when hot-reloading re-executes the module — each client holds its own connection pool, and leaking pools exhausts the database.
+
+## Server Entry Point Skeleton [#server-skeleton]
+
+```ts title="./src/server.ts"
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+
+const app = express();
+const port = Number(process.env.PORT ?? 3000);
+
+app.use(cors({ origin: process.env.FRONTEND_ORIGIN ?? "http://localhost:5173", credentials: true }));
+app.use(express.json());
+
+// Health check
+app.get("/api/health", (_req, res) => res.json({ ok: true }));
+
+// Routes will be mounted here in later lessons.
+
+app.listen(port, () => {
+  console.log(`🚀 Server running on http://localhost:${port}`);
+});
+```
+
+`credentials: true` allows the session cookie Better Auth sets to be sent cross-origin (when the frontend runs on a different port). The frontend origin is configurable via `FRONTEND_ORIGIN` so the same build works in development and production.
+
+## Verifying the Setup [#verifying]
+
+```bash title="terminal"
+# 1. Initialize Prisma
+bunx prisma init
+
+# 2. Check the client generates
+bunx prisma generate
+
+# 3. Start the server
+bun --watch src/server.ts
+
+# 4. In another terminal
+curl http://localhost:3000/api/health
+# {"ok":true}
+```
+
+After these steps, the skeleton is ready for the schema ([Defining Post and Comment Models](./m23-6)) and the auth middleware ([Module 24](../module-24/m24-0)).

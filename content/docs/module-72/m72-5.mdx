@@ -3,18 +3,49 @@ title: "Modern User Deletion with Go's slices Package"
 description: "Lesson 72.5: Modern User Deletion with Go's slices Package."
 ---
 
-You can do the same array reassigning thing with the built in `slices` package.
+Use the `slices` package (Go 1.21+) for cleaner slice manipulation.
 
-So, you can do this:
-
-```go
-users = slices.Delete(users, i, i+1)
-```
-
-Instead of this:
+## Old Way
 
 ```go
 users = append(users[:i], users[i+1:]...)
 ```
 
-Just make sure to import the `slices` package.
+## New Way (Go 1.21+)
+
+```go
+import "slices"
+
+users = slices.Delete(users, i, i+1)
+```
+
+* `slices.Delete(s, i, j)` removes elements at indices i through j-1.
+* Returns new slice (doesn't modify original).
+* Cleaner and more readable.
+
+## Other Useful Functions
+
+```go
+// Insert at index
+users = slices.Insert(users, i, newUser)
+
+// Replace range
+users = slices.Replace(users, i, j, newUser1, newUser2)
+
+// Delete matching
+users = slices.DeleteFunc(users, func(u User) bool {
+    return u.Inactive
+})
+
+// Clip to capacity
+users = slices.Clip(users)
+```
+
+* All return new slices.
+* Original slice unchanged unless reassigned.
+
+## Performance
+
+* `slices` functions are optimized.
+* Similar performance to manual slice operations.
+* Preferred for readability.

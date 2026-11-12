@@ -5,4 +5,104 @@ description: "Lesson 27.9: Delete Comment with Cascade."
 
 Deleting a parent comment can affect its replies. Inspect the relation's deletion behavior before choosing between cascading removal and an explicit sequence of deletes.
 
-Created a function so that if a comment is deleted, the replies are deleted too.
+## Schema Cascade [#schema-cascade]
+
+The `Comment` self-relation declares cascade on the parent side:
+
+```prisma title="prisma/schema.prisma"
+model Comment {
+  // ...
+  parentId  String?
+  parent    Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[] @relation("CommentReplies")
+  // ...
+}
+```
+
+`onDelete: Cascade` on the `parent` field means: **when a parent comment is deleted, all its children (replies) are automatically deleted by the database**.
+
+This is a database-level cascade (PostgreSQL `ON DELETE CASCADE` on the foreign key). It happens atomically inside the same transaction as the parent delete — no application code runs for each reply.
+
+## What Gets Deleted [#what-gets-deleted]
+
+```
+Comment A (parent)
+├── Reply B (parentId = A)
+│   └── Reply D (parentId = B)
+└── Reply C (parentId = A)
+```
+
+Deleting **Comment A** cascades to **B, C, D** — the entire subtree. The database follows the foreign key chain recursively.
+
+## Why Cascade Here [#why-cascade]
+
+* **Data integrity** — orphaned replies (whose parent is gone) are meaningless in a thread.
+* **Simplicity** — one `delete` call removes the whole tree; no recursive application logic needed.
+* **Performance** — the database handles it in a single statement.
+
+## When Not to Cascade [#when-not-cascade]
+
+* If replies should become top-level comments when their parent is deleted → use `onDelete: SetNull` (replies' `parentId` becomes `null`).
+* If deletion should be blocked when replies exist → use `onDelete: Restrict` (delete fails with a constraint error).
+* If you need to log each deleted reply, notify users, or run custom logic per reply → cascade cannot do that; use an explicit transaction that fetches and deletes children first.
+
+## Service with Explicit Cascade (Alternative) [#explicit-cascade]
+
+If you need per-reply logic, disable schema cascade and do it in code:
+
+```prisma
+// Schema: onDelete: Restrict (or SetNull)
+parent Comment? @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Restrict)
+```
+
+```ts title="./src/modules/comment/comment.service.ts"
+const deleteCommentWithCascade = async (params: DeleteCommentParams) => {
+  return prisma.$transaction(async (tx) => {
+    // 1. Find all descendant IDs (recursive CTE or application recursion)
+    const descendantIds = await getAllDescendantIds(tx, params.commentId);
+
+    // 2. Delete descendants first (or let cascade handle it if enabled)
+    if (descendantIds.length > 0) {
+      await tx.comment.deleteMany({ where: { id: { in: descendantIds } } });
+    }
+
+    // 3. Delete parent
+    await tx.comment.delete({ where: { id: params.commentId } });
+
+    return { deleted: true, count: descendantIds.length + 1 };
+  });
+};
+```
+
+This is more complex but gives you control. The course uses schema cascade for simplicity.
+
+## Testing Cascade [#testing]
+
+```bash title="terminal"
+# Create parent comment
+curl -X POST http://localhost:3000/api/posts/abc-123/comments \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"content":"Parent"}'
+# {"id":"parent-1",...}
+
+# Create reply
+curl -X POST http://localhost:3000/api/posts/abc-123/comments \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"content":"Reply","parentId":"parent-1"}'
+# {"id":"reply-1",...}
+
+# Create nested reply
+curl -X POST http://localhost:3000/api/posts/abc-123/comments \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"content":"Nested","parentId":"reply-1"}'
+# {"id":"nested-1",...}
+
+# Delete parent - all three should be gone
+curl -X DELETE http://localhost:3000/api/posts/abc-123/comments/parent-1 -b cookies.txt
+
+# Verify
+curl "http://localhost:3000/api/posts/abc-123/comments"
+# parent-1, reply-1, nested-1 no longer appear
+```
+
+The next lesson covers updates: [Update Comment](./m27-10).

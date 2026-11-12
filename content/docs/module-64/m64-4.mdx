@@ -1,24 +1,167 @@
 ---
-title: "Scoped If Else"
-description: "Lesson 64.4: Scoped If Else."
+title: "Control Flow in Go"
+description: "Lesson 64.4: Control Flow in Go."
 ---
 
-An `if` statement can include an initializer before the condition. The initialized variable is available in the condition and the associated `if` and `else` blocks, keeping temporary values out of the surrounding scope.
+Go has minimal control flow: `if`, `for`, `switch`, `defer`, `select`, `goto` (rare).
 
-Example:
+## `if` Statement [#if]
 
 ```go
-package main
-
-import "fmt"
-
-func main() {
-	if score := 82; score >= 80 {
-		fmt.Println("💯💥")
-	} else if score >= 50 {
-		fmt.Println("🙌🔥")
-	} else if score < 50 {
-		fmt.Println("👍")
-	}
+if age >= 18 {
+    fmt.Println("Adult")
+} else {
+    fmt.Println("Minor")
 }
 ```
+
+### With Initializer [#if-init]
+
+```go
+if age := getAge(); age >= 18 {
+    fmt.Println("Adult")
+} else {
+    fmt.Println("Minor")
+}
+// age not accessible here
+```
+
+### Multiple Conditions [#if-multi]
+
+```go
+if age >= 18 && hasID {
+    fmt.Println("Allowed")
+} else if age >= 16 && hasParent {
+    fmt.Println("With parent")
+} else {
+    fmt.Println("Denied")
+}
+```
+
+## `for` Loop [#for]
+
+Go has **only `for`** — no `while`, no `do-while`.
+
+### Three-Component Loop [#three-part]
+
+```go
+for i := 0; i < 10; i++ {
+    fmt.Println(i)
+}
+```
+
+### `while`-style [#while]
+
+```go
+n := 0
+for n < 5 {
+    fmt.Println(n)
+    n++
+}
+```
+
+### Infinite Loop [#infinite]
+
+```go
+for {
+    // Runs forever until break/return
+}
+```
+
+### `range` Loop [#range]
+
+```go
+// Slice/Array
+for i, v := range slice { ... }
+
+// Map
+for k, v := range m { ... }
+
+// String (runes)
+for i, r := range "Go" { ... }
+
+// Channel
+for v := range ch { ... }
+
+// Discard index/key
+for _, v := range slice { ... }
+```
+
+## `switch` Statement [#switch]
+
+```go
+switch os := runtime.GOOS; os {
+case "darwin":
+    fmt.Println("macOS")
+case "linux":
+    fmt.Println("Linux")
+default:
+    fmt.Println("Other")
+}
+```
+
+* No automatic fallthrough (use `fallthrough` explicitly).
+* Cases can be expressions, not just constants.
+* Multiple cases: `case "a", "b":`.
+
+### Type Switch [#type-switch]
+
+```go
+switch v := x.(type) {
+case int:
+    fmt.Println("int:", v)
+case string:
+    fmt.Println("string:", v)
+default:
+    fmt.Println("unknown")
+}
+```
+
+## `defer` [#defer]
+
+```go
+func main() {
+    defer fmt.Println("World") // Runs at function exit
+    fmt.Println("Hello")
+}
+// Output: Hello, World
+```
+
+* Executes **LIFO** (last in, first out).
+* Runs even on panic.
+* Arguments evaluated immediately; call deferred.
+
+```go
+func copyFile(dst, src string) error {
+    f, err := os.Open(src)
+    if err != nil { return err }
+    defer f.Close() // Guaranteed close
+
+    d, err := os.Create(dst)
+    if err != nil { return err }
+    defer d.Close()
+
+    _, err = io.Copy(d, f)
+    return err
+}
+```
+
+## `break` / `continue` / `goto` [#break-continue]
+
+```go
+for i := 0; i < 10; i++ {
+    if i == 3 { continue } // Skip 3
+    if i == 7 { break }    // Stop at 7
+    fmt.Println(i)
+}
+
+// Labels for nested loops
+Outer:
+for i := 0; i < 3; i++ {
+    for j := 0; j < 3; j++ {
+        if i == 1 && j == 1 { break Outer }
+    }
+}
+```
+
+The next lesson covers `select` statement: [Select Statement in Go](./m64-5).

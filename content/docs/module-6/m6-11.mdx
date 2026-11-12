@@ -3,29 +3,162 @@ title: "Mapped Types"
 description: "Lesson 6.11: Mapped Types."
 ---
 
-Inefficient:
+A mapped type builds a new type by iterating over the keys of an existing type with `in`. Instead of hand-writing every variant of an object shape, you derive it.
+
+## The Problem Mapped Types Solve [#problem]
+
+Without mapped types, variants of the same shape are written by hand:
 
 ```ts
-const arrOfNum: number[] = [1, 2, 3];
+type User = {
+  id: string;
+  name: string;
+  email: string;
+};
 
-const arrOfStr: string[] = ["1", "2", "3"];
+// Three hand-written copies of the same shape
+type PartialUser = {
+  id?: string;
+  name?: string;
+  email?: string;
+};
 
-const arrOfStrUsingMap: string[] = arrOfNum.map((num) => num.toString());
+type ReadonlyUser = {
+  readonly id: string;
+  readonly name: string;
+  readonly email: string;
+};
 
-console.log(arrOfStrUsingMap);
+type UserKeys = "id" | "name" | "email";
 ```
 
-Efficient:
+Add a field to `User` and you must remember to update every copy. Mapped types derive all of them from `User`, so they stay in sync automatically.
+
+## Syntax [#syntax]
 
 ```ts
-type areaInt = {
-  h: number;
-  w: number;
+type Mapped = {
+  [K in KeysType]: ValueType;
 };
-
-type area<T> = {
-  [key in keyof T]: T[key];
-};
-
-const myArea: area<{ h: string; w: string }> = { h: "12", w: "32" };
 ```
+
+* `K` — a fresh type variable bound per iteration (like a loop variable, but at the type level).
+* `KeysType` — usually `keyof SomeType`, a union of string literals, or a generic parameter.
+* `ValueType` — what each property becomes; `K` is usable inside it.
+
+## Deriving from `keyof` [#keyof]
+
+```ts
+type User = {
+  id: string;
+  name: string;
+  email: string;
+};
+
+// Same shape as User, every property optional
+type PartialUser = {
+  [K in keyof User]?: User[K];
+};
+
+// Same shape as User, every property readonly
+type ReadonlyUser = {
+  [K in keyof User]: readonly User[K];
+};
+
+const p: PartialUser = { name: "Ada" }; // id and email may be omitted
+const r: ReadonlyUser = { id: "1", name: "Ada", email: "ada@ex.com" };
+// r.name = "Grace"; // Error: cannot assign to readonly property
+```
+
+* `keyof User` is `"id" | "name" | "email"` — the mapped type loops over those three keys.
+* `User[K]` is an indexed access type: with `K = "name"` it resolves to `string`.
+* `?` and `readonly` are modifiers that apply to every generated property.
+
+## Modifiers: `?` and `readonly` [#modifiers]
+
+```ts
+type MakePartial<T> = { [K in keyof T]?: T[K] };
+type MakeReadonly<T> = { [K in keyof T]: readonly T[K] };
+
+// Removing a modifier with -?
+type Required2<T> = { [K in keyof T]-?: T[K] };
+
+type A = { a?: string };
+type B = MakePartial<A>; // a?: string (still optional)
+type C = Required2<A>;   // a: string (optional removed)
+```
+
+* Prefix `-` removes a modifier: `-?` makes properties required, `-readonly` makes them writable.
+* These are exactly how the built-in `Partial<T>` and `Readonly<T>` are implemented.
+
+## Generic Mapped Types [#generic]
+
+Real utility types take the shape as a parameter:
+
+```ts
+type Getters<T> = {
+  [K in keyof T as `get${Capitalize<string & K>}`]: () => T[K];
+};
+
+type User = { name: string; age: number };
+
+type UserGetters = Getters<User>;
+// {
+//   getName: () => string;
+//   getAge: () => number;
+// }
+
+const getters: UserGetters = {
+  getName: () => "Ada",
+  getAge: () => 36,
+};
+```
+
+* `as` renames each key while iterating (key remapping, TypeScript 4.1+).
+* `Capitalize<string & K>` constrains `K` to strings before applying the intrinsic.
+* The result is a brand-new object type derived from the original — getters instead of fields.
+
+## Key Remapping with `as` [#remapping]
+
+```ts
+type FilterByType<T, V> = {
+  [K in keyof T as T[K] extends V ? K : never]: T[K];
+};
+
+type User = {
+  id: string;
+  name: string;
+  age: number;
+};
+
+type StringFields = FilterByType<User, string>;
+// { id: string; name: string } — age filtered out
+```
+
+* `as` accepts a conditional type, so keys can be kept or dropped (`never` removes a key).
+* This is how `Pick`-style filtering by value type is expressed.
+
+## Common Pitfalls [#pitfalls]
+
+| Pitfall | Example | Fix |
+| --- | --- | --- |
+| Index signature instead of mapped type | `{ [k: string]: number }` allows any key | `{ [K in keyof T]: ... }` iterates known keys only |
+| Forgetting `T[K]` | `{ [K in keyof T]: string }` makes every field `string` | Use `T[K]` to preserve each property's type |
+| Mapped type over a union | `{ [K in Union]: ... }` is not distributive | Wrap in a generic and let inference distribute |
+| Modifiers do not copy by default | `?` is not implied | Add `?` or `-?` explicitly |
+
+## Mapped vs Index Signature [#mapped-vs-index]
+
+```ts
+// Index signature: open-ended, any string key allowed
+type Dict = { [key: string]: number };
+
+// Mapped type: closed set of keys taken from T
+type Scores = { [K in "math" | "english"]: number };
+// Exactly two properties, no others accepted
+```
+
+* Index signatures describe "any key of this type".
+* Mapped types enumerate specific keys and transform each one.
+
+The next lesson covers [Utility Types](./m6-12).

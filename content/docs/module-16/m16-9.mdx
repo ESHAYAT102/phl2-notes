@@ -4,3 +4,184 @@ description: "Lesson 16.9: Install PostgreSQL and Explore psql CLI."
 ---
 
 On Arch Linux, install PostgreSQL with `sudo pacman -S postgresql`. Package installation and database-cluster initialization are separate steps; follow the instructions for your operating system before connecting with `psql`.
+
+## Installation by Platform [#by-platform]
+
+### Arch Linux [#arch]
+
+```bash
+sudo pacman -S postgresql
+# Initialize the data directory (run once):
+sudo -u postgres initdb -D /var/lib/postgres/data
+# Start/enable service:
+sudo systemctl start postgresql
+sudo systemctl enable postgresql
+```
+
+### Ubuntu/Debian [#ubuntu]
+
+```bash
+sudo apt update && sudo apt install postgresql-16 postgresql-client-16
+# Service starts automatically
+```
+
+### macOS [#macos]
+
+```bash
+brew install postgresql@16
+brew services start postgresql@16
+# Data directory: /opt/homebrew/var/postgresql@16 (Apple Silicon) or /usr/local/var/postgresql@16
+```
+
+### Docker (Any Platform) [#docker]
+
+```bash
+docker run -d \
+  --name postgres \
+  -e POSTGRES_PASSWORD=your_password \
+  -e POSTGRES_DB=blog_db \
+  -p 5432:5432 \
+  -v pgdata:/var/lib/postgresql/data \
+  postgres:16
+```
+
+## `psql` — The Interactive CLI [#psql]
+
+`psql` is PostgreSQL's built-in terminal client. It connects to a database and lets you run SQL and meta-commands.
+
+### Connecting [#connecting]
+
+```bash
+# Local, same user
+psql -d blog_db
+
+# Explicit host/port/user
+psql -h localhost -p 5432 -U blog_user -d blog_db
+
+# With password prompt
+psql -h localhost -U blog_user -W -d blog_db
+
+# Connection string (from DATABASE_URL)
+psql "postgresql://user:pass@localhost:5432/blog_db"
+```
+
+### Essential Meta-Commands [#meta-commands]
+
+| Command | Purpose |
+| --- | --- |
+| `\l` | List databases |
+| `\c dbname` | Connect to database |
+| `\dt` | List tables in current schema |
+| `\d tablename` | Describe table (columns, indexes, constraints) |
+| `\d+ tablename` | Describe with size, description |
+| `\du` | List roles/users |
+| `\dn` | List schemas |
+| `\df` | List functions |
+| `\di` | List indexes |
+| `\x` | Toggle expanded display (vertical) |
+| `\timing` | Toggle query timing |
+| `\?` | Help for meta-commands |
+| `\h` | Help for SQL commands |
+| `\q` | Quit |
+
+### Running SQL Files [#sql-files]
+
+```bash
+# From shell
+psql -d blog_db -f schema.sql
+
+# From inside psql
+\i schema.sql
+```
+
+### Output Formatting [#formatting]
+
+```sql
+-- Expanded mode (vertical, good for wide tables)
+\x on
+SELECT * FROM users LIMIT 1;
+\x off
+
+-- CSV output
+\copy (SELECT * FROM users) TO '/tmp/users.csv' CSV HEADER
+
+-- HTML output
+\H on
+SELECT * FROM users LIMIT 5;
+\H off
+```
+
+## Common `psql` Workflows [#workflows]
+
+### Create User and Database [#create-user-db]
+
+```bash
+# As postgres superuser:
+psql -U postgres -c "CREATE DATABASE blog_db;"
+psql -U postgres -c "CREATE USER blog_user WITH ENCRYPTED PASSWORD 'secret';"
+psql -U postgres -c "GRANT ALL PRIVILEGES ON DATABASE blog_db TO blog_user;"
+psql -U postgres -d blog_db -c "GRANT ALL ON SCHEMA public TO blog_user;"
+```
+
+### Run Migrations [#migrations]
+
+```bash
+# Prisma
+npx prisma migrate deploy
+
+# Raw SQL
+psql -d blog_db -f migrations/001_init.sql
+```
+
+### Backup and Restore [#backup-restore]
+
+```bash
+# Dump (schema + data)
+pg_dump -h localhost -U blog_user -d blog_db > backup.sql
+
+# Dump schema only
+pg_dump -s -h localhost -U blog_user -d blog_db > schema.sql
+
+# Restore
+psql -h localhost -U blog_user -d blog_db < backup.sql
+```
+
+### Monitor Activity [#monitor]
+
+```sql
+-- Inside psql:
+SELECT pid, usename, application_name, state, query
+FROM pg_stat_activity
+WHERE datname = 'blog_db';
+```
+
+## Configuration Files [#config-files]
+
+| File | Location (Linux) | Purpose |
+| --- | --- | --- |
+| `postgresql.conf` | `/etc/postgresql/16/main/` | Main server config (memory, connections, WAL, planner) |
+| `pg_hba.conf` | `/etc/postgresql/16/main/` | Host-based authentication (who can connect how) |
+
+**Common tuning knobs** (in `postgresql.conf`):
+
+| Parameter | Typical Value | Purpose |
+| --- | --- | --- |
+| `shared_buffers` | 25%–40% of RAM | Page cache |
+| `work_mem` | 4MB–64MB | Per-operation sort/hash memory |
+| `maintenance_work_mem` | 256MB–1GB | Vacuum, index creation |
+| `effective_cache_size` | 50%–75% of RAM | Planner hint |
+| `max_connections` | 100–200 | Concurrent backends |
+| `wal_buffers` | 16MB | WAL write buffer |
+
+After editing, reload: `sudo systemctl reload postgresql` (or `SELECT pg_reload_conf();`).
+
+## Troubleshooting [#troubleshooting]
+
+| Issue | Check |
+| --- | --- |
+| `psql: could not connect` | Service running? `systemctl status postgresql`. Port 5432? `ss -ltnp`. |
+| `peer authentication failed` | `pg_hba.conf` — change `peer` to `md5` or `scram-sha-256` for local connections. |
+| `database "x" does not exist` | Run `\l` to list databases; create with `createdb`. |
+| Slow queries | `EXPLAIN ANALYZE` the query; check indexes, `work_mem`, statistics (`ANALYZE`). |
+
+The next lesson covers useful PostgreSQL commands: [Some PostgreSQL Commands: Add psql to PATH](./m16-10).

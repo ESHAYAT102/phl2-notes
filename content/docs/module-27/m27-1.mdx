@@ -5,4 +5,93 @@ description: "Lesson 27.1: Comment Router Setup and Model Analysis."
 
 A comment route connects request handling to the comment model. Identify the post relation, author relation, and any parent-comment relation before implementing the service operations.
 
-Created the idea and the base for the comment feature.
+## Comment Model Recap [#model-recap]
+
+From [Defining Post and Comment Models](../module-23/m23-6):
+
+```prisma
+model Comment {
+  id        String      @id @default(uuid())
+  content   String
+  postId    String
+  post      Post        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Comment?    @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]   @relation("CommentReplies")
+  status    CommentStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([postId])
+  @@index([authorId])
+  @@index([parentId])
+  @@map("comments")
+}
+```
+
+Three relations matter for the API:
+
+1. **Post** — every comment belongs to a post (`postId`).
+2. **Author** — every comment has an author (`authorId`).
+3. **Parent/Replies** — optional `parentId` creates a tree; `parent` is the single parent, `replies` are the children.
+
+## Router Structure [#router-structure]
+
+Comments are a sub-resource of posts. The router is mounted at `/api/posts/:postId/comments`:
+
+```ts title="./src/modules/comment/comment.router.ts"
+import { Router } from "express";
+import { CommentController } from "./comment.controller";
+import { requireAuth } from "@/middlewares/requireAuth";
+
+const router = Router({ mergeParams: true }); // mergeParams: true makes :postId available in req.params
+
+router.get("/", CommentController.getPostComments);
+router.post("/", requireAuth, CommentController.createComment);
+router.get("/:id", CommentController.getCommentById);
+router.patch("/:id", requireAuth, CommentController.updateComment);
+router.delete("/:id", requireAuth, CommentController.deleteComment);
+
+export const commentRouter = router;
+```
+
+* `mergeParams: true` — Express routers do not inherit parent params by default. This option makes `:postId` from `app.use("/api/posts/:postId/comments", commentRouter)` available in `req.params` inside this router.
+* All mutating routes (`POST`, `PATCH`, `DELETE`) require authentication via `requireAuth` (from [Module 24](../module-24/m24-8)).
+* Reads (`GET /`, `GET /:id`) are public for approved comments; the service filters by `status: "APPROVED"` for non-authors/admins.
+
+## Service Responsibilities [#service-responsibilities]
+
+The comment service handles:
+
+| Operation | Input | Rules |
+| --- | --- | --- |
+| `createComment` | `postId`, `content`, optional `parentId` | `postId` from params; `authorId` from session; validate parent belongs to same post |
+| `getPostComments` | `postId`, pagination, optional `status` filter | Non-authors see only `APPROVED`; authors/admins see all |
+| `getCommentById` | `commentId` | Include post and author info; same visibility rules |
+| `updateComment` | `commentId`, `content` | Only author or admin may update |
+| `deleteComment` | `commentId` | Only author or admin; cascade to replies (see [Lesson 27.9](./m27-9)) |
+
+## Validation Schema [#validation]
+
+```ts title="./src/modules/comment/comment.validation.ts"
+import { z } from "zod";
+
+export const createCommentSchema = z.object({
+  content: z.string().min(1).max(5000),
+  parentId: z.string().uuid().optional(),
+});
+
+export const updateCommentSchema = z.object({
+  content: z.string().min(1).max(5000),
+});
+
+export type CreateCommentInput = z.infer<typeof createCommentSchema>;
+export type UpdateCommentInput = z.infer<typeof updateCommentSchema>;
+```
+
+* `parentId` optional — top-level comments omit it; replies include it.
+* `max(5000)` — reasonable bound for comment length.
+
+The next lesson implements creation: [Creating Comment Part 1 and 2](./m27-2).

@@ -5,4 +5,117 @@ description: "Lesson 24.2: Extending the User Model — Adding Additional User F
 
 Add user fields according to the information and access rules the application needs. Distinguish profile data that callers may edit from identity or role fields managed by the authentication system.
 
-Created additional fields but it's not working. It'll be fixed in the next part.
+Better Auth's `user` table ships with a fixed set of columns: `id`, `name`, `email`, `emailVerified`, `image`, `createdAt`, and `updatedAt`. A blog needs more — at minimum a `role` for access decisions (used in [Part 2 of the middleware](./m24-9)) and optionally profile data such as a `bio`. Better Auth lets you declare those fields in the auth config so they become part of the user row, the sign-up payload, and the session.
+
+## Declaring Additional Fields [#declaring-additional-fields]
+
+Add a `user.additionalFields` block to `auth.ts`:
+
+```ts title="./src/lib/auth.ts"
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { PrismaClient } from "@/generated/prisma/client";
+
+const prisma = new PrismaClient();
+
+export const auth = betterAuth({
+  database: prismaAdapter(prisma, {
+    provider: "postgresql",
+  }),
+  emailAndPassword: {
+    enabled: true,
+  },
+  user: {
+    additionalFields: {
+      role: {
+        type: "string",
+        defaultValue: "user",
+        input: false,
+      },
+      bio: {
+        type: "string",
+        required: false,
+      },
+    },
+  },
+});
+```
+
+What each key does:
+
+* `type: "string"` maps the field to a text column. Supported types follow the database column kinds Better Auth generates, so the Prisma model can hold the value.
+* `defaultValue: "user"` is applied when an account is created, so existing rows and new sign-ups always have a role instead of `null`.
+* `input: false` is the important security decision: the field is **ignored when it arrives in a sign-up or profile-update request**. A client that posts `{"role":"admin"}` during registration gets an account with the default role anyway. Fields a user genuinely edits — `bio` — keep the default `input: true` and may also set `required: false` to make them optional.
+* `required: false` (only meaningful for input fields) lets sign-up succeed without the value.
+
+## Syncing the Schema to the Database [#syncing-the-schema]
+
+Declaring the fields in TypeScript does not create the columns. Run the same two-step sync as in [24.1](./m24-1):
+
+```bash title="terminal"
+bun x auth@latest generate   # rewrites prisma/schema.prisma
+bunx prisma migrate dev      # applies the new columns
+```
+
+After `generate`, the `User` model contains the new columns (simplified here — the CLI also writes relations and mappings):
+
+```prisma title="prisma/schema.prisma"
+model User {
+  id            String    @id
+  name          String
+  email         String    @unique
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+  role          String    @default("user")
+  bio           String?
+}
+```
+
+Both steps are required. `generate` alone leaves the database unchanged, and `migrate` alone has nothing to apply.
+
+## Reading the Field on the Server [#reading-the-field]
+
+Once the session exists, the field is on the user object everywhere the session is:
+
+```ts title="./src/middleware/requireAuth.ts"
+const session = await auth.api.getSession({
+  headers: fromNodeHeaders(req.headers),
+});
+
+if (!session) {
+  return res.status(401).json({ message: "Authentication required" });
+}
+
+session.user.role; // "user", "admin", ...
+session.user.bio;  // string or null
+```
+
+`getSession` reads the user row from the database on each call, so a role changed in the database is visible on the caller's next request — no forced sign-out needed. The type is inferred automatically: `typeof auth.$Infer.Session` picks up `role` and `bio`, which is what makes `req.user.role` type-check in the [middleware](./m24-8).
+
+## Why New Fields Seem Not to Work [#why-fields-do-not-work]
+
+When a field is declared but missing at runtime, check these causes in order:
+
+1. **The schema was never re-synced.** `generate` and `migrate` were skipped, so the database has no `role` column. The visible symptom is a sign-up that fails with a SQL error naming the missing column — not a silent default.
+2. **The field is `input: false` and was expected from the client.** `role` deliberately ignores client input; it takes `defaultValue` on sign-up and changes only when your server code updates it (see below).
+3. **The old session predates the migration.** Sessions created earlier still work, but a client may be reading a cached user object. Refetch the session — `authClient.useSession()` on the client or `getSession` on the server — to see current values.
+4. **The field was added to the Prisma model by hand but not declared in `additionalFields`.** Better Auth only returns fields it knows about, so the column exists while `session.user.role` stays `undefined`.
+
+## Changing a Role from Server Code [#changing-a-role]
+
+Because `input: false` blocks the client path, roles change through your own code — for example when promoting the first admin directly with Prisma:
+
+```ts title="./src/modules/user/user.service.ts"
+import { prisma } from "../../prisma";
+
+export async function promoteToAdmin(userId: string) {
+  return prisma.user.update({
+    where: { id: userId },
+    data: { role: "admin" },
+  });
+}
+```
+
+Keep that operation behind an admin-only or otherwise trusted route — the next lessons build the middleware that decides who may call it. Whether a role grants an action is covered in [Authentication Middleware — Part 2](./m24-9).

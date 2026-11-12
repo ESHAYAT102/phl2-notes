@@ -3,6 +3,104 @@ title: "Installing PostgreSQL as Database"
 description: "Lesson 12.2: Installing PostgreSQL as Database."
 ---
 
-* Create the DB from <a href="https://neon.com">Neon</a>.
-* Install the PostgreSQL client library with `bun i pg`
-* Connect the Pool
+PostgreSQL is a production-grade relational database. This lesson covers local setup, connection pooling, and the `pg` driver.
+
+## Local Options [#local-options]
+
+| Option | Command | Notes |
+| --- | --- | --- |
+| **Docker** | `docker run --name pg -e POSTGRES_PASSWORD=pass -p 5432:5432 -d postgres:16` | Isolated, version-pinned |
+| **Native (Linux)** | `sudo apt install postgresql-16` | System service |
+| **Native (macOS)** | `brew install postgresql@16 && brew services start postgresql@16` | Homebrew |
+| **Cloud (free tier)** | Neon, Supabase, Railway, Render | No local install; connection string provided |
+
+For development, Docker is recommended — same version across machines, easy cleanup.
+
+## Database and User [#db-user]
+
+```bash
+# Inside psql or cloud console
+CREATE DATABASE blog_db;
+CREATE USER blog_user WITH ENCRYPTED PASSWORD 'secure_pass';
+GRANT ALL PRIVILEGES ON DATABASE blog_db TO blog_user;
+```
+
+Connection string:
+```
+postgresql://blog_user:secure_pass@localhost:5432/blog_db?schema=public
+```
+
+## `pg` Driver [#pg-driver]
+
+```bash
+bun add pg
+bun add -d @types/pg
+```
+
+### Pool vs Client [#pool-vs-client]
+
+| | `Pool` | `Client` |
+| --- | --- | --- |
+| **Connections** | Manages a pool (default 10) | Single connection |
+| **Use case** | Server handling concurrent requests | Scripts, migrations, transactions |
+| **API** | `pool.query()` — borrows, runs, releases | `client.query()` — must `connect()`/`end()` |
+
+### Pool Setup [#pool-setup]
+
+```ts title="./src/config/DB.ts"
+import pg from "pg";
+import "dotenv/config";
+
+const { Pool } = pg;
+
+export const pool = new Pool({
+  connectionString: process.env.DATABASE_URL,
+  max: 20,           // max connections
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
+});
+
+// Optional: log connection events
+pool.on("error", (err) => {
+  console.error("Unexpected pool error:", err);
+});
+
+export const query = (text: string, params?: unknown[]) => pool.query(text, params);
+```
+
+* `query` helper — typed wrapper for `pool.query`.
+* `max: 20` — tune based on your deployment (serverless: lower; dedicated: higher).
+
+## Testing the Connection [#testing]
+
+```ts title="./src/test-db.ts"
+import { query } from "./config/DB";
+
+const result = await query("SELECT NOW() as now, version()");
+console.log("Time:", result.rows[0].now);
+console.log("Version:", result.rows[0].version);
+```
+
+```bash
+npx tsx src/test-db.ts
+# Time: 2024-01-15T10:30:00.000Z
+# Version: PostgreSQL 16.2 on x86_64-pc-linux-gnu...
+```
+
+## Graceful Shutdown [#shutdown]
+
+```ts title="./src/server.ts"
+// ... after app.listen()
+const shutdown = async () => {
+  console.log("Shutting down...");
+  await pool.end(); // close all connections
+  process.exit(0);
+};
+
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);
+```
+
+Prevents connection leaks when the process stops.
+
+The next lesson covers creating APIs with Express + PostgreSQL: [Creating APIs with Express + Postgres](../module-12/m12-3).

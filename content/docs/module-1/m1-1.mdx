@@ -3,11 +3,62 @@ title: "What Is Critical Thinking?"
 description: "Lesson 1.1: What Is Critical Thinking."
 ---
 
-# Critical Thinking [#critical-thinking]
+Critical thinking means breaking a problem into smaller, testable parts and choosing a solution based on evidence and constraints. In programming, it is the difference between typing code until it works and designing a solution that handles the real constraints.
 
-Critical thinking means breaking a problem into smaller, testable parts and
-choosing a solution based on evidence and constraints.
+## The Three Questions [#three-questions]
 
-* **Choose appropriate tools:** Use the simplest tool that meets the goal.
-* **Identify edge cases:** Consider unusual inputs and failure modes before implementation.
-* **Verify assumptions:** Test the facts that the solution depends on.
+Before writing any code, answer these:
+
+1. **What is the input?** — The data you receive (user input, file, API response, database rows).
+2. **What is the output?** — The result the caller expects (a value, a side effect, a rendered UI).
+3. **What is the process?** — The transformation steps from input to output.
+
+Writing these down forces you to notice missing pieces: *What if the input is empty? What if the API fails? What should the output look like on error?*
+
+## Core Principles [#core-principles]
+
+| Principle | What it means in code |
+| --- | --- |
+| **Choose appropriate tools** | Use the simplest data structure or library that meets the goal. A `Set` for uniqueness beats a manual `includes` check. |
+| **Identify edge cases** | Empty arrays, `null`/`undefined`, duplicate keys, very large inputs, network timeouts — list them before you code. |
+| **Verify assumptions** | "The array is sorted" — check it, or sort it yourself. "The ID is unique" — enforce it with a constraint, not hope. |
+
+## Example: Finding a Duplicate [#example-duplicate]
+
+**Problem:** Given an array of numbers, return the first duplicate, or `null` if none.
+
+**Uncritical approach:** Nested loops — `O(n²)`, works but slow for large arrays.
+
+**Critical approach:**
+1. Input: `number[]`
+2. Output: `number | null`
+3. Process: Track seen values in a `Set`; return the first value already in the set.
+
+```js title="find-first-duplicate.js"
+function firstDuplicate(arr) {
+  const seen = new Set();
+  for (const n of arr) {
+    if (seen.has(n)) return n;
+    seen.add(n);
+  }
+  return null;
+}
+
+console.log(firstDuplicate([2, 5, 1, 2, 3, 5])); // 2
+console.log(firstDuplicate([1, 2, 3]));           // null
+```
+
+* Time: `O(n)` — one pass, `Set.has`/`add` are `O(1)` average.
+* Space: `O(n)` — the `Set` holds up to `n` elements.
+
+The critical thinking step was recognizing that "have I seen this before?" maps directly to `Set` semantics.
+
+## Practice [#practice]
+
+For each problem below, write the three questions, then sketch the process in pseudocode (no need to run it):
+
+1. **Unique words** — Given a string, return an array of words that appear exactly once.
+2. **Missing number** — Given `0..n` with one missing, find it.
+3. **Anagram check** — Two strings; are they anagrams?
+
+The next lesson formalizes the data-flow view: [Deconstructing Problems with Data Flow](./m1-2).

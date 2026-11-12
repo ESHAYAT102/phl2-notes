@@ -5,4 +5,132 @@ description: "Lesson 28.8: Statistics and Analytics API: Part 1 and 2."
 
 An analytics endpoint summarizes stored data instead of returning individual records. Identify which records contribute to each count or aggregate and which callers may access the summary.
 
-Created API for insights.
+## What Analytics Means Here [#what-analytics]
+
+Not a full BI system — a few aggregate queries exposed to admins:
+
+* Total posts, published posts, drafts.
+* Total comments, approved/pending/rejected.
+* Posts per author (top contributors).
+* Comments per post (most discussed).
+* Views per post (if viewCount is tracked).
+
+## Endpoint [#endpoint]
+
+`GET /api/admin/stats` — admin only.
+
+## Service [#service]
+
+```ts title="./src/modules/admin/admin.service.ts"
+import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
+
+const getStats = async () => {
+  const [
+    totalPosts,
+    publishedPosts,
+    draftPosts,
+    totalComments,
+    approvedComments,
+    pendingComments,
+    rejectedComments,
+    topAuthors,
+    mostCommentedPosts,
+    mostViewedPosts,
+  ] = await Promise.all([
+    prisma.post.count(),
+    prisma.post.count({ where: { status: "PUBLISHED" } }),
+    prisma.post.count({ where: { status: "DRAFT" } }),
+    prisma.comment.count(),
+    prisma.comment.count({ where: { status: "APPROVED" } }),
+    prisma.comment.count({ where: { status: "PENDING" } }),
+    prisma.comment.count({ where: { status: "REJECTED" } }),
+    prisma.user.findMany({
+      take: 5,
+      orderBy: { posts: { _count: "desc" } },
+      select: { id: true, name: true, email: true, _count: { select: { posts: true } } },
+    }),
+    prisma.post.findMany({
+      take: 5,
+      orderBy: { comments: { _count: "desc" } },
+      select: { id: true, title: true, _count: { select: { comments: true } } },
+    }),
+    prisma.post.findMany({
+      take: 5,
+      orderBy: { viewCount: "desc" },
+      select: { id: true, title: true, viewCount: true },
+    }),
+  ]);
+
+  return {
+    posts: { total: totalPosts, published: publishedPosts, draft: draftPosts },
+    comments: { total: totalComments, approved: approvedComments, pending: pendingComments, rejected: rejectedComments },
+    topAuthors: topAuthors.map(a => ({ id: a.id, name: a.name, email: a.email, postCount: a._count.posts })),
+    mostCommentedPosts: mostCommentedPosts.map(p => ({ id: p.id, title: p.title, commentCount: p._count.comments })),
+    mostViewedPosts: mostViewedPosts.map(p => ({ id: p.id, title: p.title, viewCount: p.viewCount })),
+  };
+};
+```
+
+* `Promise.all` — runs all counts in parallel (single round trip per query).
+* `_count` — Prisma's relation count selector; generates `COUNT(*)` subqueries.
+* `take: 5` — limits leaderboard size.
+
+## Controller [#controller]
+
+```ts title="./src/modules/admin/admin.controller.ts"
+import { Request, Response, NextFunction } from "express";
+import { adminService } from "./admin.service";
+
+const getStats = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const stats = await adminService.getStats();
+    res.status(200).json(stats);
+  } catch (err) {
+    next(err);
+  }
+};
+```
+
+## Router [#router]
+
+```ts title="./src/modules/admin/admin.router.ts"
+import { Router } from "express";
+import { AdminController } from "./admin.controller";
+import { requireAuth } from "@/middlewares/requireAuth";
+import { requireRole } from "@/middlewares/requireRole";
+
+const router = Router();
+
+router.get("/stats", requireAuth, requireRole("admin"), AdminController.getStats);
+
+export const adminRouter = router;
+```
+
+Mounted in `server.ts`: `app.use("/api/admin", adminRouter)`.
+
+## Performance Notes [#performance]
+
+* Each `count()` is a separate `SELECT COUNT(*)` — fast on indexed columns.
+* `_count` relations use subqueries — acceptable for small leaderboards.
+* For large tables, consider materialized views or a dedicated analytics DB (ClickHouse, TimescaleDB).
+* Cache the response (e.g., 60s TTL) if the endpoint is hit frequently.
+
+## Testing [#testing]
+
+```bash title="terminal"
+# Admin only
+curl "http://localhost:3000/api/admin/stats" -b admin-cookies.txt
+# {
+#   "posts": { "total": 42, "published": 30, "draft": 12 },
+#   "comments": { "total": 128, "approved": 95, "pending": 20, "rejected": 13 },
+#   "topAuthors": [...],
+#   "mostCommentedPosts": [...],
+#   "mostViewedPosts": [...]
+# }
+
+# Non-admin → 403
+curl "http://localhost:3000/api/admin/stats" -b user-cookies.txt
+```
+
+The next lesson covers splitting the Prisma schema: [Multi-File Schema Architecture](./m28-10).

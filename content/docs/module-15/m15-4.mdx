@@ -3,8 +3,63 @@ title: "The Anatomy of a Table or Relation"
 description: "Lesson 15.4: The Anatomy of a Table or Relation."
 ---
 
-* The data is stored like a table
-* The rows store data, that represent an entity
-* There are multiple colums storing different types of data
-* All the colums together is called digree
-* All the rows together is called cardinality
+In the relational model, data is stored in **relations** (tables). Each relation has a fixed schema: a set of named attributes (columns) with domains (data types), and a set of tuples (rows).
+
+## Terminology Mapping [#terminology]
+
+| Formal (Codd) | SQL / Common | Meaning |
+| --- | --- | --- |
+| **Relation** | Table | Set of tuples with same attributes |
+| **Tuple** | Row / Record | One entity instance |
+| **Attribute** | Column / Field | One property of the entity |
+| **Domain** | Data Type | Set of valid values (INTEGER, VARCHAR, etc.) |
+| **Degree** | Column Count | Number of attributes |
+| **Cardinality** | Row Count | Number of tuples |
+| **Primary Key** | PK | Attribute(s) uniquely identifying each tuple |
+| **Foreign Key** | FK | Attribute(s) referencing another relation's PK |
+
+## Visual [#visual]
+
+```
+Relation: users
+Degree: 5 (id, email, name, role, created_at)
+Cardinality: 1,247 (current row count)
+
++----+-------------------+-------+-------+---------------------+
+| id | email             | name  | role  | created_at          |
++----+-------------------+-------+-------+---------------------+
+| 1  | ada@example.com   | Ada   | admin | 2024-01-15 10:30:00 |
+| 2  | alan@example.com  | Alan  | user  | 2024-01-16 09:15:00 |
+| ...                                                                    |
++----+-------------------+-------+-------+---------------------+
+```
+
+* **Degree** = 5 (columns) — fixed by schema.
+* **Cardinality** = 1,247 (rows) — changes with inserts/deletes.
+
+## Schema vs Instance [#schema-vs-instance]
+
+* **Schema** (intension) — the structure: relation name, attributes, domains, constraints. Defined by `CREATE TABLE`.
+* **Instance** (extension) — the actual data at a moment: the set of tuples satisfying the schema. Changes with every `INSERT`/`UPDATE`/`DELETE`.
+
+## Constraints as Part of Schema [#constraints]
+
+```sql
+CREATE TABLE users (
+  id          UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email       VARCHAR(255) NOT NULL UNIQUE,
+  name        VARCHAR(100) NOT NULL,
+  role        VARCHAR(20) NOT NULL DEFAULT 'user',
+  created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+* `PRIMARY KEY` — uniqueness + not null + index.
+* `NOT NULL` — domain excludes null.
+* `UNIQUE` — no duplicate values (implicit index).
+* `DEFAULT` — value when omitted.
+* `CHECK (role IN ('user','admin'))` — custom domain restriction.
+
+These are **declarative** — the database enforces them, not your application code.
+
+The next lesson covers keys: [Keys in Databases — Super Key](./m15-5).

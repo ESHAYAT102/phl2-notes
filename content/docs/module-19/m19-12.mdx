@@ -3,6 +3,92 @@ title: "All Joins Overview (Cross and Natural Too)"
 description: "Lesson 19.12: All Joins Overview (Cross and Natural Too)."
 ---
 
-Choose a join based on which unmatched rows the result must retain. CROSS JOIN produces combinations without a matching condition; NATURAL JOIN derives matching columns from their names and can change meaning after schema changes.
+Choose a join based on which unmatched rows the result must retain. `CROSS JOIN` produces combinations without a matching condition; `NATURAL JOIN` derives matching columns from their names and can change meaning after schema changes.
 
-Cross skips the rows that don't match with each other.
+## Join Types Summary [#summary]
+
+| Join | Syntax | Preserves | Match Required |
+| --- | --- | --- | --- |
+| `INNER JOIN` | `JOIN b ON a.k = b.k` | Matches only | Yes (both) |
+| `LEFT JOIN` | `LEFT JOIN b ON a.k = b.k` | All left | No (right) |
+| `RIGHT JOIN` | `RIGHT JOIN b ON a.k = b.k` | All right | No (left) |
+| `FULL JOIN` | `FULL JOIN b ON a.k = b.k` | Both | No (either) |
+| `CROSS JOIN` | `CROSS JOIN b` | Cartesian product | N/A |
+| `NATURAL JOIN` | `NATURAL JOIN b` | Matches only | Yes (by name) |
+
+## Cross Join [#cross-join]
+
+```sql
+SELECT * FROM colors CROSS JOIN sizes;
+-- red-small, red-medium, red-large, blue-small, ...
+```
+
+* Produces **Cartesian product** — every row from A with every row from B.
+* No `ON` clause.
+* Row count = `rows(A) * rows(B)`.
+* Use cases: generating combinations, test data, matrix operations.
+
+```sql
+-- With WHERE (effectively inner join)
+SELECT * FROM colors CROSS JOIN sizes WHERE colors.name = 'red';
+```
+
+## Natural Join [#natural-join]
+
+```sql
+SELECT * FROM posts NATURAL JOIN users;
+```
+
+* Joins on **all columns with the same name** in both tables.
+* If both have `id`, `created_at`, `updated_at` → joins on all three!
+* **Dangerous** — schema changes (adding a column with same name) silently change the join.
+
+```sql
+-- Safer: explicit JOIN
+SELECT * FROM posts p JOIN users u ON p.author_id = u.id;
+```
+
+* Prefer explicit `JOIN ... ON` — self-documenting, stable.
+
+## Join Decision Tree [#decision-tree]
+
+```
+Do you need all rows from both tables?
+  YES → FULL JOIN
+  NO → Do you need all rows from one specific table?
+    YES → LEFT JOIN (or RIGHT JOIN with swapped tables)
+    NO → Do you need only matching rows?
+      YES → INNER JOIN
+      NO → CROSS JOIN (combinations)
+```
+
+## Anti-Join Patterns [#anti-join]
+
+| Goal | Pattern |
+| --- | --- |
+| Rows in A with no match in B | `A LEFT JOIN B ON ... WHERE B.key IS NULL` |
+| Rows in B with no match in A | `A RIGHT JOIN B ON ... WHERE A.key IS NULL` |
+| Rows in either with no match | `A FULL JOIN B ON ... WHERE A.key IS NULL OR B.key IS NULL` |
+| NOT EXISTS (often better) | `WHERE NOT EXISTS (SELECT 1 FROM B WHERE B.key = A.key)` |
+
+## Semi-Join [#semi-join]
+
+```sql
+-- Users who have at least one post
+SELECT * FROM users u
+WHERE EXISTS (SELECT 1 FROM posts p WHERE p.author_id = u.id);
+```
+
+* `EXISTS` / `NOT EXISTS` = semi-join / anti-semi-join.
+* Returns left rows only (no column duplication).
+* Often faster than `LEFT JOIN ... WHERE NULL` for existence checks.
+
+## Join Performance Tips [#performance]
+
+1. **Index join columns** on both sides.
+2. **Filter early** — `WHERE` before `JOIN` when possible.
+3. **Avoid `SELECT *`** — list needed columns.
+4. **Use `EXISTS` for existence** — stops at first match.
+5. **Check `EXPLAIN ANALYZE`** — look for `Seq Scan` on large tables.
+
+This completes the SQL module. The next module covers SQL practice: [Module 20: SQL Practice](../module-20/m20-0).

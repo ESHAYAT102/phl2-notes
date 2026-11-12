@@ -5,4 +5,116 @@ description: "Lesson 27.5: Comment Count and Ordering."
 
 Ordering determines how comments are displayed, while a count describes how many records match. Make sure pagination and filters are applied consistently with the count returned to the client.
 
-Created a stack type ordering for the comments so that the newer comments are displayed on top.
+## Ordering Options [#ordering-options]
+
+Two common orderings for comments:
+
+| Order | Use case |
+| --- | --- |
+| `createdAt: "asc"` | Chronological — oldest first; traditional thread view |
+| `createdAt: "desc"` | Newest first — highlights recent activity |
+
+Top-level comments and their replies can use different orderings. A common pattern:
+
+* **Top-level** — `desc` (newest discussion on top).
+* **Replies** — `asc` (chronological within a thread).
+
+## Service: Configurable Ordering [#service-ordering]
+
+```ts title="./src/modules/comment/comment.service.ts"
+type GetPostCommentsParams = {
+  // ...existing params
+  orderBy?: "asc" | "desc";
+  replyOrderBy?: "asc" | "desc";
+};
+
+const getPostComments = async (params: GetPostCommentsParams) => {
+  const { page, limit, orderBy = "desc", replyOrderBy = "asc", /* ... */ } = params;
+
+  // ...where clause...
+
+  const [comments, total] = await Promise.all([
+    prisma.comment.findMany({
+      where,
+      orderBy: { createdAt: orderBy },
+      skip: (page - 1) * limit,
+      take: limit,
+      include: {
+        author: { select: { id: true, name: true, image: true } },
+        replies: {
+          where: /* visibility filter */,
+          orderBy: { createdAt: replyOrderBy },
+          include: { author: { select: { id: true, name: true, image: true } } },
+        },
+      },
+    }),
+    prisma.comment.count({ where }),
+  ]);
+
+  return { comments, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+};
+```
+
+* Defaults: `orderBy = "desc"` (newest top-level first), `replyOrderBy = "asc"` (replies chronological).
+* Both are overridable via query params (`?orderBy=asc&replyOrderBy=desc`).
+
+## Count Accuracy [#count-accuracy]
+
+The `total` returned by `prisma.comment.count({ where })` must use the **exact same `where` clause** as the `findMany`. If the `where` differs (e.g., missing the visibility filter), the client receives a `total` that does not match the number of items on the page — breaking pagination UI.
+
+Common mistakes:
+
+* Forgetting the `OR` clause for author visibility in `count`.
+* Applying `parentId: null` in `findMany` but not in `count` (counts replies as top-level).
+* Using a different `status` filter.
+
+The service above reuses the same `where` object for both calls, guaranteeing consistency.
+
+## Total Comments vs. Top-Level Only [#total-vs-top-level]
+
+The API returns paginated **top-level** comments. The `total` reflects the number of top-level comments matching the filter. Replies are nested and not counted in `totalPages`.
+
+If the client needs "total comments including replies" for a stats display, add a separate count:
+
+```ts
+const totalIncludingReplies = await prisma.comment.count({ where: { postId } });
+```
+
+This counts all comments on the post regardless of `parentId` or `status` (or apply the same visibility filter).
+
+## Controller Parsing [#controller-parsing]
+
+```ts title="./src/modules/comment/comment.controller.ts"
+const getPostComments = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { postId } = req.params;
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+    const orderBy = req.query.orderBy === "asc" ? "asc" : "desc";
+    const replyOrderBy = req.query.replyOrderBy === "desc" ? "desc" : "asc";
+
+    // ...
+  } catch (err) { next(err); }
+};
+```
+
+Only explicit `"asc"` or `"desc"` are accepted; anything else falls back to the default.
+
+## Testing Ordering [#testing]
+
+```bash title="terminal"
+# Default (newest top-level first, replies oldest first)
+curl "http://localhost:3000/api/posts/abc-123/comments"
+
+# Oldest top-level first
+curl "http://localhost:3000/api/posts/abc-123/comments?orderBy=asc"
+
+# Replies newest first
+curl "http://localhost:3000/api/posts/abc-123/comments?replyOrderBy=desc"
+
+# Verify count matches items
+curl "http://localhost:3000/api/posts/abc-123/comments?limit=2"
+# Check: pagination.total === actual total comments matching filter
+```
+
+The next lesson fetches a single comment with its post: [Get Comment by ID with Post Data](./m27-6).

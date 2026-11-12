@@ -3,27 +3,76 @@ title: "Handling NULL with COALESCE"
 description: "Lesson 19.1: Handling NULL with COALESCE."
 ---
 
-SQL NULL represents a missing or unknown value. Use `IS NULL` to test for it and `COALESCE` to choose a fallback value when presenting a result.
+SQL `NULL` represents a missing or unknown value. Use `IS NULL` to test for it and `COALESCE` to choose a fallback value when presenting a result.
 
-Operatiors will always return NULL if used with NULL.
-Example:
-
-```sql
-select * from users where email != null
-```
-
-Use this instead:
+## The NULL Problem [#null-problem]
 
 ```sql
-select * from users where email is not null
+-- Wrong: NULL never equals anything, not even itself
+SELECT * FROM users WHERE email != NULL;
+-- Returns zero rows!
+
+-- Correct
+SELECT * FROM users WHERE email IS NOT NULL;
 ```
 
-***
+* `NULL = NULL` → `NULL` (not `true`)
+* `NULL != NULL` → `NULL` (not `true`)
+* Any comparison with `NULL` yields `NULL`
+* Only `IS NULL` / `IS NOT NULL` reliably detect `NULL`
 
-`COALESCE` returns the first not null value that's passed into the function.
-
-A very useful exampe:
+## `COALESCE` — First Non-NULL [#coalesce]
 
 ```sql
-select name, coalesce(email, 'Not Provided') as email from users
+SELECT name, COALESCE(email, 'Not Provided') AS email
+FROM users;
 ```
+
+* Returns the first argument that is not `NULL`
+* Accepts any number of arguments
+* All arguments must be compatible types (or implicitly castable)
+
+```sql
+-- Multiple fallbacks
+COALESCE(phone, email, 'No contact info')
+
+-- With expressions
+COALESCE(NULLIF(email, ''), 'No email')
+```
+
+## `NULLIF` — Convert Value to NULL [#nullif]
+
+```sql
+-- Empty string becomes NULL
+NULLIF(email, '')
+
+-- Combined with COALESCE
+COALESCE(NULLIF(email, ''), 'No email')
+-- 1. If email is '' → NULLIF returns NULL
+-- 2. COALESCE sees NULL → returns 'No email'
+-- 3. If email is 'a@b.com' → NULLIF returns 'a@b.com'
+-- 4. COALESCE returns 'a@b.com'
+```
+
+## Practical Example [#example]
+
+```sql
+SELECT
+  u.name,
+  COALESCE(NULLIF(u.email, ''), 'No email on file') AS email,
+  COALESCE(u.phone, 'No phone') AS phone,
+  COALESCE(u.bio, 'No bio yet') AS bio
+FROM users u;
+```
+
+## `COALESCE` in WHERE [#where]
+
+```sql
+-- Treat NULL as false for boolean columns
+WHERE COALESCE(is_active, false) = true
+
+-- Default sort value
+ORDER BY COALESCE(priority, 999)
+```
+
+The next lesson covers updating data: [Updating Data](./m19-3).

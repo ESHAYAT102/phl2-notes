@@ -1,8 +1,106 @@
 ---
-title: "GROUP by with HAVING"
-description: "Lesson 19.6: GROUP by with HAVING."
+title: "GROUP BY with HAVING"
+description: "Lesson 19.6: GROUP BY with HAVING."
 ---
 
-WHERE filters input rows before grouping. HAVING filters groups after aggregate results are calculated, so the two clauses operate at different stages of the query.
+`WHERE` filters input rows before grouping. `HAVING` filters groups after aggregate results are calculated, so the two clauses operate at different stages of the query.
 
-`having` is like `which` for `group by`, it lets us use conditions.
+## The Difference [#difference]
+
+| Clause | Stage | Can Use Aggregates |
+| --- | --- | --- |
+| `WHERE` | Before grouping | No |
+| `HAVING` | After grouping | Yes |
+
+```sql
+-- WHERE: filter input rows
+SELECT role, COUNT(*) FROM users WHERE is_active = true GROUP BY role;
+
+-- HAVING: filter groups
+SELECT role, COUNT(*) FROM users GROUP BY role HAVING COUNT(*) > 10;
+```
+
+## Practical Example [#example]
+
+**Requirement:** "Find roles that have more than 10 active users."
+
+```sql
+SELECT role, COUNT(*) AS active_count
+FROM users
+WHERE is_active = true        -- Step 1: keep only active users
+GROUP BY role                 -- Step 2: group by role
+HAVING COUNT(*) > 10;         -- Step 3: keep groups with >10 rows
+```
+
+Execution order:
+1. `FROM users` — source rows
+2. `WHERE is_active = true` — filter rows
+3. `GROUP BY role` — form groups
+4. `COUNT(*)` — compute aggregate per group
+5. `HAVING COUNT(*) > 10` — filter groups
+6. `SELECT role, COUNT(*)` — produce output
+
+## `HAVING` Without `GROUP BY` [#no-group]
+
+```sql
+-- Whole table as one group
+SELECT COUNT(*) FROM users HAVING COUNT(*) > 1000;
+-- Returns count if > 1000, else empty result
+```
+
+* Treats entire table as a single group.
+* Useful for threshold checks.
+
+## Multiple Conditions in HAVING [#multiple]
+
+```sql
+SELECT role, COUNT(*) AS cnt, AVG(age)::NUMERIC(10,2) AS avg_age
+FROM users
+WHERE is_active = true
+GROUP BY role
+HAVING COUNT(*) > 5
+   AND AVG(age) > 25;
+```
+
+* Multiple aggregate conditions combined with `AND`/`OR`.
+
+## `HAVING` vs `WHERE` on Same Column [#same-column]
+
+```sql
+-- WHERE: filters individual rows
+WHERE age > 18
+
+-- HAVING: filters groups based on aggregate
+HAVING AVG(age) > 25
+```
+
+Both can reference the same column at different stages.
+
+## Common Mistake: `HAVING` Without Aggregate [#mistake]
+
+```sql
+-- Works but pointless — same as WHERE
+SELECT role, COUNT(*) FROM users GROUP BY role HAVING role = 'admin';
+-- Better:
+SELECT role, COUNT(*) FROM users WHERE role = 'admin' GROUP BY role;
+```
+
+* If the condition doesn't use an aggregate, it belongs in `WHERE`.
+
+## Complex Example [#complex]
+
+**Requirement:** "Find months where more than 5 users registered, and the average age of those users is over 30."
+
+```sql
+SELECT DATE_TRUNC('month', created_at) AS month,
+       COUNT(*) AS registrations,
+       AVG(age)::NUMERIC(10,2) AS avg_age
+FROM users
+WHERE is_active = true
+GROUP BY DATE_TRUNC('month', created_at)
+HAVING COUNT(*) > 5
+   AND AVG(age) > 30
+ORDER BY month;
+```
+
+The next lesson covers foreign keys: [Foreign Key Explained](./m19-7).

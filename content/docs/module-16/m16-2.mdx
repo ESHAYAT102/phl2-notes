@@ -5,6 +5,69 @@ description: "Lesson 16.2: Normalization and Functional Dependency."
 
 A functional dependency states that one set of attributes determines another. Use those dependencies to reason about table structure rather than splitting tables only because they contain many columns.
 
-#### What is functional dependency? [#what-is-functional-dependency]
+## Functional Dependency [#functional-dependency]
 
-Functional dependency in simple terms mean that the value of one attribute (or set of attributes) uniquely determines the value of another attribute(s) in a table.
+**Definition:** In a relation `R`, attribute set `Y` is **functionally dependent** on attribute set `X` (written `X → Y`) if, for every valid instance of `R`, any two tuples that agree on `X` also agree on `Y`.
+
+**Intuition:** "If you know `X`, you know `Y`."
+
+### Examples [#examples]
+
+| Relation | Dependency | Meaning |
+| --- | --- | --- |
+| `students(id, name, email)` | `id → name, email` | ID determines name and email |
+| `courses(id, name, credits)` | `id → name, credits` | ID determines course details |
+| `enrollments(student_id, course_id, grade)` | `student_id, course_id → grade` | Pair determines grade |
+
+You can observe dependencies directly in SQL — a true dependency never produces two different values for the same determinant:
+
+```sql
+-- Returns 0 rows if (student_id, course_id) → grade holds
+SELECT student_id, course_id, COUNT(DISTINCT grade)
+FROM enrollments
+GROUP BY student_id, course_id
+HAVING COUNT(DISTINCT grade) > 1;
+
+-- Returns rows if id → name is violated (should never happen)
+SELECT id, COUNT(DISTINCT name)
+FROM students
+GROUP BY id
+HAVING COUNT(DISTINCT name) > 1;
+```
+
+### Notation [#notation]
+
+* `A → B` — A functionally determines B.
+* `A → B, C` — shorthand for `A → B` and `A → C`.
+* `A, B → C` — composite determinant (both A and B together determine C).
+
+## Keys and Dependencies [#keys-deps]
+
+| Concept | Definition |
+| --- | --- |
+| **Super key** | Attribute set `K` where `K → all other attributes` |
+| **Candidate key** | Minimal super key (no proper subset is a super key) |
+| **Primary key** | Chosen candidate key |
+| **Partial dependency** | Non-key attribute depends on **part** of a composite PK |
+| **Transitive dependency** | Non-key attribute depends on **another non-key attribute** |
+
+## Why FDs Matter [#why-matter]
+
+Normalization is the process of decomposing a relation based on its functional dependencies to eliminate redundancy and anomalies. Each normal form targets a specific kind of problematic dependency:
+
+| Normal Form | Eliminates |
+| --- | --- |
+| **1NF** | Non-atomic values (repeating groups, arrays in columns) |
+| **2NF** | Partial dependencies (on part of composite PK) |
+| **3NF** | Transitive dependencies (non-key → non-key) |
+| **BCNF** | Any dependency where determinant is not a candidate key |
+
+## Finding FDs [#finding-fds]
+
+1. **List all attributes.**
+2. **For each attribute set, ask:** "If I know these values, is there exactly one possible value for the other attributes?"
+3. **Document** as `X → Y`.
+4. **Identify candidate keys** — minimal sets that determine all attributes.
+4. **Check each non-key attribute:** what does it depend on?
+
+The next lesson walks through the normal forms: [1NF, 2NF, and 3NF Explained](./m16-3).

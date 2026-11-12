@@ -3,22 +3,88 @@ title: "Reading Files with the fs Module"
 description: "Lesson 10.1: Reading Files with the fs Module."
 ---
 
-`process.version` returns the current node version on the device.
-`process.platform` returns the OS.
+Node.js provides the `fs` (file system) module for reading, writing, and manipulating files. This lesson covers asynchronous and synchronous file reading.
 
-## Reading file with `fs` (`readFile`) [#reading-file-with-fs-readfile]
+## Module Basics [#module-basics]
 
-`require` or `import` `fs`. Use the `readFile` method on the `fs` module. The `readFile` module mainly takes three parameters:
+```js
+import fs from "fs/promises"; // Promise-based API (recommended)
+import fsSync from "fs";       // Callback/sync API
+```
 
-* directory to the file you want `fs` to read
-* the encoding of the data (e.g. `utf-8`)
-* a returned error if the reading fails.
+`fs/promises` returns promises — use with `await` in `async` functions. The legacy `fs` uses callbacks or sync methods.
 
-## Reading file synchronously with `fs` (`readFileSync`) [#reading-file-synchronously-with-fs-readfilesync]
+## Asynchronous Reading with `readFile` [#async-readfile]
 
-`require` or `import` `fs`. Use the `readFileSync` method on the `fs` module. The `readFileSync` module mainly takes two parameters:
+```js title="read-file-async.js"
+import fs from "fs/promises";
 
-* directory to the file you want `fs` to read
-* the encoding of the data (e.g. `utf-8`)
+async function readConfig() {
+  try {
+    const content = await fs.readFile("./config.json", "utf-8");
+    const config = JSON.parse(content);
+    console.log(config);
+  } catch (err) {
+    if (err.code === "ENOENT") {
+      console.error("File not found");
+    } else {
+      console.error("Read failed:", err.message);
+    }
+  }
+}
 
-It's recommended to use the `fs` module in a try/catch block.
+readConfig();
+```
+
+* **First argument:** file path (relative to process.cwd() or absolute).
+* **Second argument:** encoding (`"utf-8"`, `"utf8"`, `"ascii"`, `"base64"`, etc.). Without it, returns a `Buffer`.
+* **Returns:** Promise resolving to string (with encoding) or `Buffer`.
+* **Errors:** `ENOENT` (not found), `EACCES` (permission), `EISDIR` (is a directory).
+
+## Synchronous Reading with `readFileSync` [#sync-readfilesync]
+
+```js title="read-file-sync.js"
+import fs from "fs";
+
+function readConfigSync() {
+  try {
+    const content = fs.readFileSync("./config.json", "utf-8");
+    return JSON.parse(content);
+  } catch (err) {
+    if (err.code === "ENOENT") throw new Error("Config file missing");
+    throw err;
+  }
+}
+
+const config = readConfigSync(); // blocks until done
+```
+
+* **Blocks the event loop** — use only at startup or in CLI tools, not in server request handlers.
+* **Same arguments and errors** as async version.
+* **No `await`** — returns value directly.
+
+## When to Use Which [#when-which]
+
+| Situation | Use |
+| --- | --- |
+| Server request handler | `fs/promises` + `await` |
+| CLI script, startup config | `readFileSync` (simpler) |
+| Multiple files in parallel | `Promise.all([fs.readFile(a), fs.readFile(b)])` |
+| Large files (stream) | `fs.createReadStream` (Lesson 10.2) |
+
+## Error Handling Pattern [#error-handling]
+
+```js
+async function safeRead(path) {
+  try {
+    return await fs.readFile(path, "utf-8");
+  } catch (err) {
+    if (err.code === "ENOENT") return null; // treat missing as null
+    throw err; // re-throw other errors
+  }
+}
+```
+
+Check `err.code` for specific conditions rather than catching all errors generically.
+
+The next lesson covers writing files: [Writing Files with the fs Module](../module-10/m10-2).

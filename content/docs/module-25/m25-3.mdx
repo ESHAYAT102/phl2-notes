@@ -5,4 +5,159 @@ description: "Lesson 25.3: Fetching All Posts from the Database."
 
 Retrieve the post collection through the service layer. Decide which records and fields the response should expose, then pass the query result back through the controller.
 
-Created a get route to fetch all the available posts.
+## The Public List Endpoint [#public-endpoint]
+
+`GET /api/posts` returns a paginated, filterable list. No authentication is required — published posts are public. The service builds the query from optional parameters.
+
+## Controller [#controller]
+
+```ts title="./src/modules/post/post.controller.ts"
+import { Request, Response, NextFunction } from "express";
+import { postService } from "./post.service";
+
+const getAllPosts = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { search, tags, isFeatured, status, authorId, page, limit } = req.query;
+
+    const result = await postService.getAllPosts({
+      search: search as string | undefined,
+      tags: tags ? (tags as string).split(",") : [],
+      isFeatured: isFeatured === "true" ? true : isFeatured === "false" ? false : undefined,
+      status: status as "DRAFT" | "PUBLISHED" | "ARCHIVED" | undefined,
+      authorId: authorId as string | undefined,
+      page: page ? Math.max(1, Number(page)) : 1,
+      limit: limit ? Math.min(50, Math.max(1, Number(limit))) : 10,
+    });
+
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const PostController = { getAllPosts, /* createPost from Part 1 */ };
+```
+
+Parsing notes:
+
+* `tags` arrives as a comma-separated string (`"typescript,prisma"`); split into an array.
+* `isFeatured` is a string; only `"true"` or `"false"` become booleans; anything else (including absent) becomes `undefined` → no filter.
+* `page` and `limit` are clamped to sensible bounds (1+, max 50) to prevent runaway queries.
+
+## Service [#service]
+
+```ts title="./src/modules/post/post.service.ts"
+import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
+
+type GetAllPostsParams = {
+  search?: string;
+  tags: string[];
+  isFeatured?: boolean;
+  status?: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  authorId?: string;
+  page: number;
+  limit: number;
+};
+
+const getAllPosts = async (params: GetAllPostsParams) => {
+  const { search, tags, isFeatured, status, authorId, page, limit } = params;
+
+  const where: Prisma.PostWhereInput = {};
+
+  if (search) {
+    where.OR = [
+      { title: { contains: search, mode: "insensitive" } },
+      { content: { contains: search, mode: "insensitive" } },
+    ];
+  }
+
+  if (tags.length > 0) {
+    where.tags = { hasEvery: tags };
+  }
+
+  if (typeof isFeatured === "boolean") {
+    where.isFeatured = isFeatured;
+  }
+
+  if (status) {
+    where.status = status;
+  }
+
+  if (authorId) {
+    where.authorId = authorId;
+  }
+
+  const [posts, total] = await Promise.all([
+    prisma.post.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+      select: {
+        id: true,
+        title: true,
+        content: true,
+        tags: true,
+        isFeatured: true,
+        status: true,
+        authorId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.post.count({ where }),
+  ]);
+
+  return {
+    posts,
+    pagination: {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+    },
+  };
+};
+
+export const postService = { getAllPosts, /* createPost */ };
+```
+
+The `where` object is built conditionally — each filter only applies when the caller provides it. This is the "composable filter" pattern; the next lessons expand it with OR conditions and boolean edge cases.
+
+## Pagination Math [#pagination-math]
+
+```
+page 1, limit 10  → skip 0, take 10
+page 2, limit 10  → skip 10, take 10
+page N, limit L   → skip (N-1)*L, take L
+```
+
+`skip` and `take` are Prisma's offset/limit. The `totalPages` returned to the client is `ceil(total / limit)`. Clients use `page`, `limit`, `total`, `totalPages` to build "Previous/Next" and page-number UI.
+
+## Testing the List [#testing]
+
+```bash title="terminal"
+# First page, default limit
+curl "http://localhost:3000/api/posts"
+
+# Search
+curl "http://localhost:3000/api/posts?search=typescript"
+
+# Filter by tags (match all)
+curl "http://localhost:3000/api/posts?tags=typescript,prisma"
+
+# Filter by boolean (only featured)
+curl "http://localhost:3000/api/posts?isFeatured=true"
+
+# Filter by status (published only)
+curl "http://localhost:3000/api/posts?status=PUBLISHED"
+
+# Pagination
+curl "http://localhost:3000/api/posts?page=2&limit=5"
+
+# Combined
+curl "http://localhost:3000/api/posts?search=hello&tags=web&isFeatured=false&page=1&limit=20"
+```
+
+Each parameter is optional; omitting it removes that constraint. The service layer makes this explicit — the controller only parses and forwards. Advanced search (OR across fields, tag arrays) continues in [Searching Posts by Title](./m25-4).

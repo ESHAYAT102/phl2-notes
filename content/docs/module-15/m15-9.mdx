@@ -5,11 +5,152 @@ description: "Lesson 15.9: Database Design Process — Step-By-Step."
 
 Begin database design with the operations the application needs to support. Identify the entities, their attributes and identifiers, and the relationships between them before choosing table structures.
 
-SDLC (Software Development Life Cycle)
+## The Design Flow [#design-flow]
 
-* Planning
-* Analysis
-* System Design
-* Bulding
-* Testing
-* Deployment
+```
+Requirements
+    │
+    ▼
+Entities & Attributes
+    │
+    ▼
+Relationships & Cardinalities
+    │
+    ▼
+ER Diagram
+    │
+    ▼
+Logical Schema (Normalized)
+    │
+    ▼
+Physical Schema (Indexes, Types, Constraints)
+    │
+    ▼
+DDL (CREATE TABLE...)
+```
+
+Skipping steps leads to redesigns later.
+
+## Step 1: List Operations [#step1]
+
+From requirements, write every operation the app performs:
+
+* "User registers with email/password"
+* "User creates a post with title, content, tags"
+* "User comments on a post"
+* "Admin approves/rejects comments"
+* "Reader searches posts by tag"
+* "Author edits their post"
+
+Each operation implies entities and attributes.
+
+## Step 2: Identify Entities [#step2]
+
+Extract nouns from operations:
+
+| Entity | Candidate Attributes |
+| --- | --- |
+| **User** | id, email, name, password_hash, role, created_at |
+| **Post** | id, title, content, tags[], status, author_id, created_at |
+| **Comment** | id, content, post_id, author_id, parent_id?, status, created_at |
+
+For each attribute, decide:
+* **Data type** (UUID, VARCHAR, TEXT, TIMESTAMPTZ, BOOLEAN, etc.)
+* **Constraints** (NOT NULL, UNIQUE, DEFAULT, CHECK)
+* **Identifier** (which attribute(s) uniquely identify the entity)
+
+## Step 3: Determine Relationships [#step3]
+
+| Relationship | Cardinality | Foreign Key Location |
+| --- | --- | --- |
+| User → Post | 1 : N | `posts.author_id → users.id` |
+| User → Comment | 1 : N | `comments.author_id → users.id` |
+| Post → Comment | 1 : N | `comments.post_id → posts.id` |
+| Comment → Comment (reply) | 1 : N | `comments.parent_id → comments.id` |
+
+* **1:N** (one-to-many) → FK on the "many" side.
+* **N:M** (many-to-many) → junction table with two FKs.
+
+## Step 4: Draw ER Diagram [#step4]
+
+```
+User 1 ──────< Post
+User 1 ──────< Comment
+Post 1 ──────< Comment
+Comment 1 ──< Comment (self-relation)
+```
+
+* Box = entity (table).
+* Line = relationship.
+* Crow's foot = "many" side.
+* `1` = "one" side.
+
+## Step 5: Normalize [#normalize]
+
+Apply normal forms to eliminate redundancy:
+
+* **1NF** — atomic values (no arrays in columns; use junction tables or JSONB if intentional).
+* **2NF** — no partial dependency on composite PK (all non-key attributes depend on whole PK).
+* **3NF** — no transitive dependency (non-key attribute depends only on PK).
+* **BCNF** — every determinant is a candidate key.
+
+For the blog:
+* `users` — PK `id` ✓
+* `posts` — PK `id`, FK `author_id` ✓
+* `comments` — PK `id`, FKs `post_id`, `author_id`, `parent_id` ✓
+* Tags → array in `posts.tags` (denormalized for simplicity) or separate `tags` table + junction (normalized).
+
+## Step 6: Physical Design [#physical]
+
+| Decision | Choice | Reason |
+| --- | --- | --- |
+| **PK type** | `UUID` | Distributed inserts, no sequence contention |
+| **Timestamps** | `TIMESTAMPTZ` | Timezone-aware |
+| **Enums** | `status` as `ENUM` or `CHECK` | Constrained values |
+| **Indexes** | FK columns + query patterns | `author_id`, `post_id`, `status` |
+| **Soft delete?** | `deleted_at` column | If audit/recovery needed |
+
+## Step 7: Write DDL [#ddl]
+
+```sql
+-- users
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email VARCHAR(255) NOT NULL UNIQUE,
+  name VARCHAR(100) NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  role VARCHAR(20) NOT NULL DEFAULT 'user' CHECK (role IN ('user','admin')),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- posts
+CREATE TABLE posts (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  title VARCHAR(200) NOT NULL,
+  content TEXT NOT NULL,
+  tags TEXT[] NOT NULL DEFAULT '{}',
+  status VARCHAR(20) NOT NULL DEFAULT 'DRAFT' CHECK (status IN ('DRAFT','PUBLISHED','ARCHIVED')),
+  author_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_posts_author ON posts(author_id);
+CREATE INDEX idx_posts_status ON posts(status);
+
+-- comments
+CREATE TABLE comments (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  content TEXT NOT NULL,
+  status VARCHAR(20) NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED')),
+  post_id UUID NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+  author_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  parent_id UUID REFERENCES comments(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX idx_comments_post ON comments(post_id);
+CREATE INDEX idx_comments_author ON comments(author_id);
+CREATE INDEX idx_comments_parent ON comments(parent_id);
+```
+
+The next lesson covers cardinality and ER diagrams: [Relationship Cardinality and ER Diagrams](./m15-10).

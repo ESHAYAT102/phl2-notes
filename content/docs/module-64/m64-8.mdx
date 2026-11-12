@@ -1,135 +1,124 @@
 ---
-title: "Solving a Problem"
-description: "Lesson 64.8: Solving a Problem."
+title: "Panic and Recover in Go"
+description: "Lesson 64.8: Panic and Recover in Go."
 ---
 
-## Problem [#problem]
+## `panic` [#panic]
 
-Create a program that:
+Stops normal execution, unwinds stack, runs deferred functions.
 
-* Shows a menu with options:
-  * 1. Calculate grade
-  * 2. Check pass/fail status
-  * 3. Exit
-* Use a switch system for menu selection
-* For option 1: Take a score between 1 to 100 and show a text as per their grade
-* For option 2: Use a switch to check if a score is pass or fail
-
-***
-
-## Worked solution [#my-solution]
-
-```go title="main.go"
-package main
-
-import "fmt"
-
-func checkPass(score int) bool {
-	if score >= 40 {
-		return true
-	}
-	return false
-}
-
-func checkGrade(score int) string {
-	switch {
-	case score < 40:
-		return "F"
-	case score < 50:
-		return "E"
-	case score < 60:
-		return "D"
-	case score < 70:
-		return "C"
-	case score < 80:
-		return "B"
-	case score < 90:
-		return "A"
-	case score < 100:
-		return "A+"
-	}
-	return "invalid"
+```go
+func risky() {
+    panic("something broke")
 }
 
 func main() {
-	fmt.Println("1) Calculate Grade")
-	fmt.Println("2) Check pass/fail status")
-	fmt.Println("3) Exit")
-	fmt.Print("Enter your choice: ")
-	var choice int
-	fmt.Scan(&choice)
-	if choice == 1 {
-	}
-	switch choice {
-	case 1:
-		var grade int
-		fmt.Print("Enter grade: ")
-		fmt.Scan(&grade)
-		fmt.Printf("Your grade is: %s\n", checkGrade(grade))
-	case 2:
-		var check int
-		fmt.Print("Enter grade: ")
-		fmt.Scan(&check)
-		if checkPass(check) {
-			fmt.Println("You passed")
-			break
-		}
-		fmt.Println("You failed")
-	case 3:
-		fmt.Println("Exiting...")
-	default:
-		fmt.Println("Invalid input")
-	}
+    risky()
+    fmt.Println("never printed")
 }
 ```
 
-***
+* Unrecoverable errors (programmer bugs, invariants violated).
+* Runs all deferred functions during unwind.
 
-## Alternative implementation [#best-solution]
+## `recover` [#recover]
 
-```go title="main.go"
-package main
+Regains control after panic. Only works in **deferred function**.
 
-import "fmt"
-
-func checkPass(score int) bool {
-	return score >= 40
-}
-
-func checkGrade(score int) string {
-	if score < 0 || score > 99 {
-		return "invalid"
-	}
-	grades := []string{"F", "F", "F", "F", "E", "D", "C", "B", "A", "A+"}
-	return grades[score/10]
+```go
+func safe() {
+    defer func() {
+        if r := recover(); r != nil {
+            fmt.Println("Recovered:", r)
+        }
+    }()
+    panic("oops")
 }
 
 func main() {
-	fmt.Println("1) Calculate Grade")
-	fmt.Println("2) Check pass/fail status")
-	fmt.Println("3) Exit")
-	fmt.Print("Enter your choice: ")
-	var choice int
-	fmt.Scan(&choice)
-	switch choice {
-	case 1:
-		var grade int
-		fmt.Print("Enter grade: ")
-		fmt.Scan(&grade)
-		fmt.Printf("Your grade is: %s\n", checkGrade(grade))
-	case 2:
-		var check int
-		fmt.Print("Enter grade: ")
-		fmt.Scan(&check)
-		if checkPass(check) {
-			fmt.Println("You passed")
-		} else {
-			fmt.Println("You failed")
-		}
-	case 3:
-		fmt.Println("Exiting...")
-	default:
-		fmt.Println("Invalid input")
-	}
+    safe()
+    fmt.Println("Continued")
+}
+// Output: Recovered: oops, Continued
+```
+
+* `recover()` returns panic value, or `nil` if not panicking.
+* Must be called **directly** in deferred function.
+
+## Pattern: Panic Guard [#guard]
+
+```go
+func protect(f func()) {
+    defer func() {
+        if r := recover(); r != nil {
+            log.Printf("Panic: %v", r)
+            // Could send to error tracking service
+        }
+    }()
+    f()
+}
+
+func main() {
+    protect(func() {
+        // risky code
+    })
 }
 ```
+
+## Recover Value [#value]
+
+```go
+defer func() {
+    if r := recover(); r != nil {
+        switch v := r.(type) {
+        case string:
+            fmt.Println("string panic:", v)
+        case error:
+            fmt.Println("error panic:", v)
+        default:
+            fmt.Println("unknown:", v)
+        }
+    }
+}()
+```
+
+* Panic value can be any type.
+* Type assert to handle different cases.
+
+## When to Panic [#when]
+
+| Panic | Don't Panic |
+| --- | --- |
+| Programmer bug (nil deref, index OOB) | Expected errors (file not found) |
+| Invariant violation | Network failures |
+| Unrecoverable state corruption | User input errors |
+| `init()` failure | Business logic errors |
+
+## `recover` Limitations [#limitations]
+
+* Only works in **deferred** function.
+* Must call **directly** (not via helper).
+* Only recovers **current** goroutine's panic.
+
+```go
+// WRONG
+func helper() {
+    recover() // Returns nil (not in deferred func)
+}
+
+// WRONG
+func wrong() {
+    defer helper() // recover() not called directly in deferred func
+}
+```
+
+## Best Practices [#best-practices]
+
+| Do | Don't |
+| --- | --- |
+| Use for truly exceptional situations | Use for normal error handling |
+| Log panic details | Swallow panic silently |
+| Use `protect` wrapper for boundaries | Recover in library code (let caller decide) |
+| Let panic crash program if unrecoverable | Use `recover` for control flow |
+
+The next lesson covers error handling patterns: [Error Handling Patterns in Go](./m64-9).

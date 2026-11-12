@@ -5,6 +5,8 @@ description: "Lesson 13.13: Reviewing the API Implementation."
 
 Review the API by tracing a protected request through routing, authentication, controller, service, and database access. Each layer should have a clear input, output, and failure path.
 
+## The Final Project Structure [#structure]
+
 ```bash title="final tree"
 .
 ├── bun.lock
@@ -12,31 +14,96 @@ Review the API by tracing a protected request through routing, authentication, c
 ├── .gitignore
 ├── package.json
 ├── src
-│   ├── config
-│   │   ├── DB.ts
-│   │   └── index.ts
-│   ├── middleware
-│   │   ├── auth.ts
-│   │   └── logger.ts
-│   ├── modules
-│   │   ├── auth
-│   │   │   ├── auth.controller.ts
-│   │   │   ├── auth.routes.ts
-│   │   │   └── auth.service.ts
-│   │   ├── todo
-│   │   │   ├── todo.controller.ts
-│   │   │   ├── todo.routes.ts
-│   │   │   └── todo.service.ts
-│   │   └── user
-│   │       ├── user.controller.ts
-│   │       ├── user.routes.ts
-│   │       └── user.service.ts
-│   ├── app.ts
-│   ├── server.ts
-│   └── types
-│       └── express
-│           └── index.d.ts
+│   ├── config
+│   │   ├── DB.ts
+│   │   └── index.ts
+│   ├── middleware
+│   │   ├── auth.ts
+│   │   └── logger.ts
+│   ├── modules
+│   │   ├── auth
+│   │   │   ├── auth.controller.ts
+│   │   │   ├── auth.routes.ts
+│   │   │   └── auth.service.ts
+│   │   ├── todo
+│   │   │   ├── todo.controller.ts
+│   │   │   ├── todo.routes.ts
+│   │   │   └── todo.service.ts
+│   │   └── user
+│   │       ├── user.controller.ts
+│   │       ├── user.routes.ts
+│   │       └── user.service.ts
+│   ├── app.ts
+│   ├── server.ts
+│   └── types
+│       └── express
+│           └── index.d.ts
 └── tsconfig.json
 ```
 
 Code can be found <a href="https://github.com/Apollo-Level2-Web-Dev/express_server/tree/modular-demo">here</a>.
+
+## Trace One Request End to End [#trace]
+
+A `GET /todos` request with a session cookie travels through five stops:
+
+```text
+server.ts        → starts the HTTP listener
+app.ts           → mounts JSON parsing, logger, routes
+todo.routes.ts   → matches GET /todos, attaches requireAuth
+auth middleware  → reads cookie, loads session, sets req.user
+todo.controller  → validates query params, calls service
+todo.service     → builds the Prisma query, returns rows
+todo.routes      → sends JSON response
+```
+
+Each stop has exactly one job. If a layer both parses the body *and* queries the database, it has two jobs — split it.
+
+## What Each Layer Must Guarantee [#layers]
+
+| Layer | Input | Output | Failure path |
+| --- | --- | --- | --- |
+| Routes | HTTP request | Calls middleware then controller | 404 for unknown path |
+| Middleware | `req` with cookie | `req.user` populated | `401` JSON, never throws |
+| Controller | `req`, `res` | Status + JSON body | `next(err)` for unexpected errors |
+| Service | Plain arguments (ids, filters) | Typed data or error | Throws/returns error — no `res` here |
+| Repository/Prisma | Query arguments | Rows | Propagates the error upward |
+
+The service never touches `req` or `res`. That rule is what lets you call the same service from a script, a test, or a job runner.
+
+## Where Failures Are Handled [#failures]
+
+```ts
+// controller: the only place that knows about HTTP status codes
+export async function getTodos(req: Request, res: Response, next: NextFunction) {
+  try {
+    const todos = await todoService.listForUser(req.user!.id);
+    res.json({ success: true, data: todos });
+  } catch (err) {
+    next(err); // hand off to the error middleware in app.ts
+  }
+}
+```
+
+```ts
+// service: knows nothing about HTTP
+export async function listForUser(userId: string) {
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user) throw new NotFoundError("User not found");
+  return prisma.todo.findMany({ where: { authorId: userId } });
+}
+```
+
+A service error becomes a status code in exactly one place — the controller (or a shared error middleware). If every service call site invents its own status mapping, error handling drifts.
+
+## Review Checklist [#checklist]
+
+- [ ] Every route file only wires paths to middleware + controller.
+- [ ] Every controller parses `req` and writes `res`; nothing else does.
+- [ ] Every service takes plain arguments and returns plain data.
+- [ ] Auth failures return `401`, authorization failures return `403`, missing records return `404`.
+- [ ] Unexpected errors reach one error-handling middleware via `next(err)`.
+- [ ] `.env` holds secrets; nothing sensitive is committed.
+- [ ] `types/express/index.d.ts` augments `Express.Request` so `req.user` is typed.
+
+If a request can reach Prisma without passing through auth, the trace above is broken — fix the route chain before adding features.

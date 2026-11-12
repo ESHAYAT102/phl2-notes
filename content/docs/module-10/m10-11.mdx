@@ -5,11 +5,39 @@ description: "Lesson 10.11: Module Summary."
 
 Review the following concepts:
 
-* reading files with `fs`
-* writing files with `fs`
-* appending into files with `fs`
-* deleting files with `fs`
-* joining path with `path`
-* using `path` & `fs` together to build a CLI tool
-* basics of the `os` module for logging and monitoring
-* hashing, encryption, and decryption with `crypto`
+* Reading files with `fs/promises` (`readFile`) and `fs` (`readFileSync`).
+* Writing files with `writeFile` / `writeFileSync` and appending with `appendFile`.
+* Deleting files with `unlink` / `unlinkSync`.
+* Joining and resolving paths with `path.join`, `path.resolve`, `path.dirname`.
+* Building a CLI tool combining `path` and `fs`.
+* Using the `os` module for hostname, CPUs, memory, and platform info.
+* Hashing with `crypto.createHash` (sha256, sha512) — integrity, not passwords.
+* HMAC for authenticated integrity.
+* Configuration with `dotenv` — required vs optional, validation at startup.
+
+## Key Takeaways [#key-takeaways]
+
+| Concept | Rule |
+| --- | --- |
+| **Async vs Sync** | Use `fs/promises` in servers; `Sync` only at startup/CLI. |
+| **Paths** | Always `path.join` / `path.resolve` — never string concatenation. |
+| **Encoding** | Specify `"utf-8"` to get strings; otherwise you get `Buffer`. |
+| **Errors** | Check `err.code` (`ENOENT`, `EACCES`, `EISDIR`) for specific handling. |
+| **Secrets** | Never in `.env` committed to git; inject in CI/CD. |
+| **Passwords** | Never `crypto.createHash` — use bcrypt/argon2/scrypt. |
+
+## Task [#task]
+
+Create a small CLI tool that:
+1. Reads a JSON file path from `process.argv[2]`.
+2. Validates the file exists and is valid JSON.
+3. Computes a SHA-256 hash of the file content.
+4. Writes the hash to a `.hash` file next to the original.
+
+Example:
+```bash
+bun run hash-file.js ./data.json
+# Creates ./data.json.hash containing the hex digest
+```
+
+The next module introduces HTTP servers and routing: [Module 11: API Routes and Routing](../module-11/m11-0).

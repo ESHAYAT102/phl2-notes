@@ -3,8 +3,110 @@ title: "LIKE vs ILIKE"
 description: "Lesson 18.7: LIKE vs ILIKE."
 ---
 
-LIKE is used for selecting values with the similar characteristics.
+`LIKE` and `ILIKE` perform pattern matching on strings. `LIKE` is case-sensitive; `ILIKE` is case-insensitive (PostgreSQL extension).
 
-* `%` - there might be any characters
-* Any character - the values with the specific character(s)
-* `_` - has the fixed number of characters as the underscores (giving 5 underscores mean there are 5 characters in the value)
+## Wildcards [#wildcards]
+
+| Wildcard | Matches |
+| --- | --- |
+| `%` | Zero or more characters |
+| `_` | Exactly one character |
+
+## `LIKE` — Case-Sensitive [#like]
+
+```sql
+WHERE email LIKE '%@example.com'      -- ends with @example.com
+WHERE name LIKE 'Ada%'                -- starts with Ada
+WHERE code LIKE 'US_%'                -- starts with US_, then anything
+WHERE bio LIKE '%developer%'          -- contains 'developer'
+WHERE phone LIKE '___-___-____'       -- exactly 12 chars with hyphens
+```
+
+* Case-sensitive: `'Ada%' ≠ 'ada%'`.
+* Use `ILIKE` for case-insensitive matching.
+
+## `ILIKE` — Case-Insensitive [#ilike]
+
+```sql
+WHERE name ILIKE 'ada%'    -- matches Ada, ada, ADA, AdA...
+WHERE email ILIKE '%@EXAMPLE.COM'
+WHERE bio ILIKE '%developer%'
+```
+
+* PostgreSQL-specific (not standard SQL).
+* Equivalent to `LOWER(col) LIKE LOWER(pattern)` but more readable.
+
+## Escaping Wildcards [#escaping]
+
+To match literal `%` or `_`:
+
+```sql
+WHERE bio LIKE '%100\%%' ESCAPE '\'   -- contains '100%'
+WHERE code LIKE 'A\_B' ESCAPE '\'     -- contains 'A_B'
+```
+
+* Choose an escape character not in your pattern (`\`, `!`, `#`, etc.).
+
+## `SIMILAR TO` — Regex-Like [#similar-to]
+
+```sql
+WHERE phone SIMILAR TO '\d{3}-\d{3}-\d{4}'  -- 123-456-7890
+WHERE code SIMILAR TO '[A-Z]{2}-\d{4}'      -- US-1234
+```
+
+* PostgreSQL-specific; uses POSIX regex syntax.
+* Slower than `LIKE`; use only when pattern complexity requires it.
+
+## `~` / `~*` — POSIX Regex [#regex]
+
+```sql
+WHERE bio ~ 'developer|engineer'        -- contains 'developer' OR 'engineer'
+WHERE email ~* '^[^@]+@[^@]+\.[^@]+$'   -- basic email regex (case-insensitive)
+WHERE code ~ '^[A-Z]{2}-\d{4}$'         -- US-1234 format
+```
+
+| Operator | Case | Syntax |
+| --- | --- | --- |
+| `~` | Sensitive | `col ~ 'pattern'` |
+| `~*` | Insensitive | `col ~* 'pattern'` |
+| `!~` | Sensitive, negated | `col !~ 'pattern'` |
+| `!~*` | Insensitive, negated | `col !~* 'pattern'` |
+
+* Full POSIX regex power (groups, quantifiers, alternation, anchors).
+* Slower than `LIKE`/`ILIKE`; use only when needed.
+
+## Performance [#performance]
+
+| Operator | Index Support | Speed |
+| --- | --- | --- |
+| `=` / `IN` / `IS NULL` | B-tree, Hash | Fastest |
+| `LIKE 'prefix%'` | B-tree (prefix) | Fast |
+| `LIKE '%suffix'` | None (seq scan) | Slow |
+| `ILIKE` | None (or trigram GIN) | Slow |
+| `~` / `~*` | None (or trigram GIN) | Slowest |
+
+### Optimizing Pattern Searches [#optimizing]
+
+| Pattern | Index Type | Example |
+| --- | --- | --- |
+| `col LIKE 'prefix%'` | B-tree | `WHERE email LIKE 'ada%'` |
+| `col LIKE '%suffix'` | Reverse B-tree (on `reverse(col)`) | `WHERE reverse(email) LIKE reverse('%@ex.com')` |
+| `col LIKE '%middle%'` | `pg_trgm` GIN | `CREATE EXTENSION pg_trgm; CREATE INDEX ON users USING GIN (email gin_trgm_ops);` |
+| `col ~ 'pattern'` | `pg_trgm` GIN | Same as above |
+
+* `pg_trgm` (trigram) extension enables index-supported `LIKE`/`ILIKE`/`~` with leading wildcards.
+
+## Quick Reference [#quick-ref]
+
+| Need | Operator | Case |
+| --- | --- | --- |
+| Exact match | `=` | Sensitive |
+| Prefix | `LIKE 'prefix%'` | Sensitive |
+| Prefix (insensitive) | `ILIKE 'prefix%'` | Insensitive |
+| Contains | `LIKE '%mid%'` | Sensitive |
+| Contains (insensitive) | `ILIKE '%mid%'` | Insensitive |
+| Regex | `~` | Sensitive |
+| Regex (insensitive) | `~*` | Insensitive |
+| Email-ish | `~* '^[^@]+@[^@]+\.[^@]+$'` | Insensitive |
+
+The next lesson covers `NOT` and scalar functions: [NOT and Scalar Functions](./m18-8).

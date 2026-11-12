@@ -3,39 +3,66 @@ title: "String Enums"
 description: "Lesson 68.9: String Enums."
 ---
 
-Use string constants when named values need readable text representations:
+Use string constants when named values need readable text representations.
+
+## String Enum Pattern [#pattern]
 
 ```go
 package main
 
 import "fmt"
 
-type Weekdays string
+type Weekday string
 
 const (
-	Saturday Weekdays = "sat"
-	Sunday = "sun"
-	Monday = "mon"
-	Tuesday = "tue"
-	Wednesday = "wed"
-	Thursday = "thu"
-	Friday = "fri"
+    Saturday Weekday = "sat"
+    Sunday   Weekday = "sun"
+    Monday   Weekday = "mon"
+    Tuesday  Weekday = "tue"
+    Wednesday Weekday = "wed"
+    Thursday Weekday = "thu"
+    Friday   Weekday = "fri"
 )
 
-func getWorkdayStatus(day Weekdays) string {
-	switch day {
-	case Saturday, Sunday, Tuesday, Wednesday, Thursday:
-		return "Work day"
-	case Monday:
-		return "Off day"
-	case Friday:
-		return "The Weeknd"
-	default:
-		return "Invalid day"
-	}
+func getWorkdayStatus(day Weekday) string {
+    switch day {
+    case Saturday, Sunday, Tuesday, Wednesday, Thursday:
+        return "Work day"
+    case Monday:
+        return "Off day"
+    case Friday:
+        return "The Weeknd"
+    default:
+        return "Invalid day"
+    }
 }
 
 func main() {
-	fmt.Println(getWorkdayStatus(Friday))
+    fmt.Println(getWorkdayStatus(Friday))
 }
 ```
+
+## Benefits [#benefits]
+
+| Aspect | `const` String | `iota` Numeric |
+| :--- | :--- | :--- |
+| JSON serialization | `"sat"` | `0` |
+| Log readability | `"sat"` | `0` |
+| Debugging | Clear | Opaque |
+| Type safety | `Weekday` type | `int` type |
+
+## Usage in Switch [#switch]
+
+```go
+func status(d Weekday) string {
+    switch d {
+    case Saturday, Sunday:
+        return "weekend"
+    case Monday, Tuesday, Wednesday, Thursday, Friday:
+        return "weekday"
+    }
+}
+```
+
+* Type-safe: only `Weekday` values accepted.
+* Self-documenting in logs/JSON.

@@ -3,34 +3,96 @@ title: "Understanding Big O Notation"
 description: "Lesson 1.5: Understanding Big O Notation."
 ---
 
-import { ImageZoom } from 'fumadocs-ui/components/image-zoom';
+Big O notation describes how an algorithm's resource use grows as its input size grows. It abstracts away constants and hardware so you can compare algorithms on their scaling behavior.
 
-# Big O Notation
+## What Big O Measures [#what-it-measures]
 
-Big O notation describes how an algorithm's resource use grows as its input
-size grows. It is commonly used for:
+| Measure | Question |
+| --- | --- |
+| **Time complexity** | How does the number of elementary operations grow with `n`? |
+| **Space complexity** | How does *additional* memory (beyond the input) grow with `n`? |
 
-- **Time complexity:** How the number of operations grows
-- **Space complexity:** How additional memory use grows
+`n` is the input size — array length, string length, number of graph nodes, etc.
 
-Common complexity classes include:
+## Common Complexity Classes [#complexity-classes]
 
-- O(n)
-- O(n²)
-- O(log n)
-- O(n log n)
-- O(1)
+| Class | Name | Typical example | Growth intuition |
+| --- | --- | --- | --- |
+| `O(1)` | Constant | Array index access, `Map.get`, `push`/`pop` | Work is the same regardless of input size. |
+| `O(log n)` | Logarithmic | Binary search, balanced tree lookup | Doubling input adds *one* step. |
+| `O(n)` | Linear | Array scan, `map`/`filter`/`find`, `Set` construction | Work grows in direct proportion. |
+| `O(n log n)` | Linearithmic | Merge sort, quicksort (avg), `Array.sort` | Slightly super-linear; efficient sorting. |
+| `O(n²)` | Quadratic | Nested loops over same data, selection sort | Doubling input *quadruples* work. |
+| `O(2ⁿ)` | Exponential | Naive recursive Fibonacci, subset generation | Impractical beyond tiny `n`. |
 
-## Basic complexity classes
+## Visualizing Growth [#visualizing]
 
-- **O(1), constant:** Work does not grow with the input size, such as reading an array element by index.
-- **O(log n), logarithmic:** Work grows slowly because each step discards a fixed fraction of the remaining input, as in binary search.
-- **O(n), linear:** Work grows in direct proportion to the input size, as in scanning an array once.
-- **O(n log n), linearithmic:** Common in efficient comparison-based sorting algorithms.
-- **O(n²), quadratic:** Work grows with the square of the input size, often because of nested loops over the same data.
-
-## Big O visualization
-
-This graph compares their growth rates:
+The graph below compares these classes. Note the logarithmic scale on the y-axis — `O(n²)` explodes while `O(log n)` barely rises.
 
 <ImageZoom src="/big_o_graph.png" alt="A graph comparing common Big O complexity classes" width={1465} height={1098} />
+
+## Rules for Combining [#rules]
+
+| Operation | Rule | Example |
+| --- | --- | --- |
+| **Sequential** | Sum → keep the larger | `O(n) + O(n²) = O(n²)` |
+| **Nested** | Multiply | Loop `O(n)` inside loop `O(n)` → `O(n²)` |
+| **Constant factors** | Drop | `O(2n)` → `O(n)`; `O(100)` → `O(1)` |
+| **Lower-order terms** | Drop | `O(n² + n)` → `O(n²)` |
+
+## Applying to Code [#applying-to-code]
+
+```js
+// O(1) — constant
+function first(arr) { return arr[0]; }
+
+// O(n) — linear scan
+function sum(arr) {
+  let s = 0;
+  for (const v of arr) s += v;
+  return s;
+}
+
+// O(n²) — nested loops
+function allPairs(arr) {
+  const pairs = [];
+  for (const a of arr) {
+    for (const b of arr) {
+      pairs.push([a, b]);
+    }
+  }
+  return pairs;
+}
+
+// O(n log n) — typical efficient sort
+function sorted(arr) {
+  return [...arr].sort((a, b) => a - b);
+}
+```
+
+## Best / Average / Worst Case [#cases]
+
+* **Worst case** — Upper bound; what Big O usually means.
+* **Average case** — Expected work for random input (e.g., quicksort `O(n log n)` avg, `O(n²)` worst).
+* **Best case** — Minimum work (e.g., linear search finds target at index 0 → `O(1)`).
+
+Unless specified, **Big O means worst-case**. For real systems, average case often matters more, but worst case is the safe bound.
+
+## Space Complexity [#space]
+
+Space complexity counts **extra** memory beyond the input:
+
+```js
+// O(1) extra space — only a few variables
+function sum(arr) { let s = 0; for (const v of arr) s += v; return s; }
+
+// O(n) extra space — builds a new array
+function doubled(arr) { return arr.map(v => v * 2); }
+
+// O(n) extra space — recursion depth (call stack)
+function factorial(n) { return n <= 1 ? 1 : n * factorial(n - 1); }
+```
+
+Tail-call optimization (not guaranteed in JS) can make recursion `O(1)` space.
+
+The next lesson compares time complexities with concrete array methods: [Comparing Time Complexities](./m1-6).

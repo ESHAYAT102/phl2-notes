@@ -3,19 +3,96 @@ title: "Primary, Alternate, Simple and Composite Keys"
 description: "Lesson 15.7: Primary, Alternate, Simple and Composite Keys."
 ---
 
-#### What is a primary key? [#what-is-a-primary-key]
+From the candidate keys, one is chosen as the primary key for the table. The others become alternate keys. Keys are also classified by whether they consist of one attribute (simple) or multiple (composite).
 
-From the candidate keys, one key is chosen as the primary key for the table. The primary key is a specific candidate key that is selected as the main identifier for the records in the table.
-Should be unique, not null and stable.
+## Primary Key [#primary-key]
 
-#### What is an alternate key? [#what-is-an-alternate-key]
+> The **primary key** is the candidate key selected as the main identifier for the records in the table.
 
-the keys that are not chosen as the primary key is an alternate key.
+Requirements:
+* **Unique** — no two rows share the same value.
+* **Not null** — every row must have a value.
+* **Stable** — rarely (ideally never) changes.
+* **Minimal** — no proper subset is a super key (by definition of candidate key).
 
-#### What is a composite key? [#what-is-a-composite-key]
+```sql
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email VARCHAR(255) NOT NULL UNIQUE,  -- alternate key
+  ...
+);
+```
 
-A composite key is a candidate key that consists of two or more attributes together to uniquely identify a record in the table.
+* **Surrogate key** — system-generated (UUID, serial, identity). Preferred for PK: stable, no business meaning, fixed size.
+* **Natural key** — business attribute (email, SSN, ISBN). Avoid as PK — can change, may not be unique forever.
 
-#### What is a simple key? [#what-is-a-simple-key]
+## Alternate Key [#alternate-key]
 
-A simple key is a candidate key that consists of only one attribute.
+> The candidate keys that are **not chosen** as the primary key are **alternate keys**.
+
+Enforced with `UNIQUE` constraints:
+
+```sql
+CREATE TABLE users (
+  id UUID PRIMARY KEY,
+  email VARCHAR(255) NOT NULL UNIQUE,   -- alternate key
+  username VARCHAR(50) NOT NULL UNIQUE, -- alternate key
+  ...
+);
+```
+
+* Alternate keys are still **candidate keys** — they uniquely identify rows.
+* Applications may query by alternate key (`WHERE email = ?`), so index them.
+
+## Simple Key [#simple-key]
+
+> A **simple key** is a candidate key consisting of **only one attribute**.
+
+Examples: `id`, `email`, `username`, `isbn`.
+
+* Simpler foreign keys (single column).
+* Smaller indexes.
+* Preferred when a single attribute suffices.
+
+## Composite Key [#composite-key]
+
+> A **composite key** is a candidate key that consists of **two or more attributes** together to uniquely identify a record.
+
+```sql
+CREATE TABLE order_items (
+  order_id UUID NOT NULL,
+  product_id UUID NOT NULL,
+  quantity INT NOT NULL DEFAULT 1,
+  PRIMARY KEY (order_id, product_id)  -- composite PK
+);
+```
+
+* Used when no single attribute is unique (e.g., many-to-many junction tables).
+* Foreign keys referencing a composite key must include **all** columns:
+  ```sql
+  CREATE TABLE order_item_notes (
+    order_id UUID NOT NULL,
+    product_id UUID NOT NULL,
+    note TEXT,
+    FOREIGN KEY (order_id, product_id) REFERENCES order_items (order_id, product_id)
+  );
+  ```
+
+## Comparison Table [#comparison]
+
+| Key Type | Attributes | Example | Use Case |
+| --- | --- | --- | --- |
+| Primary | 1 (simple) or N (composite) | `id`, `(order_id, product_id)` | Main identifier, clustered index |
+| Alternate | 1 or N | `email`, `username` | Secondary lookup, `UNIQUE` constraint |
+| Simple | 1 | `id`, `email` | Simpler FKs, smaller indexes |
+| Composite | ≥2 | `(order_id, product_id)` | Junction tables, natural uniqueness |
+
+## Choosing the Primary Key [#choosing-pk]
+
+| Priority | Preference |
+| --- | --- |
+| 1 | Surrogate (UUID, bigserial) — stable, no business meaning |
+| 2 | Natural simple — if guaranteed unique and immutable (rare) |
+| 3 | Composite — only when no single attribute works (junction tables) |
+
+The next lesson covers foreign keys: [Foreign Keys Explained](./m15-8).

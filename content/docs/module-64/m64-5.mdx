@@ -1,83 +1,127 @@
 ---
-title: "Switch Tagged and Normal"
-description: "Lesson 64.5: Switch Tagged and Normal."
+title: "Select Statement in Go"
+description: "Lesson 64.5: Select Statement in Go."
 ---
 
-If you have a lot of conditions for one thing, you can use `switch` instead of using a lot of `if` and `else if`s.
+`select` waits on multiple channel operations. It's the concurrency primitive for multiplexing.
 
-## Tagged Switch [#tagged-switch]
+## Basic Syntax [#syntax]
 
 ```go
-package main
-
-func main() {
-	day := "fri"
-
-	switch day {
-	case "fri":
-		println("🎉")
-	case "sat":
-		println("🎉")
-	case "sun":
-		println("🥀")
-	case "mon":
-		println("🥀")
-	case "tue":
-		println("🥀")
-	case "wed":
-		println("🥀")
-	case "thu":
-		println("🥀")
-	}
+select {
+case msg := <-ch1:
+    fmt.Println("from ch1:", msg)
+case ch2 <- val:
+    fmt.Println("sent to ch2")
+case <-time.After(time.Second):
+    fmt.Println("timeout")
+default:
+    fmt.Println("no activity")
 }
 ```
 
-## Normal Switch [#normal-switch]
+* Each `case` is a channel send or receive.
+* Chooses randomly among ready cases.
+* `default` — non-blocking; executes if no case ready.
+
+## Blocking Select [#blocking]
 
 ```go
-package main
+select {
+case msg := <-ch:
+    fmt.Println(msg)
+}
+// Blocks until a case is ready
+```
 
-func main() {
-	day := "fri"
+## Non-Blocking with `default` [#default]
 
-	switch {
-	case day == "fri":
-		println("🎉")
-	case day == "sat":
-		println("🎉")
-	case day == "sun":
-		println("🥀")
-	case day == "mon":
-		println("🥀")
-	case day == "tue":
-		println("🥀")
-	case day == "wed":
-		println("🥀")
-	case day == "thu":
-		println("🥀")
-	}
+```go
+select {
+case msg := <-ch:
+    fmt.Println(msg)
+default:
+    fmt.Println("no message ready")
+}
+// Returns immediately
+```
+
+## Timeout Pattern [#timeout]
+
+```go
+select {
+case msg := <-ch:
+    fmt.Println("received:", msg)
+case <-time.After(5 * time.Second):
+    fmt.Println("timeout")
 }
 ```
 
-***
+* `time.After` returns channel that fires once after duration.
+* Common pattern for request timeouts.
 
-Use an expression switch to compare one expression with several case values. Use a switch without an expression for different boolean conditions. A short `if` is often clearer when there are only one or two cases.
-
-The `default` case runs when no other case matches:
+## Multiple Ready Cases [#multiple]
 
 ```go
-package main
+select {
+case <-ch1:
+    fmt.Println("ch1 ready")
+case <-ch2:
+    fmt.Println("ch2 ready")
+}
+// Randomly chooses one if both ready
+```
 
-func main() {
-	day := "fri"
+* Fair selection — no starvation.
+* Not priority-based.
 
-	switch day {
-	case "fri":
-		println("🎉")
-	case "sat":
-		println("🎉")
-	default:
-		println("🥀")
-	}
+## Receiving from Multiple Channels [#multi-receive]
+
+```go
+func merge(ch1, ch2 <-chan int) <-chan int {
+    out := make(chan int)
+    go func() {
+        defer close(out)
+        for {
+            select {
+            case v, ok := <-ch1:
+                if !ok { ch1 = nil; continue }
+                out <- v
+            case v, ok := <-ch2:
+                if !ok { ch2 = nil; continue }
+                out <- v
+            }
+        }
+    }()
+    return out
 }
 ```
+
+* Set channel to `nil` when closed to disable case.
+
+## `select` with `time.Ticker` [#ticker]
+
+```go
+ticker := time.NewTicker(1 * time.Second)
+defer ticker.Stop()
+
+for {
+    select {
+    case <-ticker.C:
+        fmt.Println("tick")
+    case <-done:
+        return
+    }
+}
+```
+
+## `select` vs `switch` [#vs-switch]
+
+| Feature | `select` | `switch` |
+| --- | --- | --- |
+| Cases | Channel ops | Expressions |
+| Blocking | Yes (unless `default`) | No |
+| Multiple ready | Random | First match |
+| `default` | Non-blocking | Fall-through |
+
+The next lesson covers `break` and `continue`: [Break and Continue in Go](./m64-6).

@@ -5,4 +5,113 @@ description: "Lesson 24.3: Fixing Authentication Errors and Implementing Email V
 
 Email verification confirms control of an email address through a separate verification flow. Check the authentication configuration and the verification state before treating registration as a completed verified account.
 
-**Fix:** Use the `Origin` header and pass the frontend port through it while using Postman.
+Two problems show up together at this stage: requests rejected before any of your logic runs, and sign-ups that create accounts nobody proved they own. Both are fixed in configuration, not in route handlers.
+
+## The `403` From Postman: Origin Validation [#origin-validation]
+
+Better Auth checks the `Origin` header on every auth request as protection against cross-site request forgery. A browser sends it automatically; API tools such as Postman and `curl` usually do not. The request is then rejected with a `403` and an error such as `MISSING_OR_NULL_ORIGIN` — before sign-up or sign-in logic ever runs.
+
+**Fix 1 — send the header.** Add a header to the request in Postman:
+
+```text
+Origin: http://localhost:3000
+```
+
+The value must be the exact origin your server reports as its own — scheme, host, and port. That is the value of `BETTER_AUTH_URL` from [24.1](./m24-1).
+
+**Fix 2 — trust additional origins.** When the client runs on a different origin (a frontend on `http://localhost:5173`, a deployed site on `https://notes.example.com`), list each one in `auth.ts`:
+
+```ts title="./src/lib/auth.ts"
+export const auth = betterAuth({
+  // ...database, emailAndPassword
+  trustedOrigins: [
+    "http://localhost:5173", // frontend dev server
+    "https://notes.example.com", // production frontend
+  ],
+});
+```
+
+Origin matching is exact: `http://localhost:5173` does not cover `http://localhost:5174`, and `http://` does not cover `https://`. By default the origin in `BETTER_AUTH_URL` is already trusted; this list adds others. Requests from an origin on neither list stay rejected — that is the CSRF protection working, so do not disable it to make a tool succeed.
+
+## The Other Setup Mistake: Handler Order [#handler-order]
+
+If sign-in requests hang instead of returning an error, the catch-all is mounted after `express.json()`:
+
+```ts title="./src/server.ts"
+// Wrong: the body parser consumes the request stream first.
+app.use(express.json());
+app.all("/api/auth/*", toNodeHandler(auth));
+
+// Right: Better Auth reads its own body.
+app.all("/api/auth/*", toNodeHandler(auth));
+app.use(express.json());
+```
+
+The reasoning and the full server file are in [Mounting the Handler](./m24-1).
+
+## Enabling Email Verification [#enabling-email-verification]
+
+Registration alone proves nothing about the mailbox. Verification works in three configured pieces:
+
+```ts title="./src/lib/auth.ts"
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { PrismaClient } from "@/generated/prisma/client";
+import { sendEmail } from "./email"; // built in Lesson 24.4
+
+const prisma = new PrismaClient();
+
+export const auth = betterAuth({
+  database: prismaAdapter(prisma, {
+    provider: "postgresql",
+  }),
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      void sendEmail({
+        to: user.email,
+        subject: "Verify your email address",
+        text: `Click the link to verify your email: ${url}`,
+      });
+    },
+  },
+});
+```
+
+* `requireEmailVerification: true` — a session is not issued for an unverified account. Sign-in attempts return an error until the address is verified.
+* `sendOnSignUp: true` — Better Auth calls `sendVerificationEmail` automatically after a new account is saved.
+* `sendVerificationEmail` — your function that actually delivers the message. `url` is the complete verification link Better Auth generated; the next lessons build the `sendEmail` transport it uses (nodemailer) and the HTML body.
+
+Note the `void` before `sendEmail`: the docs advise not awaiting delivery inside this callback. If sending throws, the sign-up still succeeds and the error is logged — which is why a failed mailbox does not roll back an account, and why the next lessons include testing the mail path separately.
+
+## What the Client Sees When Blocked [#client-behavior]
+
+Surface the `403` as a message instead of a generic failure:
+
+```ts title="auth-client.ts"
+await authClient.signIn.email(
+  { email: "reader@example.com", password: "password" },
+  {
+    onError: (ctx) => {
+      if (ctx.error.status === 403) {
+        alert("Please verify your email address");
+      } else {
+        alert(ctx.error.message);
+      }
+    },
+  },
+);
+```
+
+## Checking Both Fixes [#checking-both-fixes]
+
+1. Send a sign-up request **with** the `Origin` header — it should succeed and create a row with `emailVerified = false`.
+2. Send a sign-in request for that account — expect the "verify your email" error, not a session.
+3. Repeat step 1 **without** `Origin` — expect the `403` origin rejection. Recognizing this error prevents misdiagnosing it as a session bug later.
+4. If sign-in hangs rather than erroring, re-check the handler order above.
+
+The token, expiry, and mail delivery that complete this flow are covered in [Email Verification — Part 1](./m24-4).

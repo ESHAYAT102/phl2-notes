@@ -3,14 +3,37 @@ title: "Database and Data vs Information"
 description: "Lesson 15.1: Database and Data vs Information."
 ---
 
-#### What is Database? [#what-is-database]
+#### What is a Database? [#what-is-database]
 
-A database is a structured collection of related data, organizing efficient storage, retrieval, and management.
+A database is a structured collection of related data, organized for efficient storage, retrieval, and management. It provides mechanisms for:
 
-#### What is data? [#what-is-data]
+* **Persistence** — data survives process restarts.
+* **Concurrency** — multiple clients read/write without corruption.
+* **Integrity** — constraints prevent invalid states.
+* **Query** — declarative access (SQL) instead of manual iteration.
 
-Data is a fact that can be recorded in a certain form. (e.g. image, text, video)
+#### What is Data? [#what-is-data]
 
-#### What is information? [#what-is-information]
+Data is a raw fact that can be recorded in a certain form — numbers, text, images, video, audio. By itself, data has no context or meaning.
 
-Information is processed and organized data.
+```text
+"25"           — data
+"25°C"         — data with unit
+"Temperature: 25°C at 10:00"  — information (context added)
+```
+
+#### What is Information? [#what-is-information]
+
+Information is data that has been processed, organized, and contextualized so it can be used for decisions.
+
+| Data | Processing | Information |
+| --- | --- | --- |
+| `100, 200, 150` | Sum, average | "Average daily sales: 150" |
+| `user clicks, timestamps` | Session aggregation | "User journey: homepage → product → cart" |
+| `temperature readings` | Trend analysis | "Temperature rising 2°C/hour — alert needed" |
+
+## Why the Distinction Matters [#why-matters]
+
+A database stores **data**. Your application turns it into **information** through queries, joins, and aggregations. The schema design should serve the information needs, not just mirror the raw data shape.
+
+The next lesson covers why file systems fail as databases: [Why File Systems Fail](./m15-2).

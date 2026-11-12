@@ -3,12 +3,121 @@ title: "Functions in TypeScript"
 description: "Lesson 5.7: Functions in TypeScript."
 ---
 
-As usual, the types must be defined:
+TypeScript enforces parameter and return types on functions, catching mismatches at compile time.
+
+## Function Type Syntax [#syntax]
 
 ```ts
-const add = (num1: number, num2: number) => {
+// Named function with explicit types
+function add(num1: number, num2: number): number {
   return num1 + num2;
-};
+}
 
-console.log(add(12, 24));
+// Arrow function with inferred return
+const multiply = (a: number, b: number): number => a * b;
+
+// Arrow function with inferred return type
+const divide = (a: number, b: number) => a / b;
 ```
+
+* Parameter types required (unless inferred from context).
+* Return type can be inferred, but explicit is clearer for public APIs.
+
+## Optional Parameters [#optional-params]
+
+```ts
+function greet(name: string, greeting?: string): string {
+  return `${greeting ?? "Hello"}, ${name}!`;
+}
+
+greet("Ada");              // "Hello, Ada!"
+greet("Ada", "Hi");        // "Hi, Ada!"
+```
+
+* `?` after parameter = optional (defaults to `undefined`).
+* Optional params must come after required ones.
+
+## Default Parameters [#default-params]
+
+```ts
+function greet(name: string, greeting = "Hello"): string {
+  return `${greeting}, ${name}!`;
+}
+
+greet("Ada");           // "Hello, Ada!"
+greet("Ada", "Hi");     // "Hi, Ada!"
+```
+
+* Default value makes parameter optional.
+* Default evaluated at call time.
+
+## Rest Parameters [#rest-params]
+
+```ts
+function sum(...numbers: number[]): number {
+  return numbers.reduce((acc, n) => acc + n, 0);
+}
+
+sum(1, 2, 3);       // 6
+sum(10, 20, 30, 40); // 100
+```
+
+* `...params: Type[]` collects remaining arguments into an array.
+* Must be last parameter.
+
+## Function Type Expressions [#function-types]
+
+```ts
+// Type alias for function signature
+type BinaryOp = (a: number, b: number) => number;
+
+const add: BinaryOp = (a, b) => a + b;
+const multiply: BinaryOp = (a, b) => a * b;
+
+// Array of functions
+const operations: BinaryOp[] = [add, multiply];
+```
+
+* Use for callbacks, higher-order functions, arrays of functions.
+
+## `void` Return Type [#void]
+
+```ts
+function log(message: string): void {
+  console.log(message);
+  // return; // implicit
+}
+```
+
+* `void` = function doesn't return a meaningful value.
+* Different from `never` (which means "never returns").
+
+## `never` Return Type [#never]
+
+```ts
+function fail(message: string): never {
+  throw new Error(message);
+}
+
+function infiniteLoop(): never {
+  while (true) {}
+}
+```
+
+* `never` = function never returns normally (throws or loops forever).
+* Useful for exhaustive checking in switch statements.
+
+## Function Overloads [#overloads]
+
+```ts
+function format(value: string): string;
+function format(value: number): string;
+function format(value: string | number): string {
+  return String(value);
+}
+```
+
+* Multiple signatures for one implementation.
+* TypeScript picks the first matching overload.
+
+The next lesson covers rest and spread operators: [Rest and Spread Operator](./m5-8).

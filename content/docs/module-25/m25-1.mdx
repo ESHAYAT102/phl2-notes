@@ -5,4 +5,85 @@ description: "Lesson 25.1: Understanding CORS (Cross-Origin Resource Sharing)."
 
 CORS controls whether a browser may expose a cross-origin response to page code. It is not authentication: configure allowed origins while keeping the API's identity and permission checks separate.
 
-Explained how `cors` works.
+## The Problem CORS Solves [#the-problem]
+
+A browser loads your frontend from `https://app.example.com`. The page calls `fetch("https://api.example.com/posts")`. Without CORS, the browser **makes the request** but **refuses to let the JavaScript read the response** — the response is opaque. The server still processes it; the browser just enforces the same-origin policy.
+
+CORS is the server opting in: it sends headers that tell the browser "this origin may read the response." The server still decides who is authenticated and what they may do — CORS does not replace auth.
+
+## Required Headers [#headers]
+
+For a request with credentials (cookies, `Authorization` header), the server must return:
+
+| Header | Example | Meaning |
+| --- | --- | --- |
+| `Access-Control-Allow-Origin` | `https://app.example.com` | The *exact* origin allowed. **Not `*` when credentials are used.** |
+| `Access-Control-Allow-Credentials` | `true` | Allows cookies and auth headers to be sent and received. |
+| `Access-Control-Allow-Methods` | `GET,POST,PATCH,DELETE,OPTIONS` | Methods the client may use. |
+| `Access-Control-Allow-Headers` | `Content-Type, Authorization` | Request headers the client may send. |
+
+## Preflight Requests [#preflight]
+
+When a request uses methods or headers not in the "simple" set (e.g., `PATCH`, `Authorization`, `Content-Type: application/json`), the browser sends an `OPTIONS` request first:
+
+```text
+OPTIONS /api/posts HTTP/1.1
+Origin: https://app.example.com
+Access-Control-Request-Method: POST
+Access-Control-Request-Headers: Content-Type, Authorization
+```
+
+The server must respond with the CORS headers above and `200`/`204`. If it does not, the browser cancels the actual request. In Express, handle this with `app.options("*", cors())` before your routes.
+
+## Express `cors` Middleware [#express-cors]
+
+```ts title="./src/server.ts"
+import cors from "cors";
+
+const allowedOrigin = process.env.FRONTEND_ORIGIN ?? "http://localhost:5173";
+
+app.use(cors({
+  origin: allowedOrigin,          // exact origin, not "*"
+  credentials: true,              // allow cookies
+  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+  allowedHeaders: ["Content-Type", "Authorization"],
+}));
+
+app.options("*", cors()); // respond to preflights
+```
+
+* `origin` as a string means "only this exact origin". A function `(origin, callback) => { ... }` can allow multiple origins dynamically.
+* `credentials: true` is required when the frontend sends cookies (Better Auth session cookie).
+* `app.options("*", cors())` must come **before** your routers so preflights are not blocked by 404 or auth middleware.
+
+## Origin vs. Authentication [#origin-vs-auth]
+
+| Layer | Question | Enforced by |
+| --- | --- | --- |
+| **CORS** | "May this origin read the response?" | Browser (via server headers) |
+| **Authentication** | "Who is making this request?" | Better Auth session cookie / token |
+| **Authorization** | "May this user perform this action?" | Your middleware (`requireAuth`, `requireRole`) |
+
+A request from an allowed origin with no session gets `401` from `requireAuth`. A request from a disallowed origin never reaches your code — the browser blocks it. Do not use CORS as an access-control mechanism; it protects the browser user, not your API.
+
+## Testing CORS [#testing]
+
+```bash title="terminal"
+# Preflight
+curl -X OPTIONS http://localhost:3000/api/posts \
+  -H "Origin: http://localhost:5173" \
+  -H "Access-Control-Request-Method: POST" \
+  -H "Access-Control-Request-Headers: Content-Type" \
+  -v
+# Look for: Access-Control-Allow-Origin: http://localhost:5173
+#           Access-Control-Allow-Credentials: true
+
+# Actual request with cookie
+curl -X POST http://localhost:3000/api/posts \
+  -H "Origin: http://localhost:5173" \
+  -H "Content-Type: application/json" \
+  -b cookies.txt \
+  -d '{"title":"CORS test"}'
+```
+
+If the response lacks `Access-Control-Allow-Origin` with the exact requesting origin, the browser will log a CORS error and the response body will be unavailable to JavaScript. The next lesson covers the auth system design that works alongside CORS: [Designing a Better Authentication System](./m25-2).

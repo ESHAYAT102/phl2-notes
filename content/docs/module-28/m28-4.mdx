@@ -5,4 +5,152 @@ description: "Lesson 28.4: Retrieve My Posts (Advanced Filtering and Pagination)
 
 Combine the authenticated-user restriction with optional filters and pagination. Additional search conditions should narrow that user's records rather than replace the ownership condition.
 
-Added filtering and pagination for current user's posts.
+## The Filter Composition Rule [#filter-composition]
+
+Every query on `/mine` starts with `where.authorId = req.user.id`. Optional filters (`search`, `tags`, `status`) are **ANDed** on top — they never replace the ownership condition. A malicious or buggy client cannot drop the author filter by passing a parameter.
+
+## Controller [#controller]
+
+```ts title="./src/modules/post/post.controller.ts"
+const getMyPosts = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user;
+    const page = Math.max(1, Number(req.query.page) || 1);
+    const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+
+    // Parse optional filters — same as public list but authorId is forced
+    const search = typeof req.query.search === "string" && req.query.search.trim()
+      ? req.query.search.trim()
+      : undefined;
+
+    const tags = req.query.tags
+      ? (req.query.tags as string).split(",").map(t => t.trim()).filter(Boolean)
+      : [];
+
+    const status = ["DRAFT", "PUBLISHED", "ARCHIVED"].includes(req.query.status as string)
+      ? (req.query.status as "DRAFT" | "PUBLISHED" | "ARCHIVED")
+      : undefined;
+
+    const isFeatured = req.query.isFeatured === "true"
+      ? true
+      : req.query.isFeatured === "false"
+        ? false
+        : undefined;
+
+    const result = await postService.getPostsByAuthor({
+      authorId: user.id,
+      page,
+      limit,
+      search,
+      tags,
+      status,
+      isFeatured,
+    });
+
+    res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+```
+
+All filters are validated and normalized before reaching the service.
+
+## Service: Composable Filters with Forced Author [#service-filters]
+
+```ts title="./src/modules/post/post.service.ts"
+import { Prisma } from "@prisma/client";
+
+type GetPostsByAuthorParams = {
+  authorId: string;           // REQUIRED — comes from session
+  page: number;
+  limit: number;
+  search?: string;
+  tags: string[];
+  status?: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  isFeatured?: boolean;
+};
+
+const getPostsByAuthor = async (params: GetPostsByAuthorParams) => {
+  const { authorId, page, limit, search, tags, status, isFeatured } = params;
+
+  // Start with the ownership condition — never optional
+  const where: Prisma.PostWhereInput = { authorId };
+
+  // Search across title and content
+  if (search) {
+    where.OR = [
+      { title: { contains: search, mode: "insensitive" } },
+      { content: { contains: search, mode: "insensitive" } },
+    ];
+  }
+
+  // Tags: match ALL provided (hasEvery)
+  if (tags.length > 0) {
+    where.tags = { hasEvery: tags };
+  }
+
+  // Status filter
+  if (status) {
+    where.status = status;
+  }
+
+  // Boolean filter
+  if (typeof isFeatured === "boolean") {
+    where.isFeatured = isFeatured;
+  }
+
+  const [posts, total] = await Promise.all([
+    prisma.post.findMany({
+      where,
+      orderBy: { createdAt: "desc" },
+      skip: (page - 1) * limit,
+      take: limit,
+      select: {
+        id: true,
+        title: true,
+        content: true,
+        tags: true,
+        isFeatured: true,
+        status: true,
+        authorId: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    }),
+    prisma.post.count({ where }),
+  ]);
+
+  return { posts, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } };
+};
+```
+
+The `where` object is built incrementally. `authorId` is always present; every other condition is added only when the caller provides it.
+
+## Why Not Accept `authorId` from Query [#why-not-query-author]
+
+If the endpoint accepted `?authorId=...`, a user could read another user's drafts by guessing IDs. The session is the only trusted source for "who am I". This is the same principle as the comment ownership checks in [Module 27](../module-27/m27-8).
+
+## Testing [#testing]
+
+```bash title="terminal"
+# All my posts
+curl "http://localhost:3000/api/posts/mine" -b cookies.txt
+
+# My drafts only
+curl "http://localhost:3000/api/posts/mine?status=DRAFT" -b cookies.txt
+
+# My posts tagged "typescript"
+curl "http://localhost:3000/api/posts/mine?tags=typescript" -b cookies.txt
+
+# Search my posts for "react"
+curl "http://localhost:3000/api/posts/mine?search=react" -b cookies.txt
+
+# Combined: my featured drafts containing "hello"
+curl "http://localhost:3000/api/posts/mine?search=hello&isFeatured=true&status=DRAFT" -b cookies.txt
+
+# Pagination
+curl "http://localhost:3000/api/posts/mine?page=2&limit=3" -b cookies.txt
+```
+
+The next lesson covers updating user-owned posts: [Update User-Owned Posts](./m28-5).

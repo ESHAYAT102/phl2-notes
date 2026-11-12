@@ -3,21 +3,68 @@ title: "Variadic Arguments"
 description: "Lesson 67.3: Variadic Arguments."
 ---
 
-If you want to pass a slice into a variadic function, you need to do it like this:
+A variadic function accepts a variable number of arguments. Inside the function, they arrive as a slice.
+
+## Syntax [#syntax]
 
 ```go
-package main
-
-import "fmt"
-
-func greet(prefix string, people ...string) {
-	for _, person := range people {
-		fmt.Println(prefix, person)
-	}
-}
-
-func main() {
-	people := []string{"Eshayat Al-Wasiu", "Toha Al Rafiu", "Abdullah Al Jayed"}
-	greet("Welcome", people...) // [!code highlight]
+func greet(prefix string, names ...string) {
+    for _, name := range names {
+        fmt.Println(prefix, name)
+    }
 }
 ```
+
+* `...T` before parameter type = variadic.
+* Inside function, `names` is `[]string`.
+
+## Calling [#calling]
+
+```go
+// Multiple arguments
+greet("Welcome", "Alice", "Bob", "Charlie")
+
+// Pass slice with spread operator
+people := []string{"Alice", "Bob", "Charlie"}
+greet("Welcome", people...) // Spread required!
+```
+
+* Individual args: `greet("Hi", "A", "B")`
+* Slice: `greet("Hi", slice...)`
+
+## Variadic with Other Parameters [#other-params]
+
+```go
+// Variadic must be LAST
+func greet(prefix string, names ...string) { ... }
+
+// NOT allowed:
+// func greet(names ...string, prefix string) { ... }
+```
+
+## Empty Variadic [#empty]
+
+```go
+greet("Hello") // names is empty slice (len=0)
+```
+
+## Practical Example [#example]
+
+```go
+func sum(nums ...int) int {
+    total := 0
+    for _, n := range nums {
+        total += n
+    }
+    return total
+}
+
+sum(1, 2, 3)       // 6
+sum(1, 2, 3, 4, 5) // 15
+sum()              // 0
+
+nums := []int{1, 2, 3}
+sum(nums...) // 6
+```
+
+The next lesson covers [Using Third-Party Packages](./m67-8).

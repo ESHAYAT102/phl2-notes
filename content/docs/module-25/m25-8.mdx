@@ -5,4 +5,82 @@ description: "Lesson 25.8: Filtering Data using Boolean Fields."
 
 A boolean filter must distinguish false from an omitted value. Parse the query parameter explicitly instead of relying on the truthiness of a non-empty string.
 
-Added filtering with `isFeatured` with boolean values.
+## The Three States [#three-states]
+
+A boolean query parameter has three meaningful states, not two:
+
+| Request | Parsed value | Filter |
+| --- | --- | --- |
+| `?isFeatured=true` | `true` | `where.isFeatured = true` |
+| `?isFeatured=false` | `false` | `where.isFeatured = false` |
+| absent or `?isFeatured=` | `undefined` | **no filter** |
+
+If you write `if (req.query.isFeatured) { where.isFeatured = true }`, both `false` and absent become falsy and are treated identically — the caller cannot ask for "not featured".
+
+## Correct Parsing [#correct-parsing]
+
+```ts title="./src/modules/post/post.controller.ts"
+const raw = req.query.isFeatured;
+
+let isFeatured: boolean | undefined;
+
+if (raw === "true") {
+  isFeatured = true;
+} else if (raw === "false") {
+  isFeatured = false;
+} else {
+  isFeatured = undefined; // absent, empty, or garbage
+}
+```
+
+Or the ternary chain from the previous lesson:
+
+```ts
+const isFeatured = raw === "true" ? true : raw === "false" ? false : undefined;
+```
+
+## Service Receives Clean Type [#service-type]
+
+```ts title="./src/modules/post/post.service.ts"
+type GetAllPostsParams = {
+  isFeatured?: boolean; // true, false, or undefined
+  // ...
+};
+
+const getAllPosts = async (params: GetAllPostsParams) => {
+  const { isFeatured, /* ... */ } = params;
+  const where: Prisma.PostWhereInput = {};
+
+  if (typeof isFeatured === "boolean") {
+    where.isFeatured = isFeatured;
+  }
+  // ...
+};
+```
+
+The service checks `typeof isFeatured === "boolean"` — this is true only for `true` and `false`, not for `undefined`. The filter is added exactly when the caller explicitly requested it.
+
+## Why This Matters [#why-it-matters]
+
+* **User intent** — "show me non-featured posts" is a valid, different query from "show me all posts". Conflating them removes a feature.
+* **API consistency** — every optional filter should behave the same way: absent = no constraint, present = constraint.
+* **Testability** — you can write a test for `isFeatured=false` returning only non-featured posts, and another for absent returning both.
+
+## Testing Boolean Filters [#testing]
+
+```bash title="terminal"
+# Featured posts only
+curl "http://localhost:3000/api/posts?isFeatured=true"
+
+# Non-featured posts only
+curl "http://localhost:3000/api/posts?isFeatured=false"
+
+# No boolean filter (both)
+curl "http://localhost:3000/api/posts"
+curl "http://localhost:3000/api/posts?isFeatured="
+
+# Combined with other filters
+curl "http://localhost:3000/api/posts?isFeatured=false&status=PUBLISHED"
+```
+
+The next lesson covers stricter validation on the boolean parameter: [Advanced Boolean Filtering Techniques](./m25-9).

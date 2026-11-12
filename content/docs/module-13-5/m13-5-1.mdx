@@ -3,16 +3,38 @@ title: "Build and Deploy Your Express and TypeScript APP"
 description: "Lesson 13.5.1: Build and Deploy Your Express and TypeScript APP."
 ---
 
-* install vercel globally.
-* log into vercel.
-* create the `vercel.json` config.
+Deploy a compiled Express/TypeScript application to Vercel. The same principles apply to any platform (Railway, Render, Fly.io, Docker).
 
-```json title="./vercel.json"
+## Build Step [#build-step]
+
+```json title="package.json"
+{
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc",
+    "start": "node dist/server.js"
+  }
+}
+```
+
+```bash
+bun run build
+# Compiles src/ → dist/ (check dist/server.js exists)
+bun run start
+# Runs compiled JS
+```
+
+* `tsc` uses `tsconfig.json` — ensure `outDir: "./dist"` and `rootDir: "./src"`.
+* `dist/` is the deployment artifact — do not commit it.
+
+## Vercel Configuration [#vercel-config]
+
+```json title="vercel.json"
 {
   "version": 2,
   "builds": [
     {
-      "src": "dist/server.ts",
+      "src": "dist/server.js",
       "use": "@vercel/node"
     }
   ],
@@ -25,6 +47,70 @@ description: "Lesson 13.5.1: Build and Deploy Your Express and TypeScript APP."
 }
 ```
 
-* run `vercel --prod` in the terminal
-* complete the prompts
-* add the environment variables to vercel
+* `builds[0].src` — entry point after build (`dist/server.js`, not `.ts`).
+* `use: "@vercel/node"` — Vercel's Node.js builder.
+* `routes` — all requests to the single function.
+
+## Deploy Commands [#deploy-commands]
+
+```bash
+# Install Vercel CLI
+bun add -g vercel
+
+# Login
+vercel login
+
+# Deploy (from project root)
+vercel --prod
+```
+
+* First run: prompts for project name, links to Vercel project.
+* Subsequent runs: `vercel --prod` deploys to production.
+
+## Environment Variables [#env-vars]
+
+In Vercel dashboard → Project → Settings → Environment Variables, add:
+
+| Name | Value | Environment |
+| --- | --- | --- |
+| `DATABASE_URL` | `postgresql://...` | Production, Preview |
+| `JWT_SECRET` | `...` | Production, Preview |
+| `BETTER_AUTH_SECRET` | `...` | Production, Preview |
+| `BETTER_AUTH_URL` | `https://your-app.vercel.app` | Production |
+| `FRONTEND_ORIGIN` | `https://your-frontend.vercel.app` | Production |
+
+* **Never** put secrets in `vercel.json` or code.
+* Use different values per environment (dev/preview/prod).
+
+## Database for Production [#prod-db]
+
+Local PostgreSQL won't work from Vercel (serverless functions can't hold persistent connections to a local DB). Use a managed Postgres:
+
+* **Neon** — serverless Postgres, generous free tier.
+* **Supabase** — Postgres + auth + realtime.
+* **Railway** — simple managed Postgres.
+* **Render** — managed Postgres with free tier.
+
+Create the database, run migrations (`bunx prisma migrate deploy` or your SQL), and use the provided connection string in `DATABASE_URL`.
+
+## Common Issues [#common-issues]
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| `Cannot find module` | `dist/` not generated | Run `bun run build` before deploy |
+| `DATABASE_URL` undefined | Env var not set in Vercel | Add in dashboard → Settings → Env Vars |
+| Function timeout | DB connection slow | Use connection pooler (Neon PgBouncer) |
+| CORS errors | `FRONTEND_ORIGIN` mismatch | Set exact frontend URL in env |
+
+## Verifying Deployment [#verifying]
+
+```bash
+# Health check
+curl https://your-app.vercel.app/api/health
+# {"ok":true}
+
+# API endpoint
+curl https://your-app.vercel.app/api/users
+```
+
+The next lesson covers debugging deployment errors: [How You Should Solve Your Errors Before Deploying Your App](../module-13-5/m13-5-2).

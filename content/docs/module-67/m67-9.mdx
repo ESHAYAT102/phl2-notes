@@ -3,12 +3,77 @@ title: "`go mod tidy` and the `init` Function"
 description: "Lesson 67.9: `go mod tidy` and the `init` Function."
 ---
 
-`go mod tidy` adds missing module requirements and removes requirements that are no longer needed. It updates module metadata; it does not rewrite source imports or format the code.
+## `go mod tidy` [#tidy]
 
-***
+```bash
+go mod tidy
+```
 
-There's a special function besides the `main` function, which is `init`. The `init` function is automatically called by go right before the `main` function.
+* Adds missing module requirements (imports used but not in `go.mod`).
+* Removes unused requirements (in `go.mod` but not imported).
+* Updates `go.sum` with correct checksums.
+* Does **not** rewrite source imports or format code.
 
-The `init` functions of the imported files are gonna run first, before the main package's one.
+Run before every commit.
 
-Both `main` and `init` functions don't take parameters.
+## `init` Function [#init]
+
+```go
+package main
+
+import "fmt"
+
+func init() {
+    fmt.Println("init runs first")
+}
+
+func main() {
+    fmt.Println("main runs second")
+}
+```
+
+* Runs **automatically** before `main`.
+* Runs once per package, after all imports initialized.
+* Multiple `init` functions in same package run in file order (lexicographic).
+* Imported packages' `init` runs before importing package's `init`.
+
+## Execution Order [#order]
+
+```
+imported pkg init → importing pkg init → main
+```
+
+```go
+// a.go
+func init() { fmt.Println("a init") }
+
+// b.go
+func init() { fmt.Println("b init") }
+
+// main.go
+func init() { fmt.Println("main init") }
+func main() { fmt.Println("main") }
+```
+
+Output order depends on import graph, not file name.
+
+## Common Uses [#uses]
+
+| Use Case | Example |
+| --- | --- |
+| Initialize global state | `var db = connect()` |
+| Register drivers | `sql.Register("postgres", &pg.Driver{})` |
+| Validate config | `if cfg.Port == 0 { panic("port required") }` |
+| Setup logging | `log.SetFlags(log.LstdFlags | log.Lshortfile)` |
+
+## `init` vs `main` [#init-vs-main]
+
+| Aspect | `init` | `main` |
+| --- | --- | --- |
+| Parameters | None | None |
+| Return | None | None (exit code via `os.Exit`) |
+| Runs | Once per package | Once per program |
+| Order | Before `main` | After all `init` |
+| Can call `os.Exit` | Yes (exits program) | Yes |
+
+The next module covers Go concurrency: [Module 68: Concurrency Patterns](./m68-0).

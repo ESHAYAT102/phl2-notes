@@ -1,0 +1,161 @@
+---
+title: "Structs in Go"
+description: "Lesson 63.13: Structs in Go."
+---
+
+## Struct Definition [#definition]
+
+```go
+type User struct {
+    Name  string
+    Age   int
+    Email string
+}
+```
+
+* Composite type grouping related fields.
+* Value type — assignment copies.
+
+## Creation [#creation]
+
+```go
+// Field order
+u := User{"Ada", 36, "ada@ex.com"}
+
+// Named fields (preferred)
+u := User{
+    Name:  "Ada",
+    Age:   36,
+    Email: "ada@ex.com",
+}
+
+// Zero value
+var u User // {"" 0 ""}
+
+// Pointer
+p := &User{Name: "Ada"}
+```
+
+## Field Access [#access]
+
+```go
+u := User{Name: "Ada", Age: 36}
+u.Age = 37           // Mutation
+fmt.Println(u.Name)  // "Ada"
+
+// Pointer auto-dereferences
+p := &u
+p.Age = 38           // (*p).Age = 38
+```
+
+## Embedding (Composition) [#embedding]
+
+```go
+type Address struct {
+    City  string
+    Zip   string
+}
+
+type User struct {
+    Name    string
+    Age     int
+    Address // Embedded (no field name)
+}
+
+u := User{
+    Name: "Ada",
+    Age:  36,
+    Address: Address{City: "NYC", Zip: "10001"},
+}
+
+fmt.Println(u.City)    // "NYC" (promoted)
+fmt.Println(u.Address.City) // "NYC" (explicit)
+```
+
+* Embedded fields' methods/fields promoted to outer struct.
+* No "inheritance" — composition over inheritance.
+
+## Struct Tags [#tags]
+
+```go
+type User struct {
+    Name  string `json:"name"`
+    Age   int    `json:"age,omitempty"`
+    Email string `json:"email" validate:"email"`
+}
+```
+
+* Metadata for reflection (JSON, validation, ORM).
+* Format: `key:"value"`.
+
+## Methods on Structs [#methods]
+
+```go
+type Circle struct {
+    Radius float64
+}
+
+// Value receiver
+func (c Circle) Area() float64 {
+    return math.Pi * c.Radius * c.Radius
+}
+
+// Pointer receiver
+func (c *Circle) Scale(factor float64) {
+    c.Radius *= factor
+}
+```
+
+* Value receiver (`T`) — copy; cannot mutate.
+* Pointer receiver (`*T`) — pointer; can mutate.
+
+## Anonymous Fields [#anonymous]
+
+```go
+type User struct {
+    string // Anonymous field
+    int
+}
+
+u := User{"Ada", 36}
+fmt.Println(u.string) // "Ada"
+```
+
+* Access via type name.
+* Rarely used; prefer named fields.
+
+## Equality [#equality]
+
+```go
+u1 := User{Name: "Ada", Age: 36}
+u2 := User{Name: "Ada", Age: 36}
+u1 == u2 // true (all fields equal)
+
+// Not comparable if contains:
+// - slice, map, function
+// - struct with uncomparable field
+```
+
+## Memory Layout [#layout]
+
+```go
+type Small struct {
+    A bool   // 1 byte
+    B int64  // 8 bytes (aligned to 8)
+    C bool   // 1 byte + 7 padding
+}
+// Total: 24 bytes (alignment padding)
+
+type Better struct {
+    A int64  // 8 bytes
+    B bool   // 1 byte
+    C bool   // 1 byte
+    // 3 bytes padding
+}
+// Total: 16 bytes
+```
+
+* Fields aligned to their size.
+* Order fields largest to smallest to minimize padding.
+
+The next lesson covers interfaces: [Interfaces in Go](./m63-14).

@@ -3,9 +3,100 @@ title: "Conditional Types"
 description: "Lesson 6.10: Conditional Types."
 ---
 
-```ts
-type a = null;
-type b = undefined;
+Conditional types select one of two types based on a condition: `T extends U ? X : Y`. They enable type-level logic and are the foundation of many utility types.
 
-type isNullish = a | b extends null | undefined ? true : false;
+## Syntax [#syntax]
+
+```ts
+type IsNullish<T> = T extends null | undefined ? true : false;
+
+type A = IsNullish<null>;       // true
+type B = IsNullish<undefined>;  // true
+type C = IsNullish<string>;     // false
+type D = IsNullish<number>;     // false
 ```
+
+* `T extends U ? X : Y` — if `T` is assignable to `U`, then `X`, else `Y`.
+* Evaluated at type-check time (compile time).
+
+## Distributive Conditional Types [#distributive]
+
+```ts
+type ToArray<T> = T extends any ? T[] : never;
+
+type A = ToArray<string | number>;
+// string[] | number[] (distributed over union)
+```
+
+* When `T` is a naked type parameter, conditional types **distribute** over unions.
+* Each union member tested separately; results united.
+
+## `infer` Keyword [#infer]
+
+```ts
+type FirstElement<T> = T extends (infer E)[] ? E : never;
+
+type A = FirstElement<string[]>;  // string
+type B = FirstElement<number[]>;  // number
+type C = FirstElement<string>;    // never (not an array)
+```
+
+* `infer E` — declares a type variable to capture matched part.
+* Only valid in `extends` clause of conditional type.
+
+## Practical Patterns [#patterns]
+
+### Extract Array Element [#array-element]
+
+```ts
+type ElementOf<T> = T extends (infer E)[] ? E : never;
+
+type Arr = string[];
+type Elem = ElementOf<Arr>; // string
+```
+
+### Extract Promise Resolution [#promise]
+
+```ts
+type Awaited<T> = T extends Promise<infer R> ? R : T;
+
+type A = Awaited<Promise<string>>; // string
+type B = Awaited<string>;          // string
+```
+
+### Extract Function Return [#fn-return]
+
+```ts
+type ReturnType<T> = T extends (...args: any[]) => infer R ? R : never;
+
+type Fn = () => number;
+type Ret = ReturnType<Fn>; // number
+```
+
+### Exclude/Extract [#exclude-extract]
+
+```ts
+// Built-in: Exclude<T, U> — remove U from T
+type NoNull<T> = Exclude<T, null | undefined>;
+
+// Built-in: Extract<T, U> — keep only U from T
+type OnlyStrings<T> = Extract<T, string>;
+```
+
+## Template for Utility Types [#template]
+
+```ts
+// IfType<T, U, X, Y> = T extends U ? X : Y
+// Distributes over unions when T is naked type parameter
+```
+
+## When to Use [#when]
+
+| Use Case | Example |
+| --- | --- |
+| Transform based on type shape | `T extends string[] ? T : never` |
+| Extract inner type | `infer` in `Promise`, `Array`, `Function` |
+| Filter union members | `Extract<T, Function>` |
+| Conditional API responses | `T extends { error: string } ? ErrorResponse : SuccessResponse` |
+
+The next lesson covers mapped types: [Mapped Types](./m6-11).

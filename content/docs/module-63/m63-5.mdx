@@ -1,58 +1,109 @@
 ---
-title: "Multiple Variables and Constants"
-description: "Lesson 63.5: Multiple Variables and Constants."
+title: "Basic Types in Go"
+description: "Lesson 63.5: Basic Types in Go."
 ---
 
-## Multiple Variables [#multiple-variables]
+Go is statically typed. Every variable has a type known at compile time.
 
-Variables with the same type can share a declaration:
+## Numeric Types [#numeric]
 
-```go
-var width, height int
-var start, end = 1958, 2009
-name, active := "Gopher", true
-```
+### Integers [#integers]
 
-Multiple assignment evaluates the right-hand side before updating the variables,
-which makes swaps straightforward:
-
-```go
-left, right = right, left
-```
-
-## Constants [#constants]
-
-A constant is a compile-time value that cannot be reassigned. Constants can be
-strings, numbers, booleans, or expressions composed from other constants.
+| Type | Size | Range |
+| --- | --- | --- |
+| `int8` | 1 byte | -128 to 127 |
+| `int16` | 2 bytes | -32,768 to 32,767 |
+| `int32` | 4 bytes | -2.1B to 2.1B |
+| `int64` | 8 bytes | -9.2 quintillion to 9.2 quintillion |
+| `int` | 4 or 8 bytes | Platform-dependent (prefer `int` for general use) |
+| `uint` variants | Same sizes | Unsigned (0 to 2×max) |
 
 ```go
-const pi = 3.14159       // untyped constant
-const timeout = 30       // can be used with compatible numeric types
-const appName string = "Notes"
+var small int8 = 100
+var big int64 = 9_000_000_000_000_000_000
+var n int = 42 // Preferred for general integers
 ```
 
-Constants have no `:=` form and cannot be initialized from a runtime result such
-as `time.Now()`.
+### Floating Point [#float]
 
-### Groups and `iota` [#groups-and-iota]
-
-Use a constant group with `iota` for related sequential values:
+| Type | Size | Precision |
+| --- | --- | --- |
+| `float32` | 4 bytes | ~6 decimal digits |
+| `float64` | 8 bytes | ~15 decimal digits (default) |
 
 ```go
-type Status int
-
-const (
-	StatusPending Status = iota
-	StatusRunning
-	StatusDone
-)
+var f32 float32 = 3.14
+var f64 float64 = 3.141592653589793
+var f = 3.14 // Infers float64
 ```
 
-Use `iota` when the numeric values are implementation details. Use explicit
-values when they are part of a database, file, or network contract.
+* Avoid `float` for money — use integers (cents) or `decimal` package.
 
-## Related Concepts [#related-concepts]
+### Complex Numbers [#complex]
 
-* [Variables in Go](./m63-4)
-* [Go Data Types](./m63-6)
-* [Enums](../module-68/m68-8)
+```go
+var c1 complex64  = 1 + 2i
+var c2 complex128 = 3 + 4i
+```
+
+## Boolean [#boolean]
+
+```go
+var b bool = true
+b = false
+// Zero value: false
+```
+
+## String [#string]
+
+```go
+s := "Hello"
+s = "World"
+
+// Strings are immutable
+// s[0] = 'J' // Error
+
+// Multiline (raw string literal)
+raw := `Line 1
+Line 2`
+```
+
+* UTF-8 encoded.
+* Immutable — operations create new strings.
+* Use `strings.Builder` for efficient concatenation.
+
+## Runes (Code Points) [#runes]
+
+```go
+s := "Hello, 世界"
+for _, r := range s {
+    fmt.Printf("%U ", r) // U+0048 U+0065 ...
+}
+```
+
+* `rune` = `int32` = Unicode code point.
+* `range` over string yields (index, rune).
+
+## Type Conversion [#conversion]
+
+```go
+i := 42
+f := float64(i)
+u := uint(f)
+```
+
+* Explicit conversion required — no implicit casting.
+* Numeric to numeric; string to `[]byte` / `[]rune`.
+
+## Type Aliases [#aliases]
+
+```go
+type MyInt = int        // Alias (interchangeable)
+type MyInt2 int         // New type (distinct)
+
+var a MyInt = 5
+var b int = a           // OK: alias
+var c MyInt2 = MyInt2(a) // OK: conversion
+```
+
+The next lesson covers zero values and type inference: [Zero Values and Type Inference](./m63-6).

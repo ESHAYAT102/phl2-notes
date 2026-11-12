@@ -3,8 +3,56 @@ title: "Selection Sort Visualization"
 description: "Lesson 4.8: Selection Sort Visualization."
 ---
 
-# Selection sorting [#selection-sorting]
-
 Selection sort divides the array into a sorted prefix and an unsorted suffix. For each position, scan the unsorted suffix for its smallest value, then swap that value into the next position in the sorted prefix.
 
-See [Selection Sort Implementation](./m4-9) for the code.
+## The Algorithm [#algorithm]
+
+```
+Initial:    [5, 3, 8, 4, 2]
+            │
+            └─ sorted prefix (empty)
+
+Pass 1:     [2, 3, 8, 4, 5]  ← 2 is smallest in [5,3,8,4,2], swap with index 0
+            │
+            └─ sorted: [2]
+
+Pass 2:     [2, 3, 8, 4, 5]  ← 3 is smallest in [3,8,4,5], already at index 1
+            │ │
+            └─┘ sorted: [2, 3]
+
+Pass 3:     [2, 3, 4, 8, 5]  ← 4 is smallest in [8,4,5], swap with index 2
+            │ │ │
+            └─┘ └─ sorted: [2, 3, 4]
+
+Pass 4:     [2, 3, 4, 5, 8]  ← 5 is smallest in [8,5], swap with index 3
+            │ │ │ │
+            └─┘ └─┘ sorted: [2, 3, 4, 5]
+
+Done:       [2, 3, 4, 5, 8]
+```
+
+## Invariant [#invariant]
+
+After pass `i` (0-indexed):
+* Indices `0..i` are sorted and contain the `i+1` smallest elements.
+* Indices `i+1..n-1` are the remaining elements in original relative order (except those swapped forward).
+
+## Why It's `O(n²)` [#why-quadratic]
+
+* Outer loop: `n-1` passes.
+* Inner loop: scans `n-i-1` elements to find minimum.
+* Total comparisons: `(n-1) + (n-2) + ... + 1 = n(n-1)/2 = O(n²)`.
+* Swaps: at most `n-1` (one per pass).
+
+## Properties [#properties]
+
+| Property | Value |
+| --- | --- |
+| Time (best/avg/worst) | `O(n²)` / `O(n²)` / `O(n²)` |
+| Space | `O(1)` (in-place) |
+| Stable | No (swaps can reorder equal elements) |
+| Adaptive | No (always scans full suffix) |
+
+Selection sort is **not adaptive** — it does the same work regardless of initial order. An already-sorted array still takes `O(n²)` comparisons.
+
+The next lesson shows the implementation: [Selection Sort Implementation](./m4-9).

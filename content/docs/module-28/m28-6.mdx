@@ -5,4 +5,120 @@ description: "Lesson 28.6: Role-Based Post Update Access."
 
 An administrator's update permissions may differ from a post owner's permissions. Express those branches deliberately rather than treating any authenticated user as an administrator.
 
-Letting the admins update all posts.
+## Admin vs. Owner Permissions [#admin-vs-owner]
+
+| Operation | Owner | Admin |
+| --- | --- | --- |
+| Edit title/content/tags | Yes | Yes |
+| Change status (draft/published/archived) | No | Yes |
+| Toggle featured flag | No | Yes |
+| Delete post | Yes | Yes |
+| Delete any post | No | Yes |
+
+The admin endpoints are separate routes with `requireRole("admin")` middleware.
+
+## Admin Status Update Endpoint [#admin-status]
+
+```ts title="./src/modules/post/post.controller.ts"
+const updatePostStatus = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const { status } = updatePostStatusSchema.parse(req.body); // DRAFT | PUBLISHED | ARCHIVED
+
+    const post = await postService.updatePostStatus({ postId: id, status });
+
+    res.status(200).json(post);
+  } catch (err) {
+    if (err instanceof NotFoundError) return res.status(404).json({ error: err.message });
+    next(err);
+  }
+};
+```
+
+```ts title="./src/modules/post/post.service.ts"
+const updatePostStatus = async ({ postId, status }: { postId: string; status: "DRAFT" | "PUBLISHED" | "ARCHIVED" }) => {
+  const post = await prisma.post.findUnique({ where: { id: postId }, select: { id: true, status: true } });
+  if (!post) throw new NotFoundError("Post");
+
+  if (post.status === status) return { ...post, unchanged: true };
+
+  return prisma.post.update({
+    where: { id: postId },
+    data: { status },
+    select: { /* standard fields */ },
+  });
+};
+```
+
+* Admin-only — no ownership check needed because `requireRole("admin")` already ran.
+* Early return if status unchanged (avoids `updatedAt` change).
+
+## Admin Feature Toggle [#admin-feature]
+
+```ts title="./src/modules/post/post.controller.ts"
+const toggleFeatured = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const post = await postService.toggleFeatured({ postId: id });
+    res.status(200).json(post);
+  } catch (err) {
+    if (err instanceof NotFoundError) return res.status(404).json({ error: err.message });
+    next(err);
+  }
+};
+```
+
+```ts title="./src/modules/post/post.service.ts"
+const toggleFeatured = async ({ postId }: { postId: string }) => {
+  const post = await prisma.post.findUnique({ where: { id: postId }, select: { id: true, isFeatured: true } });
+  if (!post) throw new NotFoundError("Post");
+
+  return prisma.post.update({
+    where: { id: postId },
+    data: { isFeatured: !post.isFeatured },
+    select: { /* standard fields */ },
+  });
+};
+```
+
+* Toggles boolean — no request body needed.
+* Admin-only via `requireRole("admin")`.
+
+## Router [#router]
+
+```ts title="./src/modules/post/post.router.ts"
+router.patch("/:id", requireAuth, PostController.updatePost);           // owner
+router.patch("/:id/status", requireAuth, requireRole("admin"), PostController.updatePostStatus); // admin
+router.patch("/:id/feature", requireAuth, requireRole("admin"), PostController.toggleFeatured);  // admin
+```
+
+The middleware chain makes the authorization explicit at the route level.
+
+## Why Separate Endpoints [#why-separate]
+
+Putting all fields in one `PATCH /:id` with role checks inside the controller works but hides the authorization boundary in code. Separate routes:
+
+* Make permissions visible in the router (documentation by structure).
+* Allow different validation schemas per operation.
+* Keep controllers single-purpose.
+
+## Testing [#testing]
+
+```bash title="terminal"
+# Admin changes status
+curl -X PATCH http://localhost:3000/api/posts/abc-123/status \
+  -H "Content-Type: application/json" -b admin-cookies.txt \
+  -d '{"status":"PUBLISHED"}'
+
+# Admin toggles featured
+curl -X PATCH http://localhost:3000/api/posts/abc-123/feature \
+  -b admin-cookies.txt
+
+# Owner tries admin endpoint → 403
+curl -X PATCH http://localhost:3000/api/posts/abc-123/status \
+  -H "Content-Type: application/json" -b owner-cookies.txt \
+  -d '{"status":"PUBLISHED"}'
+# {"error":"Admin access required"}
+```
+
+The next lesson covers post deletion with both owner and admin rules: [Post Deletion (User-Owned and Admin-Level Access)](./m28-7).

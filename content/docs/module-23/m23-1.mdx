@@ -5,4 +5,151 @@ description: "Lesson 23.1: Requirement Analysis of the Blog Application."
 
 Define the blog application around its users, posts, and comments. For each operation, identify the caller, required input, ownership rules, and the expected result before implementing a route.
 
-Have to follow the `Project Requirement Document` file (PRD).
+The `Project Requirement Document` (PRD) is the source for this lesson. Reading it as a developer means translating each sentence into decisions you can code against — who calls, what they send, what they get back, and what they must never be able to do.
+
+## Who Uses the Application [#actors]
+
+A blog API in this course serves four kinds of caller:
+
+| Actor | Signed in? | Can do |
+| --- | --- | --- |
+| Guest | No | Read published posts and comments |
+| User (reader/author) | Yes | Write posts and comments, edit/delete their own |
+| Admin | Yes | Moderate any content, change statuses, manage users |
+| System (seed script) | — | Create initial data such as the first admin |
+
+Every requirement in the PRD maps to one of these actors. When a requirement does not say who may perform an operation, that is a gap in the document — resolve it before building the route, because "who is allowed to call this" is the question that becomes authorization code later.
+
+## Turning Requirements Into an Operations Table [#operations]
+
+Write each feature as one row: verb, path, caller, input, output, and the rule that rejects bad requests. A first pass for the blog API looks like this:
+
+| Operation | Method and path | Caller | Input | Output |
+| --- | --- | --- | --- | --- |
+| List posts | `GET /posts` | anyone | `search`, `tags`, `page` query params | Array of posts |
+| Read one post | `GET /posts/:id` | anyone | Route id | Post with comments; `404` if missing |
+| Create post | `POST /posts` | signed-in user | Title, content, tags | `201` with created post |
+| Update post | `PATCH /posts/:id` | Author or admin | Changed fields | Updated post; `403` otherwise |
+| Delete post | `DELETE /posts/:id` | Author or admin | Route id | `204`; `403` otherwise |
+| Comment on post | `POST /posts/:id/comments` | signed-in user | Text, optional parent id | `201` with comment |
+
+The last column of your mental table is the one people skip: the rejection rule. "Delete succeeds" is half a requirement; "delete succeeds only for the author, `403` for everyone else, `404` for an unknown id" is something you can test.
+
+## Ownership Rules [#ownership]
+
+Ownership decides which records a caller may change. For this application:
+
+* A **post** belongs to one author (`authorId`); only that author or an admin may update or delete it.
+* A **comment** belongs to an author and a post; the same rule applies, plus an admin moderation path.
+* **Reads are public** — published posts are visible to guests. Draft or pending states (if the PRD specifies them) narrow who may read, not just write.
+
+Ownership is not the same as authentication: being signed in (session exists) answers *who*, ownership answers *whose record*. The API enforces them at different points, and the middleware lessons in [Module 24](../module-24/m24-0) build the first half.
+
+## Inputs, Outputs, and Failure Cases [#failure-cases]
+
+For each operation, list the ways it can fail before you write it:
+
+* **Missing input** — required field absent → `400` with a message naming the field.
+* **Unknown record** — id not in the database → `404`, not `500`.
+* **Not allowed** — valid session, wrong owner/role → `403`.
+* **Not authenticated** — no session on a protected route → `401`.
+* **Conflict** — duplicate email at sign-up, unique constraint violation → `409` or the framework's equivalent.
+
+A PRD rarely states these explicitly. Deriving them is part of the analysis: each row becomes at least one happy-path test and one rejection test.
+
+## What the PRD Cannot Tell You [#gaps]
+
+The PRD describes behavior, not implementation — it will not name Prisma models, Express middleware, or status-code conventions. Those choices belong to the system design lesson: [High-Level System Design for the Blog App](./m23-2). If the PRD is silent on something you need (does "delete" hard-delete or hide a post? are comments editable after an hour?), record the open question instead of inventing an answer — the gap will resurface as a bug report otherwise.
+
+## Example: OpenAPI Fragment for Create Post [#openapi-example]
+
+The operations table above can be written as a machine-readable spec. This OpenAPI 3.1 fragment shows the create-post operation with all success and error responses:
+
+```yaml title="openapi/posts.yaml"
+paths:
+  /api/posts:
+    post:
+      summary: Create a new post
+      security:
+        - cookieAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title, content]
+              properties:
+                title:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                content:
+                  type: string
+                  minLength: 1
+                tags:
+                  type: array
+                  items:
+                    type: string
+                    maxLength: 50
+                  maxItems: 10
+                  default: []
+                isFeatured:
+                  type: boolean
+                  default: false
+                status:
+                  type: string
+                  enum: [DRAFT, PUBLISHED, ARCHIVED]
+                  default: DRAFT
+      responses:
+        '201':
+          description: Post created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Post'
+        '400':
+          description: Validation error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+        '401':
+          description: Authentication required
+        '403':
+          description: Not authorized (should not occur for create)
+        '409':
+          description: Conflict (e.g., duplicate slug if applicable)
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: better-auth.session_token
+  schemas:
+    Post:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        content: { type: string }
+        tags: { type: array, items: { type: string } }
+        isFeatured: { type: boolean }
+        status: { type: string, enum: [DRAFT, PUBLISHED, ARCHIVED] }
+        authorId: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    ValidationError:
+      type: object
+      properties:
+        error: { type: string }
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              path: { type: array, items: { type: string } }
+              message: { type: string }
+```
+
+Writing this spec (or generating it from Zod schemas) forces you to enumerate every response code and payload shape — the same thinking the operations table requires.

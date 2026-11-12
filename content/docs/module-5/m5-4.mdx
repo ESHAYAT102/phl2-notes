@@ -3,21 +3,72 @@ title: "Primitive Types"
 description: "Lesson 5.4: Primitive Types."
 ---
 
-# Additional types in TypeScript [#additional-types-in-typescript]
+TypeScript adds static types to JavaScript's primitives. The compiler enforces that variables hold values of the declared type.
 
-## Primitive [#primitive]
+## Basic Primitives [#basic-primitives]
 
-* void
-* unknown
-* never
+| Type | JavaScript | Description |
+| --- | --- | --- |
+| `string` | `""` | Text |
+| `number` | `42`, `3.14` | Integers, floats, `NaN`, `Infinity` |
+| `boolean` | `true`, `false` | Logical |
+| `bigint` | `9007199254740991n` | Arbitrary-precision integers |
+| `symbol` | `Symbol("id")` | Unique identifiers |
 
-## Non Primitive [#non-primitive]
+```ts
+const name: string = "Ada";
+const age: number = 36;
+const isActive: boolean = true;
+const big: bigint = 9007199254740991n;
+const id: symbol = Symbol("user");
+```
 
-* array
-* class
-* interface
-* type alias
+## Special Primitives [#special]
 
-# Code [#code]
+| Type | Meaning | Example |
+| --- | --- | --- |
+| `void` | Function returns nothing | `function log(): void {}` |
+| `null` | Intentional absence | `const x: null = null` |
+| `undefined` | Uninitialized | `let y: undefined = undefined` |
+| `never` | Impossible value | `function fail(): never { throw ... }` |
+| `unknown` | Any value, type-safe | `const input: unknown = getData()` |
 
-TypeScript doesn't let the developer reassign a different data type of data.
+## Type Inference [#inference]
+
+```ts
+// Explicit annotation
+const count: number = 42;
+
+// Inferred (preferred when obvious)
+const count = 42; // TypeScript knows it's number
+
+// Inference works for:
+const name = "Ada";        // string
+const active = true;       // boolean
+const items = [1, 2, 3];   // number[]
+```
+
+## Type Errors [#errors]
+
+```ts
+let score: number = 100;
+score = "high"; // Error: Type 'string' is not assignable to type 'number'
+```
+
+* TypeScript catches this at compile time.
+* Error message shows expected vs actual type.
+
+## `null` and `undefined` in Strict Mode [#strict-null]
+
+With `"strictNullChecks": true` (enabled by `"strict": true`):
+
+```ts
+let name: string = "Ada";
+name = null; // Error: Type 'null' is not assignable to type 'string'
+
+// Allow null explicitly
+let nameOrNull: string | null = "Ada";
+nameOrNull = null; // OK
+```
+
+The next lesson covers non-primitive types: [Non-Primitive Types](./m5-5).

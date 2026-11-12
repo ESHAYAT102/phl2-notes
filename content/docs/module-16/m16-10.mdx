@@ -3,9 +3,202 @@ title: "Some PostgreSQL Commands: Add psql to PATH"
 description: "Lesson 16.10: Some PostgreSQL Commands: Add psql to PATH."
 ---
 
-The following commands are specific to the Arch Linux setup shown here:
+This lesson covers essential PostgreSQL administration commands and ensuring `psql` is available in your shell PATH.
 
-* sudo -u postgres initdb -D /var/lib/postgres/data
-* sudo systemctl start postgresql
-* sudo systemctl enable postgresql
-* sudo -u postgres createuser --interactive
+## Ensuring `psql` Is in PATH [#path]
+
+### Linux (systemd installs) [#linux]
+
+`psql` is usually in `/usr/bin/psql` (already in PATH). Verify:
+
+```bash
+which psql
+# /usr/bin/psql
+psql --version
+# psql (PostgreSQL) 16.2
+```
+
+If not found, locate the binary:
+
+```bash
+find /usr -name psql 2>/dev/null
+# /usr/bin/psql
+# /usr/lib/postgresql/16/bin/psql  (version-specific)
+```
+
+Add to PATH in `~/.bashrc` or `~/.zshrc`:
+
+```bash
+export PATH="/usr/lib/postgresql/16/bin:$PATH"
+```
+
+### macOS (Homebrew) [#macos]
+
+```bash
+# Homebrew installs to /opt/homebrew/opt/postgresql@16/bin (Apple Silicon)
+# or /usr/local/opt/postgresql@16/bin (Intel)
+echo 'export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"' >> ~/.zshrc
+source ~/.zshrc
+```
+
+### Windows [#windows]
+
+1. Install PostgreSQL via EDB installer.
+2. During install, check "Add to PATH" or manually add `C:\Program Files\PostgreSQL\16\bin` to System PATH.
+3. Restart terminal.
+
+## Essential Administration Commands [#admin-commands]
+
+### Service Management [#service]
+
+| System | Start | Stop | Restart | Status |
+| --- | --- | --- | --- | --- |
+| **systemd** (Linux) | `sudo systemctl start postgresql` | `sudo systemctl stop postgresql` | `sudo systemctl restart postgresql` | `sudo systemctl status postgresql` |
+| **brew services** (macOS) | `brew services start postgresql@16` | `brew services stop postgresql@16` | `brew services restart postgresql@16` | `brew services list` |
+| **Docker** | `docker start postgres` | `docker stop postgres` | `docker restart postgres` | `docker ps` |
+
+### Database Cluster Initialization [#initdb]
+
+Required on Arch and some manual installs:
+
+```bash
+# Run as postgres user
+sudo -u postgres initdb -D /var/lib/postgres/data
+# Options:
+#   -D /path     Data directory
+#   -E UTF8      Encoding (default)
+#   --locale=C   Locale (C = fast, no collation overhead)
+#   -A scram-sha-256  Password encryption (default)
+```
+
+### Create/Drop Database [#create-drop-db]
+
+```bash
+# From shell (uses createdb/dropdb wrappers)
+createdb -U postgres my_database
+dropdb -U postgres my_database
+
+# From psql
+psql -U postgres -c "CREATE DATABASE my_db;"
+psql -U postgres -c "DROP DATABASE my_db;"
+```
+
+### Create/Drop User [#create-drop-user]
+
+```bash
+# Shell wrappers
+createuser -U postgres --pwprompt my_user
+dropuser -U postgres my_user
+
+# SQL (more control)
+psql -U postgres -c "CREATE USER my_user WITH ENCRYPTED PASSWORD 'pass';"
+psql -U postgres -c "DROP USER my_user;"
+```
+
+### Grant Privileges [#grant]
+
+```bash
+# All privileges on database
+psql -U postgres -c "GRANT ALL PRIVILEGES ON DATABASE my_db TO my_user;"
+
+# Schema-level (required for CREATE TABLE)
+psql -U postgres -d my_db -c "GRANT ALL ON SCHEMA public TO my_user;"
+
+# Specific table
+psql -U postgres -d my_db -c "GRANT SELECT, INSERT ON users TO my_user;"
+```
+
+## Backup and Restore [#backup-restore]
+
+### `pg_dump` — Backup [#pg-dump]
+
+```bash
+# Full dump (schema + data)
+pg_dump -U postgres -d my_db > backup.sql
+
+# Schema only
+pg_dump -s -U postgres -d my_db > schema.sql
+
+# Data only
+pg_dump -a -U postgres -d my_db > data.sql
+
+# Single table
+pg_dump -t users -U postgres -d my_db > users.sql
+
+# Compressed
+pg_dump -Fc -U postgres -d my_db > backup.dump  # custom format (for pg_restore)
+```
+
+### `pg_restore` — Restore [#pg-restore]
+
+```bash
+# From custom format dump
+pg_restore -U postgres -d my_db backup.dump
+
+# Clean (drop objects first)
+pg_restore -c -U postgres -d my_db backup.dump
+
+# Data only
+pg_restore -a -U postgres -d my_db backup.dump
+
+# Parallel restore (faster)
+pg_restore -j 4 -U postgres -d my_db backup.dump
+```
+
+### `psql` for SQL Files [#psql-sql]
+
+```bash
+# Restore plain SQL dump
+psql -U postgres -d my_db < backup.sql
+
+# Run migration
+psql -U postgres -d my_db -f migrations/001_init.sql
+```
+
+## Connection Strings [#conn-strings]
+
+| Format | Example |
+| --- | --- |
+| **Key=Value** | `host=localhost port=5432 dbname=blog user=blog_user password=secret` |
+| **URI** | `postgresql://blog_user:secret@localhost:5432/blog` |
+| **URI + params** | `postgresql://blog_user:secret@localhost:5432/blog?sslmode=require` |
+
+Use in `psql`:
+
+```bash
+psql "postgresql://blog_user:secret@localhost:5432/blog"
+```
+
+## Environment Variables [#env-vars]
+
+| Variable | Purpose |
+| --- | --- |
+| `PGHOST` | Default host |
+| `PGPORT` | Default port (5432) |
+| `PGDATABASE` | Default database |
+| `PGUSER` | Default user |
+| `PGPASSWORD` | Default password (avoid in scripts; use `.pgpass`) |
+| `PGSSLMODE` | `disable`, `allow`, `prefer`, `require`, `verify-ca`, `verify-full` |
+
+Example `.pgpass` (permissions `600`):
+
+```
+# hostname:port:database:username:password
+localhost:5432:*:blog_user:secret
+```
+
+## Quick Reference Card [#quick-ref]
+
+| Task | Command |
+| --- | --- |
+| Start server | `sudo systemctl start postgresql` |
+| Connect as superuser | `sudo -u postgres psql` |
+| List databases | `\l` (in psql) or `psql -l` |
+| Connect to DB | `\c dbname` (in psql) |
+| List tables | `\dt` |
+| Describe table | `\d tablename` |
+| Run SQL file | `psql -d db -f file.sql` |
+| Backup | `pg_dump -U user -d db > backup.sql` |
+| Restore | `psql -U user -d db < backup.sql` |
+
+This completes Module 16. The next module introduces SQL: [Module 17: Intro to SQL](../module-17/m17-0).

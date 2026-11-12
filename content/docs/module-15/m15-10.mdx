@@ -5,9 +5,123 @@ description: "Lesson 15.10: Relationship Cardinality and ER Diagrams."
 
 Cardinality describes how many records can participate on each side of a relationship. Use it to distinguish one-to-one, one-to-many, and many-to-many associations before translating an ER diagram into tables.
 
-Relationship Cardinality:
+## Cardinality Notation [#notation]
 
-* one to one (1:1)
-* one to many (1:N)
-* many to one (N:1)
-* many to many (N:N)
+| Notation | Meaning | Example |
+| --- | --- | --- |
+| **1 : 1** | One parent ↔ one child | User ↔ Profile |
+| **1 : N** | One parent ↔ many children | User → Posts |
+| **N : 1** | Many parents ↔ one child | Comments → Post |
+| **N : M** | Many parents ↔ many children | Students ↔ Courses |
+
+In ER diagrams:
+* **Line** = relationship.
+* **`1`** = exactly one.
+* **`N`** or **`*`** = zero or more.
+* **Crow's foot** = "many" side.
+
+## Visual Examples [#visual]
+
+### One-to-Many (1:N) — Most Common
+```
+User 1 ──────< Post
+```
+* FK on `Post` (`author_id → User.id`).
+* One user, many posts. A post belongs to exactly one user.
+
+### Many-to-One (N:1) — Same as 1:N, Viewed from Child
+```
+Post N ─────> 1 User
+```
+
+### One-to-One (1:1) — Rare, Often Merged
+```
+User 1 ───── 1 Profile
+```
+* FK on either side (usually child).
+* Often combined into one table unless optional or different access patterns.
+
+### Many-to-Many (N:M) — Requires Junction Table
+```
+Student N ──── M Course
+```
+Cannot be represented directly in relational model. Resolve with a junction table:
+
+```
+Student 1 ────< Enrollment >──── M Course
+```
+
+```sql
+CREATE TABLE enrollments (
+  student_id UUID REFERENCES students(id) ON DELETE CASCADE,
+  course_id UUID REFERENCES courses(id) ON DELETE CASCADE,
+  enrolled_at TIMESTAMPTZ DEFAULT now(),
+  PRIMARY KEY (student_id, course_id)  -- composite PK
+);
+```
+
+## Identifying Cardinality from Requirements [#identifying]
+
+| Requirement Phrasing | Cardinality |
+| --- | --- |
+| "A user **has many** posts" | 1:N |
+| "A post **belongs to one** author" | N:1 |
+| "A user **has one** profile" | 1:1 |
+| "A student **enrolls in many** courses, a course **has many** students" | N:M |
+| "A comment **may have** a parent comment" | 1:N (self) with optional FK |
+
+## Mandatory vs Optional Participation [#participation]
+
+| Side | Mandatory | Optional |
+| --- | --- | --- |
+| Parent | Every child has a parent | Child may exist without parent (FK nullable) |
+| Child | Parent must have at least one child | Parent may have zero children |
+
+In SQL:
+* **Mandatory child** → `FK NOT NULL`.
+* **Optional child** → `FK NULL` allowed.
+* **Mandatory parent** → enforced by application logic (FK alone cannot require parent to have children).
+
+## Self-Referencing Relationships [#self-ref]
+
+A table relating to itself:
+
+```
+Comment 1 ────< Comment (replies)
+```
+
+```sql
+CREATE TABLE comments (
+  id UUID PRIMARY KEY,
+  parent_id UUID REFERENCES comments(id) ON DELETE CASCADE,
+  ...
+);
+```
+
+* `parent_id` nullable → top-level comment.
+* `parent_id` references same table's PK.
+
+## Translating ER to Tables [#er-to-tables]
+
+| ER Element | SQL |
+| --- | --- |
+| Entity | `CREATE TABLE` |
+| Attribute | Column + type + constraints |
+| Primary Key | `PRIMARY KEY` |
+| 1:N Relationship | FK on "many" side + `REFERENCES` |
+| N:M Relationship | Junction table with two FKs + composite PK |
+| 1:1 Relationship | FK on one side (usually child) + `UNIQUE` |
+| Self-ref 1:N | FK referencing same table's PK |
+
+## Example: Blog ER → Tables [#example]
+
+```
+User 1 ──────< Post
+User 1 ──────< Comment
+Post 1 ──────< Comment
+Comment 1 ──< Comment (replies)
+```
+
+Produces the schema from [Lesson 15.9](./m15-9): `users`, `posts`, `comments` with appropriate FKs.
+
+This completes Module 15. The next module begins the Express/PostgreSQL blog API: [Module 16: Express Server](../module-16/m16-0).

@@ -3,9 +3,11 @@ title: "Defer Basics"
 description: "Lesson 68.4: Defer Basics."
 ---
 
-`defer` schedules a function call to run when the surrounding function returns. It is not a timer and cannot be placed before an arbitrary statement.
+`defer` schedules a function call to run when the surrounding function returns. It is not a timer and cannot be placed before an arbitrary statement — only function and method calls can be deferred.
 
-Example:
+## The Rule [#rule]
+
+A deferred call is evaluated **immediately** (arguments are fixed at the `defer` line) but **executed last**, just before the function returns, after the return value has been set.
 
 ```go
 package main
@@ -18,7 +20,7 @@ func deferred(result int) {
 
 func output() int {
 	number := 16
-	defer deferred(number)
+	defer deferred(number) // arguments captured NOW
 	fmt.Println("From `output` function:", number)
 	return number
 }
@@ -35,9 +37,9 @@ From `output` function: 16
 Deferred result: 16
 ```
 
-***
+The deferred call runs after the `return` statement is reached but before control leaves `output`.
 
-Defer will values like this:
+## Arguments Are Fixed at `defer` Time [#arguments]
 
 ```go
 package main
@@ -66,3 +68,79 @@ Output:
 From `output` function: 32
 Deferred result: 16
 ```
+
+`defer deferred(number)` reads `number` (16) when the line executes. Changing the printed value later to 32 changes nothing about the already-captured argument — deferred calls are snapshots, not delayed expressions.
+
+## LIFO Order [#lifo]
+
+Multiple defers stack up and run in reverse — last in, first out:
+
+```go
+func main() {
+	defer fmt.Println("first defer")
+	defer fmt.Println("second defer")
+	defer fmt.Println("third defer")
+	fmt.Println("body")
+}
+```
+
+```bash
+body
+third defer
+second defer
+first defer
+```
+
+Covered in depth in [Lesson 68.7](./m68-7).
+
+## Why `defer` Exists: Cleanup [#cleanup]
+
+The idiomatic use is releasing resources no matter which `return` path executes:
+
+```go
+func readFirstLine(path string) (string, error) {
+	f, err := os.Open(path)
+	if err != nil {
+		return "", err // no file opened, nothing to close
+	}
+	defer f.Close() // runs on every path below, success or failure
+
+	scanner := bufio.NewScanner(f)
+	if !scanner.Scan() {
+		return "", scanner.Err()
+	}
+	return scanner.Text(), nil
+}
+```
+
+Without `defer`, every early return would need its own `f.Close()` — miss one and the file descriptor leaks.
+
+## What Cannot Be Deferred [#limits]
+
+| Form | Valid? |
+| --- | --- |
+| `defer f.Close()` — function call | Yes |
+| `defer mu.Unlock()` — method call | Yes |
+| `defer x++` — expression, not a call | **No**, compile error |
+| `defer fmt.Println(x)` after return | Unreachable, pointless |
+| `defer` in a loop body | Runs per iteration at each function exit — usually not what you want |
+
+```go
+func main() {
+	i := 0
+	// defer i++  // COMPILE ERROR: expression in defer must be function call
+	defer func() { i++ }() // valid: wrapping in a closure
+	fmt.Println(i)
+}
+```
+
+## Deferred vs `finally` [#vs-finally]
+
+| | Go `defer` | JavaScript `finally` |
+| --- | --- | --- |
+| Registered | At the `defer` line, runs at function exit | Block-scoped, runs at block exit |
+| Arguments | Captured at registration | N/A |
+| Order with other defers | LIFO stack | Single block, no stacking |
+| Runs on panic | Yes (before stack unwinds past the frame) | Yes |
+
+The next lesson covers [Defer with Closures](./m68-5).

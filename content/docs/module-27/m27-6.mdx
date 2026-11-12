@@ -5,4 +5,124 @@ description: "Lesson 27.6: Get Comment by ID with Post Data."
 
 A single-comment lookup can include selected information about its related post. Choose the returned fields deliberately instead of assuming every relation should expose every column.
 
-Created a `get` API to fetch a comment with its ID.
+## Endpoint [#endpoint]
+
+`GET /api/posts/:postId/comments/:id` — fetches one comment by its ID, optionally including post and author details.
+
+Visibility rules mirror the list endpoint:
+
+* Guest / other user → only if `status: "APPROVED"`.
+* Author → always (any status).
+* Admin → always (any status).
+
+## Service [#service]
+
+```ts title="./src/modules/comment/comment.service.ts"
+type GetCommentParams = {
+  commentId: string;
+  viewerId?: string;
+  viewerRole?: string;
+};
+
+const getCommentById = async ({ commentId, viewerId, viewerRole }: GetCommentParams) => {
+  const isAdmin = viewerRole === "admin";
+
+  const comment = await prisma.comment.findUnique({
+    where: { id: commentId },
+    include: {
+      author: { select: { id: true, name: true, image: true } },
+      post: {
+        select: {
+          id: true,
+          title: true,
+          status: true,
+          authorId: true,
+        },
+      },
+      replies: {
+        where: isAdmin ? {} : { status: "APPROVED" },
+        orderBy: { createdAt: "asc" },
+        include: { author: { select: { id: true, name: true, image: true } } },
+      },
+    },
+  });
+
+  if (!comment) {
+    throw new Error("COMMENT_NOT_FOUND");
+  }
+
+  // Visibility check
+  if (!isAdmin && comment.status !== "APPROVED" && comment.authorId !== viewerId) {
+    throw new Error("COMMENT_NOT_FOUND"); // same error to avoid enumeration
+  }
+
+  return comment;
+};
+```
+
+* `include.post` — selects only the post fields the comment view needs (title, status, authorId for ownership checks). Does not include post content.
+* `include.replies` — fetches direct replies with the same visibility filter.
+* Two `COMMENT_NOT_FOUND` throws — one for missing record, one for unauthorized visibility. Both return `404` to avoid revealing that a comment exists but is hidden.
+
+## Controller [#controller]
+
+```ts title="./src/modules/comment/comment.controller.ts"
+const getCommentById = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id, postId } = req.params; // postId from mergeParams, not used in query
+    const viewerId = req.user?.id;
+    const viewerRole = req.user?.role;
+
+    const comment = await commentService.getCommentById({
+      commentId: id,
+      viewerId,
+      viewerRole,
+    });
+
+    res.status(200).json(comment);
+  } catch (err) {
+    if (err instanceof Error && err.message === "COMMENT_NOT_FOUND") {
+      return res.status(404).json({ error: "Comment not found" });
+    }
+    next(err);
+  }
+};
+```
+
+The `postId` from params is not used in the service query — the comment ID is globally unique. It could be validated (`comment.postId === postId`) if you want defense-in-depth, but the unique ID is sufficient.
+
+## Router [#router]
+
+```ts title="./src/modules/comment/comment.router.ts"
+router.get("/:id", CommentController.getCommentById);
+```
+
+Public endpoint — visibility enforced in service.
+
+## Field Selection Rationale [#field-selection]
+
+| Included | Reason |
+| --- | --- |
+| `comment.id`, `content`, `status`, `createdAt` | Core comment data |
+| `author.id`, `name`, `image` | Display name/avatar; no email/role |
+| `post.id`, `title`, `status`, `authorId` | Context link; `authorId` lets client check "is this my post?" |
+| `replies[]` | Direct replies for thread view |
+
+Excluded: `post.content`, `author.email`, `author.role`, `comment.parentId` (implied by nesting), `comment.postId` (redundant with `post.id`).
+
+## Testing [#testing]
+
+```bash title="terminal"
+# Approved comment - visible to all
+curl "http://localhost:3000/api/posts/abc-123/comments/xyz-789"
+
+# Pending comment - visible only to author/admin
+curl "http://localhost:3000/api/posts/abc-123/comments/pending-123" -b cookies.txt
+# 200 if author, 404 if not
+
+# Non-existent
+curl "http://localhost:3000/api/posts/abc-123/comments/does-not-exist"
+# 404
+```
+
+The next lesson filters comments by author: [Get Comments by Author ID](./m27-7).

@@ -3,9 +3,27 @@ title: "Abstraction, the third pillar of OOP"
 description: "Lesson 7.9: Abstraction, the third pillar of OOP."
 ---
 
-Use `extends` to create a class based on another class and use `implements` to create a class based on an interface.
+Abstraction means exposing *what* a type does while hiding *how* it does it. In TypeScript you get two tools for it: an **interface** (a contract any class can implement) and an **abstract class** (a base class with partial implementation that cannot be instantiated).
 
-using interface:
+## The Problem Both Solve [#problem]
+
+Every player of a game needs `play`, `pause`, and `stop` — but a `MusicPlayer` and a `VideoPlayer` implement them differently. Without a shared contract, each caller must know the concrete class:
+
+```ts
+// Callers coupled to concrete types
+const music = new MusicPlayer();
+const video = new VideoPlayer();
+
+// Two different APIs for the same concept — callers branch on type
+if (x instanceof MusicPlayer) x.play();
+else x.play();
+```
+
+An abstraction gives every implementation the same shape, so callers depend on the contract, not the class.
+
+## Using an Interface [#interface]
+
+`implements` checks at compile time that the class fulfills the contract. The interface contributes **no code** — the class writes every method itself.
 
 ```ts
 interface MediaPlayer {
@@ -16,49 +34,130 @@ interface MediaPlayer {
 
 class MusicPlayer implements MediaPlayer {
   play(): void {
-    console.log(`pleing moojik`);
+    console.log("playing music");
   }
 
   pause(): void {
-    console.log(`moojik pojd`);
+    console.log("music paused");
   }
 
   stop(): void {
-    console.log(`moojik ishtopd`);
+    console.log("music stopped");
   }
 }
 
-const moojik = new MusicPlayer();
+class VideoPlayer implements MediaPlayer {
+  play(): void {
+    console.log("playing video");
+  }
 
-moojik.play();
+  pause(): void {
+    console.log("video paused");
+  }
+
+  stop(): void {
+    console.log("video stopped");
+  }
+}
+
+// Callers only need the interface type
+const start = (player: MediaPlayer) => player.play();
+
+start(new MusicPlayer()); // playing music
+start(new VideoPlayer()); // playing video
 ```
 
-using abstract class:
+* `implements` is purely a compile-time check — it vanishes from the emitted JavaScript.
+* A class implementing fewer methods is a compile error: `"MusicPlayer" incorrectly implements interface "MediaPlayer"`.
+
+## Using an Abstract Class [#abstract-class]
+
+An `abstract class` can hold **both** abstract declarations (no body) and concrete implementations (with a body). Subclasses inherit the shared code and are forced to fill the gaps.
 
 ```ts
 abstract class MediaPlayer {
+  // Force every subclass to provide these
   abstract play(): void;
   abstract pause(): void;
   abstract stop(): void;
+
+  // Shared behavior all players get for free
+  protected log(action: string): void {
+    console.log(`[media] ${action}`);
+  }
 }
 
 class MusicPlayer extends MediaPlayer {
   play(): void {
-    console.log("pleing miujik");
+    this.log("playing music");
   }
 
   pause(): void {
-    console.log("miujik pojd");
+    this.log("music paused");
   }
 
   stop(): void {
-    console.log("miujik ishtopd");
+    this.log("music stopped");
   }
 }
 
-const moojik = new MusicPlayer();
-
-moojik.play();
+const player: MusicPlayer = new MusicPlayer();
+player.play(); // [media] playing music
 ```
 
-You can't create a normal class from an abstract class.
+* `extends` inherits state and methods; the subclass must implement every `abstract` member.
+* Concrete methods like `log` are written once and shared — an interface cannot do this.
+
+## Interface vs Abstract Class [#comparison]
+
+| Aspect | Interface | Abstract class |
+| --- | --- | --- |
+| Keyword | `implements` | `extends` |
+| Method bodies | Never — declarations only | Both abstract and concrete |
+| Fields / constructor | No fields, no constructor | Yes — state and constructors |
+| Multiple inheritance | A class can implement several | A class extends only one |
+| Runtime code | None (type-only) | Emitted JavaScript |
+| Use when | Define a contract, possibly across unrelated classes | Share state or code among related classes |
+
+```ts
+// A class can implement several interfaces...
+class SmartTV implements MediaPlayer, Connectable { /* ... */ }
+
+// ...but extends exactly one abstract class
+class CarPlayer extends MediaPlayer { /* ... */ }
+```
+
+## You Cannot Instantiate an Abstract Class [#no-instantiation]
+
+```ts
+abstract class MediaPlayer {
+  abstract play(): void;
+}
+
+// const m = new MediaPlayer(); // COMPILE ERROR:
+// Cannot create an instance of an abstract class.
+```
+
+The error exists because `play()` has no implementation — an instance would crash the moment it is used. Abstract classes exist to be *subclassed*, not constructed.
+
+## When to Reach for Which [#when]
+
+* **Interface** — you are defining a contract for callers, mocking in tests, or unifying unrelated classes (`Connectable`, `Serializable`).
+* **Abstract class** — related classes share real code or fields (a `log` helper, retry logic, constructor setup).
+* **Both** — a common pattern: an abstract base for shared internals, plus interfaces for the public surface.
+
+```ts
+interface Searchable {
+  search(query: string): string[];
+}
+
+abstract class BaseRepo implements Searchable {
+  abstract search(query: string): string[];
+
+  protected normalize(q: string): string {
+    return q.trim().toLowerCase();
+  }
+}
+```
+
+The next lesson covers [Encapsulation, the Fourth Pillar of OOP](./m7-10).

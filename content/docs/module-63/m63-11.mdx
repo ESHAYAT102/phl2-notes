@@ -1,70 +1,121 @@
 ---
-title: "Task"
-description: "Lesson 63.11: Task."
+title: "Arrays and Slices in Go"
+description: "Lesson 63.11: Arrays and Slices in Go."
 ---
 
-# ☕ Go Coffee Order Task [#-go-coffee-order-task]
+## Arrays [#arrays]
 
-## 🎯 Task Goal [#-task-goal]
-
-Create a small program in Go that simulates a **coffee order**.\
-You will practice **variables, functions, parameters, and formatted strings**.
-
-***
-
-## 🧩 Requirements [#-requirements]
-
-Your program should:
-
-1. Use **variables** to store customer information.
-2. Create a **function** called `coffeeOrder`.
-3. The function should take **three parameters**:
-   * Customer name (`string`)
-   * Coffee type (`string`)
-   * Price (`int`)
-4. Create a formatted message inside the function.
-5. Print the result using &#x2A;*`fmt.Println`*&#x2A; or &#x2A;*`fmt.Printf`**.
-
-## 🧪 Example Usage [#-example-usage]
+Fixed-size, contiguous sequence of elements.
 
 ```go
-order := coffeeOrder("Mizan", "Latte", 150)
-fmt.Println(order)
+// Declaration
+var a [5]int           // [0,0,0,0,0]
+b := [3]int{1, 2, 3}   // [1,2,3]
+c := [...]int{1, 2, 3} // Length inferred
+
+// Access
+b[0] = 10
+fmt.Println(b[1])
+
+// Length
+len(b) // 3
 ```
 
-**Expected Output:**
+* Fixed size — part of type (`[3]int` ≠ `[4]int`).
+* Value type — assignment copies entire array.
+* Rarely used directly; prefer slices.
 
-```
-Order for Mizan: Latte coffee costs 150 taka ☕
-```
+## Slices [#slices]
 
-## 💡 Tips [#-tips]
-
-* Think of the function as a **coffee machine**:
-  * Input → ingredients (parameters)
-  * Output → coffee (return value)
-
-* Make your function **reusable** for any customer or coffee type.
-
-* Test it with **different names, types, and prices**.
-
-Try changing the customer, coffee type, and price, then check that the formatted output still matches those inputs.
-
-***
-
-Worked solution:
+Dynamic, flexible view over an array.
 
 ```go
-package main
+// Creation
+s := []int{1, 2, 3}        // Literal
+s := make([]int, 3)        // [0,0,0], len=3, cap=3
+s := make([]int, 3, 10)    // [0,0,0], len=3, cap=10
+s := []int{}               // Empty, nil
 
-import "fmt"
+// From array
+arr := [5]int{1,2,3,4,5}
+s := arr[1:4] // [2,3,4] (indices 1,2,3)
+```
 
-func coffeeOrder(customerName string, coffeeType string, price int) string {
-	return fmt.Sprintf("Order for %s: %d taka %s coffee ☕", customerName, price, coffeeType)
+### Slice Internals [#internals]
+
+```
+Slice Header (internal)
+┌─────────────────────────────┐
+│ ptr  │ len  │ cap            │
+└─────────────────────────────┘
+      │
+      ▼
+Backing Array: [1, 2, 3, 0, 0, 0, 0, 0, 0, 0]
+```
+
+* `ptr` — pointer to backing array.
+* `len` — number of accessible elements.
+* `cap` — elements from `ptr` to array end.
+
+### Slice Operations [#ops]
+
+```go
+s := []int{1, 2, 3}
+
+s = append(s, 4)        // [1,2,3,4] (may reallocate)
+s = append(s, 5, 6, 7)  // Multiple
+s = append(s, other...) // Append slice
+
+s = s[1:3]    // Subslice [2,3] (shares backing array)
+s = s[:2]     // First 2
+s = s[1:]     // From index 1
+
+copy(dst, src) // Copy elements
+```
+
+### Length vs Capacity [#len-cap]
+
+```go
+s := make([]int, 3, 10) // len=3, cap=10
+len(s)  // 3
+cap(s)  // 10
+
+// Append beyond capacity reallocates
+s = append(s, 4) // len=4, cap=10 (or more)
+```
+
+### Nil vs Empty Slice [#nil-vs-empty]
+
+```go
+var nilSlice []int      // nil, len=0, cap=0
+emptySlice := []int{}   // not nil, len=0, cap=0
+makeSlice := make([]int, 0) // not nil, len=0, cap=0
+
+nilSlice == nil    // true
+emptySlice == nil  // false
+```
+
+* `nil` slice has no backing array.
+* Prefer `var s []T` for nil; `make([]T, 0)` for empty.
+
+## Common Patterns [#patterns]
+
+```go
+// Filter
+filtered := make([]int, 0, len(s))
+for _, v := range s {
+    if v > 10 { filtered = append(filtered, v) }
 }
 
-func main() {
-	order := coffeeOrder("Eshayat", "Africano", 25000)
-	fmt.Println(order)
+// Delete at index
+s = append(s[:i], s[i+1:]...)
+
+// Deduplicate (order preserved)
+seen := make(map[int]bool)
+dedup := []int{}
+for _, v := range s {
+    if !seen[v] { seen[v] = true; dedup = append(dedup, v) }
 }
 ```
+
+The next lesson covers maps: [Maps in Go](./m63-12).

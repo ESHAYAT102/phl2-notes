@@ -5,4 +5,62 @@ description: "Lesson 29.5: Not Found (404) Middleware Implementation."
 
 A final 404 handler covers requests that match no registered route. It is different from a matched handler that cannot find a requested database record.
 
-Added a "Not Found" middleware to show 404 on unknown endpoints.
+## Two Kinds of 404 [#two-kinds]
+
+| Source | Example | Handler |
+| --- | --- | --- |
+| **No route matched** | `GET /api/unknown` | 404 middleware (this lesson) |
+| **Route matched, record missing** | `GET /api/posts/does-not-exist` | Controller/service throws `NotFoundError` → global handler |
+
+The first is an HTTP routing concern; the second is a business logic concern. They produce the same status code but come from different places.
+
+## 404 Middleware [#middleware]
+
+```ts title="./src/middlewares/notFound.ts"
+import { Request, Response, NextFunction } from "express";
+
+export const notFoundHandler = (_req: Request, _res: Response, _next: NextFunction) => {
+  // Express calls this when no previous route or middleware sent a response
+  // No need to call next() — this is the end of the line
+  res.status(404).json({ error: "Not found" });
+};
+```
+
+Register **after all routers, before the error handler**:
+
+```ts title="./src/server.ts"
+import { notFoundHandler } from "./middlewares/notFound";
+import { errorHandler } from "./middlewares/errorHandler";
+
+// ...all routers...
+
+app.use(notFoundHandler);   // catches unmatched routes
+app.use(errorHandler);      // catches next(err) from anywhere
+```
+
+## Why Not Use `app.all("*")` [#why-not-all]
+
+```ts
+// Works but less clear
+app.all("*", (_req, res) => res.status(404).json({ error: "Not found" }));
+```
+
+`app.use(notFoundHandler)` (no path) is the idiomatic Express 4 pattern — it runs only when the request reaches the end of the middleware chain without a response. `app.all("*")` matches all methods and paths explicitly, which can interfere with sub-routers mounted at different paths.
+
+## Testing [#testing]
+
+```bash title="terminal"
+# Unknown route
+curl http://localhost:3000/api/unknown
+# 404 {"error":"Not found"}
+
+# Unknown method on known route
+curl -X PATCH http://localhost:3000/api/posts
+# 404 (if no PATCH handler registered)
+
+# Valid route, missing record
+curl http://localhost:3000/api/posts/does-not-exist
+# 404 {"error":"Post not found"} (from NotFoundError, not this middleware)
+```
+
+The next lesson summarizes the module: [Module Summary and Key Takeaways](./m29-6).

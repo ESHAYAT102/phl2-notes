@@ -5,4 +5,108 @@ description: "Lesson 24.7: Advanced Authentication Configuration and Best Practi
 
 Keep authentication settings consistent across the client, server, and callback URLs. Review which settings affect session handling and which values vary between development and deployment.
 
-More configurations for Better Auth.
+Everything so far worked with defaults. Defaults are tuned for a first run, not for your deployment: sessions that live too long, rate limits that are off in development, origins that only exist on your laptop. This lesson covers the settings worth deciding on deliberately.
+
+## Session Lifetime and Refresh [#session-lifetime]
+
+```ts title="./src/lib/auth.ts"
+export const auth = betterAuth({
+  // ...database, emailAndPassword, socialProviders
+  session: {
+    expiresIn: 60 * 60 * 24 * 7, // 7 days — how long a session may live
+    updateAge: 60 * 60 * 24, // 1 day — refresh cadence while in use
+  },
+});
+```
+
+Both values are in seconds. `expiresIn` is the maximum lifetime measured from the last update; `updateAge` is how often an actively used session gets its expiry pushed forward by another `expiresIn`. With the defaults, someone who visits daily never re-authenticates, but a session untouched for a week dies. Shorten `expiresIn` for sensitive apps; note that `updateAge: 0` refreshes on *every* use, which is a database write per request.
+
+The consequences show up in [the middleware](./m24-8): an expired session makes `getSession` return `null`, and `requireAuth` answers `401`.
+
+## Rate Limiting Auth Endpoints [#rate-limiting]
+
+```ts title="./src/lib/auth.ts"
+export const auth = betterAuth({
+  // ...
+  rateLimit: {
+    enabled: true, // defaults: on in production, off in development
+    window: 10, // seconds
+    max: 100, // requests per window
+    customRules: {
+      "/sign-in/email": { window: 10, max: 3 }, // stricter: credential guessing
+    },
+  },
+});
+```
+
+Decisions behind these numbers:
+
+* The default limiter (100 requests per 10 seconds, plus stricter built-in rules on sign-in and sign-up paths) applies to **Better Auth's own endpoints**. Your API routes — `DELETE /api/posts/:id` and friends — are not covered; they need their own limiting if they are expensive.
+* `storage: "memory"` (the default) counts per process and resets on restart. Use `"database"` (or a shared secondary storage) when several server instances must share the counts.
+* Server-side calls made through `auth.api` are not rate-limited — the limit protects against clients, not your own code.
+* Set `enabled: true` while developing so you can see the `429` responses before production does.
+
+## Origins Across Environments [#origins]
+
+The origin list from [24.3](./m24-3) is where development and deployment values differ:
+
+```ts title="./src/lib/auth.ts"
+export const auth = betterAuth({
+  // ...
+  trustedOrigins: [
+    "http://localhost:5173", // frontend dev server
+    "http://localhost:3000", // matches BETTER_AUTH_URL in development
+    "https://notes.example.com", // production frontend
+  ],
+});
+```
+
+Keep three things in agreement: `BETTER_AUTH_URL`, the origin your frontend actually runs on, and the OAuth redirect URIs registered with providers. A production `BETTER_AUTH_URL` must be the public `https` origin — it drives callback construction and tells Better Auth which cookie attributes to use.
+
+## Secrets and Environment Values [#secrets]
+
+```bash title="terminal"
+bun x auth@latest secret
+```
+
+Put the result in `BETTER_AUTH_SECRET` and never commit it. Better Auth uses the secret to sign and encrypt cookie data, so generate a different value per environment: sharing the development secret with production means anyone who has seen one has the other. Rotate it only deliberately — cookie data signed with the old value stops validating.
+
+Alongside it, the `.env` values that vary per environment:
+
+```bash title=".env"
+BETTER_AUTH_SECRET=... # per environment, generated, never committed
+BETTER_AUTH_URL=https://notes.example.com # public origin in production
+DATABASE_URL=... # points at this environment's database
+GOOGLE_CLIENT_ID=... # redirect URIs must match this environment
+```
+
+## Password Policy [#password-policy]
+
+Email/password rules live next to the feature switch:
+
+```ts title="./src/lib/auth.ts"
+emailAndPassword: {
+  enabled: true,
+  requireEmailVerification: true,
+  minPasswordLength: 12, // default is 8
+},
+```
+
+`minPasswordLength` defaults to 8 and `maxPasswordLength` to 128; raising the minimum is a one-line change that applies at sign-up and password reset. Better Auth hashes with Scrypt by default — changing hashing algorithms is possible but affects existing users, so treat it as a migration, not a tweak.
+
+## A Deployment Checklist [#deployment-checklist]
+
+* Serve over HTTPS — sessions and cookies should only travel on TLS in production.
+* `BETTER_AUTH_URL` and every `trustedOrigins` entry use exact `https` origins; no wildcards for production domains.
+* Rate limiting enabled, with stricter `customRules` on sign-in, sign-up, and verification paths.
+* `BETTER_AUTH_SECRET` generated per environment and excluded from version control.
+* Google (and any other provider) redirect URIs list the production callback, not just `localhost`.
+* Logs never contain session cookies, verification tokens, or passwords.
+
+<Callout type="warning">
+  Configuration is necessary but not sufficient: none of these settings prove
+  that a specific request is allowed to do a specific thing. Request-level
+  decisions — who is signed in, whether the account is verified, what role it
+  holds — are made by middleware, starting in
+  [Authentication Middleware — Part 1](./m24-8).
+</Callout>

@@ -5,4 +5,127 @@ description: "Lesson 20.4: Subquery Basics."
 
 A subquery supplies a result to another SQL statement. Identify whether the outer expression needs one scalar value, a set of values, or a row source before writing the inner query.
 
-You can nest queries if needed.
+## Subquery Types [#types]
+
+| Type | Returns | Use In |
+| --- | --- | --- |
+| **Scalar** | Single value (1 row, 1 col) | `SELECT`, `WHERE`, `SET` |
+| **Row** | One row, multiple cols | `WHERE` (row comparison) |
+| **Table** | Multiple rows, multiple cols | `FROM`, `IN`, `EXISTS` |
+
+## Scalar Subquery [#scalar]
+
+```sql
+-- Average age as a column
+SELECT name, age, (SELECT AVG(age) FROM users) AS avg_age
+FROM users;
+
+-- In WHERE (single value comparison)
+SELECT * FROM users
+WHERE age > (SELECT AVG(age) FROM users);
+```
+
+* Must return exactly one row and one column.
+* Returns `NULL` if inner query returns no rows.
+* Error if inner query returns multiple rows.
+
+## Table Subquery in FROM [#from]
+
+```sql
+-- Derived table
+SELECT sub.name, sub.avg_age
+FROM (
+  SELECT name, AVG(age) OVER () AS avg_age
+  FROM users
+) sub
+WHERE sub.age > sub.avg_age;
+```
+
+* Acts like a temporary view.
+* Must have an alias (`sub`).
+* Can be joined, filtered, aggregated further.
+
+## Subquery with IN / NOT IN [#in]
+
+```sql
+-- Users who have posts
+SELECT * FROM users
+WHERE id IN (SELECT author_id FROM posts WHERE status = 'PUBLISHED');
+
+-- Users without posts (caution: NOT IN + NULL = empty result)
+SELECT * FROM users
+WHERE id NOT IN (SELECT author_id FROM posts);
+```
+
+**Caution:** `NOT IN` returns empty if subquery returns any `NULL`. Prefer `NOT EXISTS`:
+
+```sql
+SELECT * FROM users u
+WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.author_id = u.id);
+```
+
+## Subquery with EXISTS [#exists]
+
+```sql
+-- Users who have at least one post
+SELECT * FROM users u
+WHERE EXISTS (SELECT 1 FROM posts p WHERE p.author_id = u.id);
+
+-- Users with no posts
+SELECT * FROM users u
+WHERE NOT EXISTS (SELECT 1 FROM posts p WHERE p.author_id = u.id);
+```
+
+* `EXISTS` returns `true`/`false` — stops at first match.
+* `SELECT 1` — conventional; columns don't matter.
+* Often faster than `IN` for existence checks.
+
+## Correlated Subquery [#correlated]
+
+```sql
+-- Each user's post count
+SELECT u.name,
+       (SELECT COUNT(*) FROM posts p WHERE p.author_id = u.id) AS post_count
+FROM users u;
+```
+
+* Inner query references outer query's column (`u.id`).
+* Runs once per outer row (can be slow for large tables).
+* Often better: `LEFT JOIN` + `GROUP BY` or window functions.
+
+## Nesting Subqueries [#nesting]
+
+```sql
+-- Users whose post count exceeds average post count
+SELECT name FROM users
+WHERE (
+  SELECT COUNT(*) FROM posts WHERE author_id = users.id
+) > (
+  SELECT AVG(cnt) FROM (
+    SELECT COUNT(*) AS cnt FROM posts GROUP BY author_id
+  ) sub
+);
+```
+
+* Nesting allowed but harder to read.
+* Consider CTEs (`WITH`) for clarity.
+
+## CTE Alternative [#cte]
+
+```sql
+WITH post_counts AS (
+  SELECT author_id, COUNT(*) AS cnt FROM posts GROUP BY author_id
+), avg_count AS (
+  SELECT AVG(cnt) AS avg_cnt FROM post_counts
+)
+SELECT u.name
+FROM users u
+JOIN post_counts pc ON u.id = pc.author_id
+CROSS JOIN avg_count ac
+WHERE pc.cnt > ac.avg_cnt;
+```
+
+* `WITH` (Common Table Expression) — defines named subqueries.
+* More readable, reusable, and often better optimized.
+
+The next lesson covers functions: [Functions Explained](./m20-5).

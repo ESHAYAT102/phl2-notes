@@ -3,20 +3,101 @@ title: "Type Aliases in TypeScript"
 description: "Lesson 5.10: Type Aliases in TypeScript."
 ---
 
-# Type alias [#type-alias]
+A type alias gives a name to a type expression. Reuse that name to describe the same data or function shape in several places.
 
-## What is a type alias [#what-is-a-type-alias]
-
-A type alias gives a name to a type expression. Reuse that name to describe the same data or function shape in several places:
+## Basic Alias [#basic-alias]
 
 ```ts
-type addFunc = (num1: number, num2: number) => number; // [!code highlight]
+type UserID = string;
+type UserName = string;
 
-const add: addFunc = (num1, num2) => {
-  return num1 + num2;
-};
-
-console.log(add(12, 24));
+const id: UserID = "user-123";
+const name: UserName = "Ada";
 ```
 
-This function type accepts two numbers and returns a number. Aliases can also name object, array, union, and other types.
+* `type` keyword creates a named reference.
+* Does not create a new type — just a synonym.
+
+## Function Type Alias [#function-alias]
+
+```ts
+type BinaryOp = (a: number, b: number) => number;
+
+const add: BinaryOp = (a, b) => a + b;
+const multiply: BinaryOp = (a, b) => a * b;
+
+const operations: BinaryOp[] = [add, multiply];
+```
+
+* Useful for callbacks, higher-order functions, event handlers.
+
+## Object Type Alias [#object-alias]
+
+```ts
+type User = {
+  id: string;
+  name: string;
+  email: string;
+  role: "admin" | "user";
+};
+
+const admin: User = {
+  id: "1",
+  name: "Ada",
+  email: "ada@ex.com",
+  role: "admin",
+};
+```
+
+## Union/Intersection Alias [#union-intersection-alias]
+
+```ts
+type Admin = { permissions: string[] };
+type User = { profile: string };
+
+// Union: either Admin or User
+type Account = Admin | User;
+
+// Intersection: both Admin AND User
+type AdminUser = Admin & User;
+
+const superUser: AdminUser = {
+  permissions: ["read", "write", "delete"],
+  profile: "Ada",
+};
+```
+
+## Generic Type Alias [#generic]
+
+```ts
+type Result<T> =
+  | { success: true; data: T }
+  | { success: false; error: string };
+
+const success: Result<number> = { success: true, data: 42 };
+const failure: Result<string> = { success: false, error: "Not found" };
+```
+
+* Type aliases can be generic (parameterized by other types).
+
+## Type Alias vs Interface [#alias-vs-interface]
+
+| Feature | `type` | `interface` |
+| --- | --- | --- |
+| Extends | `type A = B & C` | `interface A extends B, C` |
+| Merging | No | Yes (declaration merging) |
+| Primitives | Yes | No |
+| Unions/Intersections | Yes | No |
+| Tuples | Yes | No |
+
+* Prefer `interface` for object shapes that may be extended.
+* Use `type` for unions, primitives, tuples, function types, generics.
+
+## When to Use Aliases [#when]
+
+* Function signatures (callbacks, event handlers).
+* Complex unions/intersections.
+* Generic types.
+* Giving semantic names to primitive types (`UserID = string`).
+
+The next lesson covers union and intersection types: [Union and Intersection Types](./m5-11).

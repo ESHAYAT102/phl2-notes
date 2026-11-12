@@ -1,26 +1,74 @@
 ---
 title: "Searching Posts by Title"
-description: "Lesson 25.4: Searching Posts by Title."
+description: "Lesson 25-4: Searching Posts by Title."
 ---
 
 A title-search query adds a text condition to the post lookup. Trace the request value into the query filter and check how an empty search value is handled.
 
-Created a get post to search posts by their title. It uses URL query to pass the query to the API.
+## The Search Parameter [#search-parameter]
 
-Example: `http://localhost:3000/posts?search=query`
+`GET /api/posts?search=query` — the `search` query parameter is optional. When present, it should match posts whose title contains the string (case-insensitive). When absent or empty, it applies no filter.
 
-A simple search function looks like this:
+## Controller Parsing [#controller-parsing]
 
-```ts
-const getAllPosts = async (payload: { search: string | undefined }) => {
-  const allPosts = await prisma.post.findMany({
-    where: {
-      title: {
-        contains: payload.search as string,
-        mode: "insensitive",
-      },
-    },
-  });
-  return allPosts;
+```ts title="./src/modules/post/post.controller.ts"
+const getAllPosts = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { search } = req.query;
+    const searchString = typeof search === "string" && search.trim() !== ""
+      ? search.trim()
+      : undefined;
+    // ...forward to service
+  } catch (err) { next(err); }
 };
 ```
+
+`req.query.search` can be:
+
+* `undefined` — parameter absent → `undefined`
+* `""` — `?search=` → empty string → treat as absent
+* `"  "` — whitespace only → trim and treat as absent
+* `"typescript"` — valid term → `"typescript"`
+
+The trim-and-check prevents accidental filters on whitespace.
+
+## Service: Case-Insensitive Contains [#service-contains]
+
+```ts title="./src/modules/post/post.service.ts"
+const getAllPosts = async (params: GetAllPostsParams) => {
+  const { search, /* other params */ } = params;
+  const where: Prisma.PostWhereInput = {};
+
+  if (search) {
+    where.OR = [
+      { title: { contains: search, mode: "insensitive" } },
+      { content: { contains: search, mode: "insensitive" } },
+    ];
+  }
+  // ...other filters, pagination
+};
+```
+
+* `contains` — SQL `ILIKE '%value%'` (case-insensitive when `mode: "insensitive"`).
+* `OR` — matches if **either** title **or** content contains the term.
+* `mode: "insensitive"` — Prisma translates to `ILIKE` on PostgreSQL, `LOWER(column) LIKE LOWER('%value%')` on other providers. Without it, the match is case-sensitive.
+
+## Empty Search Handling [#empty-search]
+
+The normalized `searchString` value determines whether a filter is applied:
+
+* `?search=hello` → `"hello"` → filter applied
+* `?search=` (empty) → `undefined` → no filter
+* `?search=%20` (space) → `undefined` → no filter
+* absent → `undefined` → no filter
+
+Returning all posts when the search is empty is the expected behavior — an explicit empty string should not filter everything out. The controller normalization guarantees this.
+
+## Performance Note [#performance]
+
+`ILIKE '%term%'` with a leading wildcard cannot use a standard B-tree index. For small datasets (less than 10k rows) this is fine. For larger datasets, consider:
+
+* PostgreSQL `pg_trgm` extension + GIN index for trigram matching.
+* A dedicated search engine (Meilisearch, Typesense, Elasticsearch) if search is a core feature.
+
+The course dataset stays small; the simple `contains` is sufficient for learning. The next lesson expands the search to tags and OR conditions: [Advanced Search with OR and HAS Conditions](./m25-5).

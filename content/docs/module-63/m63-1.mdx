@@ -3,10 +3,50 @@ title: "Why Learn Go?"
 description: "Lesson 63.1: Why Learn Go."
 ---
 
-Why Go?
+Go (often called Golang) is a statically typed, compiled language designed for building reliable, efficient software. It was created at Google in 2007 by Robert Griesemer, Rob Pike, and Ken Thompson.
 
-* fast
-* easy to read
-* minimal code
-* concurrency
-* garbage collection
+## Why Go? [#why-go]
+
+| Feature | Benefit |
+| --- | --- |
+| **Fast compilation** | Build times in seconds, not minutes |
+| **Fast execution** | Compiles to native machine code; no VM overhead |
+| **Simple syntax** | Small language spec (~50 keywords); easy to learn and read |
+| **Built-in concurrency** | Goroutines and channels make parallelism straightforward |
+| **Garbage collection** | Automatic memory management without manual malloc/free |
+| **Static typing** | Catch bugs at compile time; excellent IDE support |
+| **Single binary** | Cross-compile to any OS/arch; easy deployment |
+| **Standard library** | Comprehensive (HTTP, JSON, crypto, testing, etc.) |
+
+## When to Choose Go [#when]
+
+* **Web services / APIs** — High throughput, low latency
+* **CLI tools** — Single binary, fast startup
+* **Microservices** — Small footprint, fast startup
+* **Cloud-native apps** — Docker/Kubernetes native
+* **DevOps tooling** — Terraform, Prometheus, Docker are written in Go
+
+## Trade-offs [#tradeoffs]
+
+| Consideration | Reality |
+| --- | --- |
+| **No generics (until 1.18)** | Now supported; use when needed |
+| **Error handling** | Explicit `if err != nil` — verbose but explicit |
+| **No inheritance** | Composition over inheritance via embedding |
+| **No exceptions** | Explicit error returns; no try/catch |
+
+## Hello World [#hello]
+
+```go
+package main
+
+import "fmt"
+
+func main() {
+    fmt.Println("Hello, World!")
+}
+```
+
+Run with: `go run main.go`
+
+The next lesson covers installation: [Install Go](./m63-2).

@@ -3,10 +3,85 @@ title: "Create and Drop DB/Table"
 description: "Lesson 17.6: Create and Drop DB/Table."
 ---
 
-## Basic commands [#basic-commands]
+The fundamental DDL commands for creating and removing databases and tables.
 
-`create database test` - Create a DB
-`drop database test` - Delete a table
-`create table test (id serial, name varchar(50))` - Create a table
-`drop table test` - Delete a table
-`drop table if exists test` - Delete a table if it exists
+## Database [#database]
+
+```sql
+-- Create
+CREATE DATABASE blog_db;
+
+-- Create with owner
+CREATE DATABASE blog_db OWNER blog_user;
+
+-- Drop (irreversible!)
+DROP DATABASE blog_db;
+
+-- Drop if exists (no error if missing)
+DROP DATABASE IF EXISTS blog_db;
+```
+
+* `CREATE DATABASE` copies the template database (`template1` by default).
+* `DROP DATABASE` fails if connections exist; terminate them first:
+  ```sql
+  SELECT pg_terminate_backend(pid)
+  FROM pg_stat_activity
+  WHERE datname = 'blog_db';
+  ```
+
+## Table [#table]
+
+```sql
+CREATE TABLE users (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  email VARCHAR(255) NOT NULL UNIQUE,
+  name VARCHAR(100) NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+```
+
+### Column Definition Syntax [#column-syntax]
+
+```sql
+column_name DATA_TYPE [constraints...]
+
+constraints:
+  PRIMARY KEY
+  NOT NULL
+  UNIQUE
+  DEFAULT expression
+  CHECK (condition)
+  REFERENCES other_table(column) [ON DELETE action] [ON UPDATE action]
+  GENERATED { ALWAYS | BY DEFAULT } AS IDENTITY
+```
+
+### Drop Table [#drop-table]
+
+```sql
+DROP TABLE users;
+
+-- Safe: no error if missing
+DROP TABLE IF EXISTS users;
+
+-- Cascade: drop dependent objects (views, FKs)
+DROP TABLE users CASCADE;
+```
+
+### `IF NOT EXISTS` / `IF EXISTS` [#if-clauses]
+
+```sql
+CREATE TABLE IF NOT EXISTS users (...);  -- no error if exists
+DROP TABLE IF EXISTS users;               -- no error if missing
+```
+
+## Schema [#schema]
+
+```sql
+CREATE SCHEMA analytics;
+DROP SCHEMA analytics CASCADE;  -- drops contained objects
+```
+
+* Tables belong to a schema (`public` by default).
+* `search_path` controls unqualified table lookup.
+
+The next lesson covers column constraints: [Column Constraints](./m17-7).

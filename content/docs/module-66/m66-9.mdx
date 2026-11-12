@@ -3,46 +3,74 @@ title: "Payment Service Example"
 description: "Lesson 66.9: Payment Service Example."
 ---
 
+This lesson demonstrates the **Strategy Pattern** using interfaces for a payment service.
+
+## Interfaces Define Contracts [#interfaces]
+
 ```go
-package main
-
-import "fmt"
-
 type PaymentMethod interface {
-	pay(amount float64)
+    Pay(amount float64)
 }
+```
 
+* Interface defines what a payment method must do.
+* Any type with a `Pay(float64)` method satisfies this interface.
+
+## Concrete Implementation [#concrete]
+
+```go
 type BKash struct {
-	apiKey string
+    apiKey string
 }
 
-func NewBkash(api string) *BKash {
-	return &BKash{
-		apiKey: api,
-	}
+func NewBKash(api string) *BKash {
+    return &BKash{apiKey: api}
 }
 
-func (bk BKash) pay(amount float64) {
-	fmt.Printf("Paying %.0f taka with BKash\n", amount)
+func (b BKash) Pay(amount float64) {
+    fmt.Printf("Paying %.0f taka with BKash\n", amount)
 }
+```
 
+* `BKash` implements `PaymentMethod` by having a `Pay` method.
+* Constructor validates/sets up the instance.
+
+## Service Uses Interface [#service]
+
+```go
 type PaymentService struct {
-	method PaymentMethod
+    method PaymentMethod
 }
 
 func NewPaymentService(m PaymentMethod) *PaymentService {
-	return &PaymentService{
-		method: m,
-	}
+    return &PaymentService{method: m}
 }
 
-func (ps PaymentService) checkout(amount float64) {
-	ps.method.pay(amount)
-}
-
-func main() {
-	bkash := NewBkash("API_KEY")
-	ps := NewPaymentService(bkash)
-	ps.checkout(51)
+func (ps *PaymentService) Checkout(amount float64) {
+    ps.method.Pay(amount)
 }
 ```
+
+* `PaymentService` depends on **abstraction** (`PaymentMethod`), not concrete type.
+* Easy to swap implementations (e.g., `Nagad`, `Rocket`, `Card`).
+
+## Usage [#usage]
+
+```go
+func main() {
+    bkash := NewBKash("API_KEY")
+    ps := NewPaymentService(bkash)
+    ps.Checkout(51)
+    // Output: Paying 51 taka with BKash
+}
+```
+
+## Benefits [#benefits]
+
+| Aspect | Without Interface | With Interface |
+| --- | --- | --- |
+| Adding new method | Modify service | Add new type |
+| Testing | Hard (real API) | Easy (mock) |
+| Swapping providers | Code changes | Config change |
+
+This demonstrates **dependency inversion** — high-level module (`PaymentService`) depends on abstraction (`PaymentMethod`), not concrete implementation.

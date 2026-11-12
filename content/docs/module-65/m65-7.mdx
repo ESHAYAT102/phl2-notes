@@ -3,61 +3,88 @@ title: "Passing Arrays as Pointers"
 description: "Lesson 65.7: Passing Arrays as Pointers."
 ---
 
-Doing something to an array in a function doesn't actually edit the main array. The changes are only inside the function.
-But if you use pointers, the main array will actually change. So you must use this with caution.
+Arrays are value types in Go. Passing an array to a function copies the entire array.
 
-Examples:
-
-Without pointer:
+## Value Parameter [#value-param]
 
 ```go
-package main
-
-import "fmt"
-
-func changeArray(arr []int) {
-	arr = append(arr, 51)
-	fmt.Println("Inside function:", arr)
+func modify(arr [3]int) {
+    arr[0] = 99
 }
 
 func main() {
-	array := []int{10, 20, 30, 40, 50}
-	changeArray(array)
-	fmt.Println("Outside function:", array)
+    a := [3]int{1, 2, 3}
+    modify(a)
+    fmt.Println(a) // [1, 2, 3] — unchanged!
 }
 ```
 
-Output:
+* Copy of entire array passed.
+* Modifications don't affect original.
+
+## Pointer Parameter [#pointer-param]
 
 ```go
-Inside function: [10 20 30 40 50 51]
-Outside function: [10 20 30 40 50]
-```
-
-With pointer:
-
-```go
-package main
-
-import "fmt"
-
-func changeArray(arr *[]int) {
-	*arr = append(*arr, 51)
-	fmt.Println("Inside function:", *arr)
+func modifyPtr(arr *[3]int) {
+    arr[0] = 99
 }
 
 func main() {
-	array := []int{10, 20, 30, 40, 50}
-	changeArray(&array)
-	fmt.Println("Outside function:", array)
+    a := [3]int{1, 2, 3}
+    modifyPtr(&a)
+    fmt.Println(a) // [99, 2, 3] — changed!
 }
 ```
 
-Output:
+* Pass address with `&`.
+* Dereference with `*arr` or just `arr[0]` (auto-deref).
+
+## Slices vs Arrays [#slices]
 
 ```go
-Inside function: [10 20 30 40 50 51]
-Outside function: [10 20 30 40 50 51]
+// Slice header is small — pass by value OK for reading
+func readSlice(s []int) { ... }
+
+// To modify slice header (len/cap):
+func appendToSlice(s *[]int, v int) {
+    *s = append(*s, v)
+}
 ```
 
-Reassigning a value of an array pointer doesn't require asterisk before the variable name.
+* Slice header is small (ptr, len, cap) — pass by value is fine for reading.
+* To modify slice header (len/cap), pass pointer.
+
+## Example: Modifying Slice in Function [#example]
+
+```go
+// Without pointer (doesn't affect caller's len/cap)
+func badAppend(s []int, v int) {
+    s = append(s, v)
+}
+
+// With pointer (affects caller)
+func goodAppend(s *[]int, v int) {
+    *s = append(*s, v)
+}
+
+func main() {
+    s := []int{1, 2, 3}
+    badAppend(s, 4)
+    fmt.Println(s) // [1, 2, 3] — unchanged!
+
+    goodAppend(&s, 4)
+    fmt.Println(s) // [1, 2, 3, 4] — changed!
+}
+```
+
+## Common Patterns [#patterns]
+
+| Goal | Parameter Type |
+| --- | --- |
+| Read slice | `[]T` |
+| Mutate elements | `[]T` |
+| Append/reslice | `*[]T` |
+| Read array | `[N]T` |
+| Mutate array | `*[N]T` |
+
+The next lesson covers struct basics: [Struct Basics](./m65-8).

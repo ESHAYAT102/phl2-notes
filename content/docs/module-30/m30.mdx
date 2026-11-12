@@ -1,14 +1,295 @@
 ---
 title: "Building Blog App Frontend with Next.js"
-description: "Notes for Module 30: Building Blog App Frontend with Next.js."
+description: "Lesson 30: Building Blog App Frontend with Next.js."
 ---
 
-The previous modules built a blog API with Prisma, Express, and PostgreSQL,
-including endpoints to create, read, update, and delete posts.
+The previous modules built a blog API with Prisma, Express, and PostgreSQL, including endpoints to create, read, update, and delete posts.
 
-This module connects that API to a Next.js frontend. It covers fetching and
-displaying posts, sending mutations, handling loading and error states, and
-keeping the client UI consistent with the backend data.
+This module connects that API to a Next.js frontend. It covers fetching and displaying posts, sending mutations, handling loading and error states, and keeping the client UI consistent with the backend data.
+
+## What This Module Covers [#what-this-module-covers]
+
+* **Project Setup** — Next.js app with TypeScript, Tailwind CSS, and API client.
+* **Data Fetching** — Server Components, `fetch` with caching, SWR/React Query for client-side.
+* **Authentication** — Better Auth client, session management, protected routes.
+* **UI Components** — Post cards, forms, pagination, search, filter UI.
+* **Mutations** — Create, update, delete posts with optimistic updates.
+* **State Management** — React Query/SWR cache, React context for auth.
+
+## Project Setup [#project-setup]
+
+```bash
+npx create-next-app@latest blog-frontend --typescript --tailwind --eslint --app
+cd blog-frontend
+npm install @tanstack/react-query axios zod @hookform/resolvers react-hook-form
+```
+
+## API Client [#api-client]
+
+```ts
+// lib/api.ts
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:3000";
+
+export const api = {
+  async getPosts(params?: { page?: number; search?: string }) {
+    const res = await fetch(`${API_BASE}/api/posts?${new URLSearchParams(params)}`);
+    return res.json();
+  },
+
+  async getPost(id: string) {
+    const res = await fetch(`${API_BASE}/api/posts/${id}`);
+    return res.json();
+  },
+
+  async createPost(data: { title: string; content: string; tags?: string[] }) {
+    const res = await fetch(`${API_BASE}/api/posts`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+
+  async updatePost(id: string, data: Partial<{ title: string; content: string }>) {
+    const res = await fetch(`${API_BASE}/api/posts/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify(data),
+    });
+    return res.json();
+  },
+
+  async deletePost(id: string) {
+    const res = await fetch(`${API_BASE}/api/posts/${id}`, {
+      method: "DELETE",
+      credentials: "include",
+    });
+    return res.json();
+  },
+};
+```
+
+## React Query Setup [#react-query]
+
+```tsx
+// providers/QueryProvider.tsx
+"use client";
+
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { ReactNode } from "react";
+
+export function QueryProvider({ children }: { children: ReactNode }) {
+  const [queryClient] = useState(() => new QueryClient({
+    defaultOptions: {
+      queries: { staleTime: 1000 * 60 * 5 }, // 5 min
+    },
+  }));
+
+  return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+}
+```
+
+```tsx
+// app/layout.tsx
+import { QueryProvider } from "@/providers/QueryProvider";
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en">
+      <body>
+        <QueryProvider>{children}</QueryProvider>
+      </body>
+    </html>
+  );
+}
+```
+
+## Fetching Posts [#fetching-posts]
+
+```tsx
+// components/PostList.tsx
+"use client";
+
+import { useQuery } from "@tanstack/react-query";
+import { api } from "@/lib/api";
+
+export function PostList({ search, page }: { search?: string; page?: number }) {
+  const { data, isLoading, error } = useQuery({
+    queryKey: ["posts", search, page],
+    queryFn: () => api.getPosts({ search, page }),
+  });
+
+  if (isLoading) return <div className="animate-pulse">Loading...</div>;
+  if (error) return <div className="text-red-500">Failed to load posts</div>;
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      {data?.posts.map((post) => (
+        <PostCard key={post.id} post={post} />
+      ))}
+    </div>
+  );
+}
+```
+
+## Creating Posts [#creating-posts]
+
+```tsx
+// components/CreatePostForm.tsx
+"use client";
+
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { api } from "@/lib/api";
+
+const schema = z.object({
+  title: z.string().min(1).max(200),
+  content: z.string().min(1),
+  tags: z.array(z.string().max(50)).max(10).optional(),
+});
+
+export function CreatePostForm() {
+  const queryClient = useQueryClient();
+  const { register, handleSubmit, formState: { errors } } = useForm({
+    resolver: zodResolver(schema),
+  });
+
+  const mutation = useMutation({
+    mutationFn: (data: z.infer<typeof schema>) => api.createPost(data),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["posts"] });
+    },
+  });
+
+  const onSubmit = (data: z.infer<typeof schema>) => {
+    mutation.mutate(data);
+  };
+
+  return (
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+      <div>
+        <label htmlFor="title" className="block text-sm font-medium">Title</label>
+        <input {...register("title")} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm" />
+        {errors.title && <p className="text-red-500 text-sm">{errors.title.message}</p>}
+      </div>
+
+      <div>
+        <label htmlFor="content" className="block text-sm font-medium">Content</label>
+        <textarea {...register("content")} rows={6} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm" />
+        {errors.content && <p className="text-red-500 text-sm">{errors.content.message}</p>}
+      </div>
+
+      <button type="submit" disabled={mutation.isPending} className="btn-primary">
+        {mutation.isPending ? "Creating..." : "Create Post"}
+      </button>
+    </form>
+  );
+}
+```
+
+## Authentication [#authentication]
+
+```tsx
+// lib/auth-client.ts
+import { createAuthClient } from "better-auth/client";
+
+export const authClient = createAuthClient({
+  baseURL: process.env.NEXT_PUBLIC_API_URL,
+});
+
+// Sign in
+await authClient.signIn.email({ email, password }, { onError: (ctx) => alert(ctx.error.message) });
+
+// Get session
+const { data: session } = await authClient.getSession();
+```
+
+```tsx
+// components/AuthProvider.tsx
+"use client";
+
+import { createContext, useContext, useEffect, useState } from "react";
+import { authClient } from "@/lib/auth-client";
+
+type AuthContextType = {
+  user: User | null;
+  loading: boolean;
+  signIn: (email: string, password: string) => Promise<void>;
+  signOut: () => Promise<void>;
+};
+
+const AuthContext = createContext<AuthContextType | null>(null);
+
+export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const [user, setUser] = useState<User | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    authClient.getSession().then(({ data }) => {
+      setUser(data?.user ?? null);
+      setLoading(false);
+    });
+  }, []);
+
+  return (
+    <AuthContext.Provider value={{ user, loading, signIn: authClient.signIn.email, signOut: authClient.signOut }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
+```
+
+## Protected Routes [#protected-routes]
+
+```tsx
+// middleware.ts
+import { authClient } from "@/lib/auth-client";
+import { NextResponse } from "next/server";
+import type { NextRequest } from "next/server";
+
+export async function middleware(request: NextRequest) {
+  const { data: session } = await authClient.getSession({ headers: request.headers });
+
+  const protectedPaths = ["/dashboard", "/posts/create"];
+  const isProtected = protectedPaths.some((p) => request.nextUrl.pathname.startsWith(p));
+
+  if (isProtected && !session) {
+    return NextResponse.redirect(new URL("/sign-in", request.url));
+  }
+
+  return NextResponse.next();
+}
+
+export const config = { matcher: ["/dashboard/:path*", "/posts/create"] };
+```
+
+## Optimistic Updates [#optimistic]
+
+```tsx
+const mutation = useMutation({
+  mutationFn: (data) => api.updatePost(id, data),
+  onMutate: async (newData) => {
+    await queryClient.cancelQueries({ queryKey: ["posts"] });
+    const previous = queryClient.getQueryData(["posts"]);
+
+    queryClient.setQueryData(["posts"], (old) =>
+      old.map((post) => (post.id === id ? { ...post, ...newData } : post))
+    );
+
+    return { previous };
+  },
+  onError: (err, variables, context) => {
+    queryClient.setQueryData(["posts"], context?.previous);
+  },
+  onSettled: () => {
+    queryClient.invalidateQueries({ queryKey: ["posts"] });
+  },
+});
+```
 
 ## Related Concepts [#related-concepts]
 
@@ -16,14 +297,12 @@ keeping the client UI consistent with the backend data.
 * [Blog Search and Filtering](../module-25/m25-0)
 * [Authentication with Better Auth](../module-24/m24-0)
 
+## GitHub Repositories [#github]
+
 <Cards>
   <Card title="GitHub Repo Part 1 — Module 30" href="https://github.com/Apollo-Level2-Web-Dev/next-blog-client/tree/part-1" />
-
   <Card title="GitHub Repo Part 2 — Module 31" href="https://github.com/Apollo-Level2-Web-Dev/next-blog-client/tree/part-2" />
-
   <Card title="GitHub Repo Part 3 — Module 32" href="https://github.com/Apollo-Level2-Web-Dev/next-blog-client/tree/part-3" />
-
   <Card title="GitHub Repo Part 4 — Module 33" href="https://github.com/Apollo-Level2-Web-Dev/next-blog-client/tree/part-4" />
-
   <Card title="GitHub Repo Part 5 — Module 34" href="https://github.com/Apollo-Level2-Web-Dev/next-blog-client/tree/part-5" />
 </Cards>

@@ -5,10 +5,47 @@ description: "Lesson 15.2: Why File Systems Fail."
 
 Plain files can store data, but an application must then implement its own rules for consistency, relationships, concurrent updates, and querying. A database provides mechanisms for managing those concerns; it does not make every file-based approach invalid.
 
-#### Why not just use filesystem? [#why-not-just-use-filesystem]
+## Why Not Just Use the Filesystem? [#why-not]
 
-* Multiple Formats (txt, mp3, mp4, md)
-* Data redundency
-* Data inconsistency
-* No concurrency protocol
-* Security Issue
+### Multiple Formats [#multiple-formats]
+Data lives in `.txt`, `.csv`, `.json`, `.mp3`, `.mp4`, `.md`, each needing its own parser. A database uses a single, typed format (tables/columns) with a standard query language (SQL).
+
+```bash
+# Three files, three different parsers, one user's data split apart
+users.csv        # name,email
+users.json       # {"name": "...", "email": "..."}
+orders.json      # {"user_email": "...", "item": "..."}
+```
+
+```sql
+-- One table, one parser, one query language
+SELECT u.name, COUNT(o.id) AS orders
+FROM users u
+JOIN orders o ON o.user_email = u.email
+GROUP BY u.name;
+```
+
+### Data Redundancy [#redundancy]
+Copying the same user email into every order file duplicates data. Updating it requires finding and rewriting every file. A database stores it once (normalized) and references it by foreign key.
+
+### Data Inconsistency [#inconsistency]
+Without transactions, a crash halfway through updating multiple files leaves them in contradictory states. A database guarantees **atomicity** — all or nothing.
+
+### No Concurrency Protocol [#concurrency]
+Two processes writing to the same JSON file simultaneously corrupt it. Databases use **locking** (pessimistic) or **MVCC** (optimistic) to serialize concurrent access.
+
+### Security Issues [#security]
+File permissions are coarse (read/write/execute per user). Databases provide **row-level security**, **column-level grants**, **audit logging**, and **encryption at rest**.
+
+## When Files Are Fine [#when-files-fine]
+
+| Scenario | Use files |
+| :--- | :--- |
+| Read-only, single-writer | Static assets, config, logs |
+| Append-only, no queries | Event logs, audit trails (then load into DB) |
+| Tiny data, no relationships | Less than 100 records, flat structure |
+| Backup/export | SQL dump, CSV, Parquet |
+
+The database is not a replacement for all files — it's the right tool for **shared, structured, queried, transactional** data.
+
+The next lesson covers database model types: [Types of Database Models](./m15-3).

@@ -3,61 +3,87 @@ title: "Arrays in Go"
 description: "Lesson 65.1: Arrays in Go."
 ---
 
-## Declaring an array: [#declaring-an-array]
+An array is a fixed-size sequence of elements of the same type. The size is part of the type: `[5]int` and `[3]int` are different types.
+
+## Declaration [#declaration]
 
 ```go
-var array_name [n]int
+// Zero-valued
+var a [5]int        // [0, 0, 0, 0, 0]
+
+// With initial values
+b := [3]int{1, 2, 3}
+
+// Length inferred
+c := [...]int{1, 2, 3}
 ```
 
-In this example, `n` equals to the number of values (not indexes) the array can hold.
+| Type | Zero Value |
+| --- | --- |
+| `string` | `""` |
+| `int` | `0` |
+| `bool` | `false` |
+| `float64` | `0.0` |
 
-If you don't assign any value to them, it'll stay the default. default values for different data types:
-
-* string: "" (empty string)
-* integer: 0
-* boolean: false
-* float: 0.0
-
-## Assigning a value [#assigning-a-value]
-
-the previous code will produce an array that looks like this if you assume `n` equals to 6:
+## Accessing Elements [#access]
 
 ```go
-[0, 0, 0, 0, 0, 0]
+a := [3]int{1, 2, 3}
+a[0] = 10
+fmt.Println(a[1]) // 2
+
+// Length
+len(a) // 3
 ```
 
-So to assign a value, the code will be:
+* Indices start at 0.
+* Out-of-bounds access panics at runtime.
+
+## Array Literals [#literals]
 
 ```go
-array_name[0] = 51
+// Full
+a := [3]int{1, 2, 3}
+
+// Partial (rest zero)
+b := [5]int{1, 2}        // [1, 2, 0, 0, 0]
+
+// Indexed
+c := [5]int{1: 10, 4: 50} // [0, 10, 0, 0, 50]
 ```
 
-This code will produce an array like this:
+## Arrays Are Values [#values]
 
 ```go
-[51, 0, 0, 0, 0, 0]
+a := [3]int{1, 2, 3}
+b := a        // Copy!
+b[0] = 100
+fmt.Println(a) // [1, 2, 3] — unchanged
+fmt.Println(b) // [100, 2, 3]
 ```
 
-Use the `len()` function to check the length of an array.
+* Arrays are **value types** — assignment copies.
+* For shared data, use pointers or slices.
 
-## Declaring & Assigning In The Same Line [#declaring--assigning-in-the-same-line]
+## Iteration [#iteration]
 
 ```go
-array_name := [6]int{10, 20, 30, 40, 50, 60}
+arr := [3]int{1, 2, 3}
+
+// Traditional
+for i := 0; i < len(arr); i++ {
+    fmt.Println(arr[i])
+}
+
+// Range (preferred)
+for i, v := range arr {
+    fmt.Println(i, v)
+}
+
+// Discard index
+for _, v := range arr {
+    fmt.Println(v)
+}
 ```
 
-It is valid to declare but not assign some values, they'll set to the default (in this case, zero)
-
-Example:
-
-```go
-array_name := [6]int{10, 20, 30, 40}
-```
-
-Omitting the length creates a slice literal rather than an array literal:
-
-```go
-array_name := []int{10, 20, 30, 40, 50}
-```
-
-The slice initially has the elements listed in the literal. Append values with `append()` and keep the returned slice. An array, by contrast, has a fixed length that is part of its type.
+The next lesson covers more array operations: [More on Arrays](./m65-2).

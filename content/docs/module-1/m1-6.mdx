@@ -3,12 +3,72 @@ title: "Comparing Time Complexities"
 description: "Lesson 1.6: Comparing Time Complexities."
 ---
 
-# Comparing Time Complexities [#comparing-time-complexities]
+Complexity analysis often considers the worst case because it provides an upper bound on the work an algorithm may perform. Best-case and average-case behavior can also matter, depending on the application.
 
-Complexity analysis often considers the worst case because it provides an upper
-bound on the work an algorithm may perform. Best-case and average-case behavior
-can also matter, depending on the application.
+## Array Methods and Their Complexity [#array-methods]
 
-Array methods do not all have the same complexity. Methods that scan the array,
-such as `find`, `map`, and `filter`, are O(n). Indexed access and `push` are
-typically O(1), while operations that shift existing elements are O(n).
+Not all array methods are `O(n)`. Knowing which are constant and which are linear prevents accidental quadratic code.
+
+| Method | Time | Space | Notes |
+| --- | --- | --- | --- |
+| `arr[i]` (index access) | `O(1)` | `O(1)` | Direct memory offset |
+| `push` / `pop` | `O(1)`* | `O(1)` | Amortized for `push` |
+| `shift` / `unshift` | `O(n)` | `O(1)` | All elements re-indexed |
+| `splice` | `O(n)` | `O(1)` | Shifts remaining elements |
+| `map` / `filter` / `forEach` | `O(n)` | `O(n)` / `O(1)` | One pass; `map`/`filter` allocate |
+| `find` / `findIndex` / `includes` | `O(n)` | `O(1)` | Stops early if found |
+| `reduce` | `O(n)` | `O(1)` | One pass, accumulator only |
+| `sort` | `O(n log n)` | `O(n)` or `O(log n)` | Engine-dependent (Timsort/V8) |
+| `slice` | `O(k)` | `O(k)` | `k = end - start` |
+| `concat` | `O(n + m)` | `O(n + m)` | New array |
+| `flat` / `flatMap` | `O(total elements)` | `O(total)` | Proportional to result size |
+
+*\* `push` is amortized `O(1)` — occasionally the internal buffer grows, costing `O(n)`, but averaged over many pushes it's constant.*
+
+## Why `shift`/`unshift` Are Slow [#shift-unshift]
+
+```js
+const arr = [1, 2, 3, 4, 5];
+arr.unshift(0); // [0, 1, 2, 3, 4, 5] — every element moved one slot
+arr.shift();    // [1, 2, 3, 4, 5]  — every element moved back
+```
+
+In a dynamic array, elements are stored contiguously. Inserting/removing at index 0 requires copying all `n` elements to new positions.
+
+<Callout type="warning">
+  Avoid `shift`/`unshift` in hot loops. Use `push`/`pop` (stack) or a `Map`/`Set` for queue-like patterns, or maintain a start index and slice occasionally.
+</Callout>
+
+## When `includes` Is Not `O(1)` [#includes]
+
+```js
+const arr = [1, 2, 3];
+arr.includes(2); // O(n) — scans from index 0
+```
+
+`Array.includes` is linear. If you do this inside a loop:
+
+```js
+// O(n²) — DON'T
+for (const item of items) {
+  if (allowed.includes(item)) { ... }
+}
+
+// O(n) — DO
+const allowedSet = new Set(allowed);
+for (const item of items) {
+  if (allowedSet.has(item)) { ... }
+}
+```
+
+The `Set` version moves the `O(n)` work outside the loop.
+
+## Best / Average / Worst Case in Practice [#cases-practice]
+
+| Method | Best | Average | Worst |
+| --- | --- | --- | --- |
+| `find` / `includes` | `O(1)` (first element) | `O(n/2)` | `O(n)` (not found or last) |
+| `sort` | `O(n)` (already sorted, Timsort) | `O(n log n)` | `O(n log n)` |
+| `push` | `O(1)` | `O(1)` amortized | `O(n)` (buffer resize) |
+
+The next lesson breaks down array operation complexity in more detail: [Array Operation Complexity](./m1-7).

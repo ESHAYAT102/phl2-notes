@@ -3,6 +3,49 @@ title: "Module Introduction"
 description: "Lesson 5.1: Module Introduction."
 ---
 
-# Why use TypeScript [#why-should-we-use-typescript]
+This module introduces TypeScript — a typed superset of JavaScript that compiles to plain JavaScript. TypeScript adds static types, enabling early error detection, better tooling, and self-documenting code.
 
-* It's more readable and understandable because it has types.
+## Why TypeScript [#why-typescript]
+
+| Benefit | Explanation |
+| --- | --- |
+| **Static type checking** | Catches type errors at compile time, not runtime |
+| **IDE support** | Autocomplete, refactoring, inline errors |
+| **Self-documenting** | Types serve as living documentation |
+| **Refactoring safety** | Rename/delete with confidence |
+| **JavaScript compatibility** | Valid JS is valid TS; incremental adoption |
+
+## What This Module Covers [#what-this-module-covers]
+
+1. **Setup** — Node.js via NVM, TypeScript installation, `tsconfig.json`.
+2. **Primitive Types** — `string`, `number`, `boolean`, `void`, `unknown`, `never`.
+3. **Non-Primitive Types** — arrays, tuples, objects, type aliases.
+4. **Functions** — parameter/return types, rest parameters.
+5. **Operators** — spread, rest, destructuring, optional chaining.
+6. **Advanced Types** — unions, intersections, type aliases, `null`/`undefined` handling.
+7. **Nullish/Optional** — `??`, `?.`, optional properties.
+
+## Prerequisites [#prerequisites]
+
+* Basic JavaScript (variables, functions, arrays, objects).
+* A terminal and code editor (VS Code recommended).
+* No prior TypeScript experience needed.
+
+## Learning Approach [#approach]
+
+Each lesson introduces one concept with a minimal, runnable example. Type the code yourself, run it with `tsx` or `tsc`, and experiment with the type errors — they are your learning tool.
+
+The first difference you will feel, before any tooling:
+
+```ts
+// JavaScript: the mistake is silent until runtime
+let age = 16;
+age = "sixteen"; // no complaint
+age.toFixed(2);  // runtime crash: age is a string
+
+// TypeScript: the mistake is caught where you typed it
+let age: number = 16;
+age = "sixteen"; // compile error: Type 'string' is not assignable to type 'number'
+```
+
+The next lesson covers environment setup: [Install Node.js using NVM](./m5-2).

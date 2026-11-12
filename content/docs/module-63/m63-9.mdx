@@ -1,41 +1,143 @@
 ---
-title: "Functions with Return Values"
-description: "Lesson 63.9: Functions with Return Values."
+title: "Error Handling in Go"
+description: "Lesson 63.9: Error Handling in Go."
 ---
 
-A return type appears after the parameter list. Every path through a function
-with a return type must return a compatible value.
+Go handles errors as **values**, not exceptions. This makes error flow explicit.
+
+## The `error` Interface [#error-interface]
 
 ```go
-package main
+type error interface {
+    Error() string
+}
+```
 
+Any type with an `Error() string` method satisfies `error`.
+
+## Creating Errors [#creating]
+
+```go
+import "errors"
 import "fmt"
 
-func coffee(kind string) string {
-	return fmt.Sprintf("%s coffee", kind)
+// Simple
+err := errors.New("something went wrong")
+
+// With formatting
+err = fmt.Errorf("failed to open %s: %w", filename, err)
+
+// Custom type
+type NotFoundError struct {
+    Resource string
 }
 
-func main() {
-	drink := coffee("Americano")
-	fmt.Println("I'm having", drink)
+func (e *NotFoundError) Error() string {
+    return fmt.Sprintf("%s not found", e.Resource)
 }
 ```
 
-Go commonly returns an `error` alongside a result when an operation can fail:
+## Handling Errors [#handling]
 
 ```go
-func percentage(part, total float64) (float64, error) {
-	if total == 0 {
-		return 0, errors.New("total must not be zero")
-	}
-	return part / total * 100, nil
+file, err := os.Open("config.json")
+if err != nil {
+    log.Fatal(err) // or handle gracefully
+}
+defer file.Close()
+```
+
+* **Always check** returned errors.
+* `if err != nil` is the standard pattern.
+* Don't ignore errors with `_`.
+
+## Error Wrapping [#wrapping]
+
+```go
+// Wrap with context (Go 1.13+)
+_, err := os.Open("config.json")
+if err != nil {
+    return fmt.Errorf("load config: %w", err)
+}
+
+// Unwrap
+var pathErr *fs.PathError
+if errors.As(err, &pathErr) {
+    // handle specifically
+}
+
+// Check sentinel
+if errors.Is(err, os.ErrNotExist) {
+    // file doesn't exist
 }
 ```
 
-Handle the error before using the result. Reserve `panic` for conditions the
-current code cannot reasonably recover from.
+| Function | Purpose |
+| --- | --- |
+| `errors.New` | Create simple error |
+| `fmt.Errorf` | Format + wrap (`%w`) |
+| `errors.Is` | Check for specific error |
+| `errors.As` | Cast to specific type |
+| `errors.Unwrap` | Get wrapped error |
 
-## Related Concepts [#related-concepts]
+## Custom Error Types [#custom]
 
-* [Multiple and Named Returns](./m63-10)
-* [Go's Philosophy of Error Handling](../module-70/m70-5)
+```go
+type ValidationError struct {
+    Field string
+    Msg   string
+}
+
+func (e *ValidationError) Error() string {
+    return fmt.Sprintf("%s: %s", e.Field, e.Msg)
+}
+
+func validate(name string) error {
+    if len(name) < 3 {
+        return &ValidationError{Field: "name", Msg: "too short"}
+    }
+    return nil
+}
+
+// Usage
+if err := validate("Al"); err != nil {
+    var ve *ValidationError
+    if errors.As(err, &ve) {
+        fmt.Println(ve.Field, ve.Msg) // name: too short
+    }
+}
+```
+
+## Panic and Recover [#panic-recover]
+
+```go
+// Panic: stop normal execution, unwind stack
+func risky() {
+    panic("something broke")
+}
+
+// Recover: catch panic, resume execution
+func safe() {
+    defer func() {
+        if r := recover(); r != nil {
+            log.Printf("Recovered: %v", r)
+        }
+    }()
+    risky()
+}
+```
+
+* **Panic** — unrecoverable errors (programmer bugs, invariants violated).
+* **Recover** — only in deferred functions; converts panic to normal flow.
+* **Don't** use for normal error handling.
+
+## Best Practices [#best-practices]
+
+| Do | Don't |
+| --- | --- |
+| Return errors as values | Panic for expected failures |
+| Wrap with `%w` for context | Ignore errors (`_ = foo()`) |
+| Use sentinel errors for specific cases | Panic across package boundaries |
+| Use `errors.Is`/`As` for inspection | Use panic for control flow |
+
+The next lesson covers pointers: [Pointers in Go](./m63-10).

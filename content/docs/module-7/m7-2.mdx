@@ -3,35 +3,114 @@ title: "Inheritance, the First Pillar of OOP"
 description: "Lesson 7.2: Inheritance, the First Pillar of OOP."
 ---
 
-You can receive parameters in methods just like functions, no `this.` needed.
+Inheritance lets a subclass reuse and extend the behavior of a parent class. TypeScript enforces constructor rules and provides `instanceof` for runtime type checks.
 
-# Inheritance [#inheritance]
+## Basic Inheritance [#basic]
 
 ```ts
-class Table {
-  constructor(public living: boolean) {}
-}
+class Animal {
+  constructor(public name: string) {}
 
-class Human extends Table {
-  constructor(
-    living: boolean,
-    public job: string,
-  ) {
-    super(living);
+  speak(): void {
+    console.log(`${this.name} makes a sound`);
   }
 }
 
-const you = new Human(true, "AURA farming");
-```
+class Dog extends Animal {
+  constructor(name: string, public breed: string) {
+    super(name); // must call super() before accessing `this`
+  }
 
-A subclass that does not declare its own constructor can use the inherited constructor. If it declares a constructor, it must call `super()` before accessing `this`:
-
-```ts
-class Table {
-  constructor(public living: boolean) {}
+  speak(): void {
+    console.log(`${this.name} barks`);
+  }
 }
 
-class Chair extends Table {} // [!code highlight]
-
-const you = new Chair(false);
+const dog = new Dog("Rex", "Labrador");
+dog.speak(); // "Rex barks"
 ```
+
+* `extends` — creates subclass.
+* `super()` — calls parent constructor; **must** be called before using `this`.
+* Subclass inherits all public/protected members.
+
+## Inheriting Constructor [#inheriting-constructor]
+
+```ts
+class Base {
+  constructor(public value: number) {}
+}
+
+class Derived extends Base {} // inherits constructor
+
+const d = new Derived(42); // works: uses Base's constructor
+```
+
+* If subclass doesn't define constructor, it inherits parent's constructor.
+* If subclass defines constructor, **must call `super()`** before using `this`.
+
+## Overriding Methods [#overriding]
+
+```ts
+class Shape {
+  area(): number {
+    return 0;
+  }
+}
+
+class Circle extends Shape {
+  constructor(public radius: number) {
+    super();
+  }
+
+  area(): number {
+    return Math.PI * this.radius ** 2;
+  }
+}
+```
+
+* Subclass can override any method.
+* Use `super.method()` to call parent implementation.
+
+## Abstract Classes [#abstract]
+
+```ts
+abstract class Shape {
+  abstract area(): number; // must be implemented by subclass
+
+  describe(): void {
+    console.log(`Area: ${this.area()}`);
+  }
+}
+
+class Circle extends Shape {
+  constructor(public radius: number) {
+    super();
+  }
+
+  area(): number {
+    return Math.PI * this.radius ** 2;
+  }
+}
+```
+
+* `abstract` class — cannot be instantiated directly.
+* `abstract` method — must be implemented by concrete subclass.
+* Provides shared implementation + contract.
+
+## `instanceof` Type Guard [#instanceof]
+
+```ts
+function describe(animal: Animal) {
+  if (animal instanceof Dog) {
+    console.log(`Dog breed: ${animal.breed}`); // narrowed to Dog
+  } else {
+    console.log(`Generic animal: ${animal.name}`);
+  }
+}
+```
+
+* `instanceof` narrows type in conditional blocks.
+* Works with classes (not interfaces at runtime).
+
+The next lesson covers polymorphism: [Polymorphism, the Second Pillar of OOP](./m7-3).

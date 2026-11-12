@@ -3,22 +3,60 @@ title: "Generics in TypeScript"
 description: "Lesson 6.3: Generics in TypeScript."
 ---
 
+Generics let you write reusable, type-safe code that works with multiple types. Instead of duplicating logic for each type, you parameterize the type.
+
+## Basic Generic Type [#basic-generic]
+
 ```ts
-type GenericArray<value> = Array<value>;
+// Without generics: duplicate for each type
+type StringArray = string[];
+type NumberArray = number[];
+type BooleanArray = boolean[];
 
-const str: GenericArray<string> = ["apple", "mango", "banana"];
+// With generics: one definition
+type GenericArray<T> = T[];
 
-const int: GenericArray<number> = [3, 5, 2];
-
-const bool: GenericArray<boolean> = [true, true, false];
+const strings: GenericArray<string> = ["apple", "mango", "banana"];
+const numbers: GenericArray<number> = [3, 5, 2];
+const booleans: GenericArray<boolean> = [true, true, false];
 ```
 
-Using `GenericArray<type>` instead of `Array<type>`.
+* `<T>` — type parameter (placeholder for actual type).
+* `GenericArray<string>` — substitutes `string` for `T`.
 
-A better example:
+## Generic Tuple [#generic-tuple]
 
 ```ts
 type Coordinates<X, Y> = [X, Y];
 
-const coordinates: Coordinates<number, number> = [12, 32];
+const point: Coordinates<number, number> = [12, 32];
+const labeled: Coordinates<string, number> = ["latitude", 45];
 ```
+
+* Multiple type parameters: `<X, Y>`, `<T, U, V>`, etc.
+* Each position can have its own type parameter.
+
+## Generic Interface/Type Alias [#generic-interface]
+
+```ts
+type Result<T> =
+  | { success: true; data: T }
+  | { success: false; error: string };
+
+const success: Result<number> = { success: true, data: 42 };
+const failure: Result<string> = { success: false, error: "Not found" };
+```
+
+* Type aliases can be generic.
+* Useful for API responses, state machines, wrappers.
+
+## When to Use Generics [#when]
+
+| Scenario | Generic? |
+| --- | --- |
+| Container/collection types | Yes (`Array<T>`, `Map<K, V>`) |
+| Functions operating on any type | Yes |
+| Wrapper/result types | Yes |
+| Single concrete type | No (just use the type) |
+
+The next lesson covers generic functions: [Generics with Function](./m6-5).

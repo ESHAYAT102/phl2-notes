@@ -5,4 +5,136 @@ description: "Lesson 13.1: Module Introduction."
 
 Separate the API into routes, controllers, and services. Routes select handlers, controllers translate HTTP inputs and outputs, and services hold the application operations used by those handlers.
 
-Separate routing, request handling, and data access into modules.
+## The Three Layers [#three-layers]
+
+| Layer | Responsibility | Knows about |
+| --- | --- | --- |
+| **Routes** | URL → method → handler mapping | Paths, middleware, which controller method |
+| **Controllers** | HTTP → service → HTTP | `Request`, `Response`, status codes, validation |
+| **Services** | Business logic, data access | Database, external APIs, domain rules |
+
+```
+Request
+  │
+  ▼
+Routes (method + path match)
+  │
+  ▼
+Controller (req → service → res)
+  │
+  ▼
+Service (pure logic, DB calls)
+  │
+  ▼
+Database / External API
+```
+
+## Why Separate [#why-separate]
+
+| Benefit | Explanation |
+| --- | --- |
+| **Testability** | Services testable without HTTP; controllers testable with mock service. |
+| **Reusability** | Service logic callable from CLI, jobs, GraphQL, not just HTTP. |
+| **Maintainability** | Changes to DB schema stay in service; HTTP changes stay in controller. |
+| **Parallel work** | Frontend team needs controller signatures; backend builds service. |
+
+## Project Structure [#structure]
+
+```
+src/
+├── config/
+│   └── DB.ts              # pg Pool
+├── middlewares/
+│   ├── logger.ts
+│   └── errorHandler.ts
+├── modules/
+│   ├── users/
+│   │   ├── user.routes.ts
+│   │   ├── user.controller.ts
+│   │   └── user.service.ts
+│   └── todos/
+│       ├── todo.routes.ts
+│       ├── todo.controller.ts
+│       └── todo.service.ts
+├── server.ts              # app assembly
+└── types/
+    └── express.d.ts       # Request extensions
+```
+
+Each feature (`users`, `todos`) is a self-contained module.
+
+## Example: User Module [#example]
+
+```ts title="./src/modules/users/user.service.ts"
+import { query } from "@/config/DB";
+
+export const userService = {
+  async create(email: string, passwordHash: string) {
+    const result = await query(
+      "INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING *",
+      [email, passwordHash]
+    );
+    return result.rows[0];
+  },
+
+  async findByEmail(email: string) {
+    const result = await query("SELECT * FROM users WHERE email = $1", [email]);
+    return result.rows[0] ?? null;
+  },
+};
+```
+
+```ts title="./src/modules/users/user.controller.ts"
+import { Request, Response, NextFunction } from "express";
+import { userService } from "./user.service";
+
+export const userController = {
+  async create(req: Request, res: Response, next: NextFunction) {
+    try {
+      const { email, password } = req.body;
+      // validation here or in middleware
+      const user = await userService.create(email, password); // hash first!
+      res.status(201).json(user);
+    } catch (err) { next(err); }
+  },
+};
+```
+
+```ts title="./src/modules/users/user.routes.ts"
+import { Router } from "express";
+import { userController } from "./user.controller";
+
+const router = Router();
+
+router.post("/", userController.create);
+
+export const userRoutes = router;
+```
+
+```ts title="./src/server.ts"
+import express from "express";
+import { userRoutes } from "./modules/users/user.routes";
+
+const app = express();
+app.use(express.json());
+app.use("/api/users", userRoutes); // mount at prefix
+```
+
+The controller handles HTTP concerns; the service knows nothing about HTTP.
+
+## Dependency Direction [#dependency]
+
+```
+Routes ──▶ Controller ──▶ Service ──▶ DB
+   │           │             │
+   ▼           ▼             ▼
+Express    Request/      Pure logic
+           Response
+```
+
+* **Routes** import **Controller**.
+* **Controller** imports **Service**.
+* **Service** imports **DB config** (or repository interface).
+* **Never** the reverse — services don't import controllers.
+
+The next lesson covers bcrypt and JWT for authentication: [bcrypt Comparison and Introduction to JWT](../module-13/m13-8).

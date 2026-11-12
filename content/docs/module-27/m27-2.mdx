@@ -5,4 +5,154 @@ description: "Lesson 27.2: Creating Comment Part 1 and 2."
 
 Creating a comment requires the text and the related post and author identities. Keep the authenticated author identity separate from fields that a caller can freely supply.
 
-Letting the user add a comment to a post.
+## Controller [#controller]
+
+```ts title="./src/modules/comment/comment.controller.ts"
+import { Request, Response, NextFunction } from "express";
+import { commentService } from "./comment.service";
+import { createCommentSchema } from "./comment.validation";
+
+const createComment = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const user = req.user; // from requireAuth
+    if (!user) {
+      return res.status(401).json({ error: "Authentication required" });
+    }
+
+    const { postId } = req.params; // from mergeParams router
+    const input = createCommentSchema.parse(req.body);
+
+    const comment = await commentService.createComment({
+      postId,
+      authorId: user.id,
+      content: input.content,
+      parentId: input.parentId,
+    });
+
+    res.status(201).json(comment);
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const CommentController = { createComment, /* others below */ };
+```
+
+* `req.params.postId` comes from the parent router's `:postId` (via `mergeParams: true`).
+* `req.user.id` comes from `requireAuth` — the caller cannot spoof the author.
+* `parentId` is optional in the body; if provided, the service validates it.
+
+## Service: Create with Validation [#service-create]
+
+```ts title="./src/modules/comment/comment.service.ts"
+import { prisma } from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
+import type { CreateCommentInput } from "./comment.validation";
+
+type CreateCommentParams = {
+  postId: string;
+  authorId: string;
+  content: string;
+  parentId?: string;
+};
+
+const createComment = async (params: CreateCommentParams) => {
+  const { postId, authorId, content, parentId } = params;
+
+  // Verify the post exists
+  const post = await prisma.post.findUnique({ where: { id: postId } });
+  if (!post) {
+    throw new Error("POST_NOT_FOUND");
+  }
+
+  // If replying, verify parent exists and belongs to the same post
+  if (parentId) {
+    const parent = await prisma.comment.findUnique({ where: { id: parentId } });
+    if (!parent) {
+      throw new Error("PARENT_COMMENT_NOT_FOUND");
+    }
+    if (parent.postId !== postId) {
+      throw new Error("PARENT_COMMENT_WRONG_POST");
+    }
+  }
+
+  return prisma.comment.create({
+    data: {
+      content,
+      postId,
+      authorId,
+      parentId,
+      status: "PENDING", // default from schema; explicit for clarity
+    },
+    select: {
+      id: true,
+      content: true,
+      postId: true,
+      authorId: true,
+      parentId: true,
+      status: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+};
+
+export const commentService = { createComment, /* others below */ };
+```
+
+Validation logic:
+
+1. **Post exists** — `findUnique` on `postId`; throws if not found (controller maps to `404`).
+2. **Parent exists** — if `parentId` provided, fetch it; throws if missing (`404`).
+3. **Parent belongs to same post** — `parent.postId === postId` prevents cross-post replies (a data integrity rule).
+4. **Status defaults to `PENDING`** — admin must approve before public visibility (see [Admin Comment Status Management](../module-28/m28-1)).
+
+## Controller Error Mapping [#error-mapping]
+
+```ts
+// In createComment controller catch block:
+} catch (err) {
+  if (err instanceof Error) {
+    if (err.message === "POST_NOT_FOUND") {
+      return res.status(404).json({ error: "Post not found" });
+    }
+    if (err.message === "PARENT_COMMENT_NOT_FOUND") {
+      return res.status(404).json({ error: "Parent comment not found" });
+    }
+    if (err.message === "PARENT_COMMENT_WRONG_POST") {
+      return res.status(400).json({ error: "Parent comment does not belong to this post" });
+    }
+  }
+  next(err);
+}
+```
+
+Each validation failure maps to a specific HTTP status and message. The global handler catches unexpected errors.
+
+## Testing Creation [#testing]
+
+```bash title="terminal"
+# Sign in
+curl -X POST http://localhost:3000/api/auth/sign-in/email \
+  -H "Content-Type: application/json" -H "Origin: http://localhost:3000" \
+  -d '{"email":"user@example.com","password":"pass"}' -c cookies.txt
+
+# Top-level comment on post abc-123
+curl -X POST http://localhost:3000/api/posts/abc-123/comments \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"content":"Great post!"}'
+# 201 with comment object (status: "PENDING")
+
+# Reply to comment xyz-789
+curl -X POST http://localhost:3000/api/posts/abc-123/comments \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"content":"Thanks!","parentId":"xyz-789"}'
+
+# Cross-post reply attempt → 400
+curl -X POST http://localhost:3000/api/posts/other-post/comments \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"content":"Hijack","parentId":"xyz-789"}'
+# {"error":"Parent comment does not belong to this post"}
+```
+
+The next lesson fetches comments for a post: [Find Post Comments and Replies](./m27-4).

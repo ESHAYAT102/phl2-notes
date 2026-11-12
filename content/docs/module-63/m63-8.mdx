@@ -1,35 +1,164 @@
 ---
-title: "Basics of Functions"
-description: "Lesson 63.8: Basics of Functions."
+title: "Functions in Go"
+description: "Lesson 63.8: Functions in Go."
 ---
 
-Functions declare their parameter types after the parameter names. Parameters of
-the same type can share a type declaration:
+## Function Declaration [#declaration]
 
 ```go
-package main
-
-import "fmt"
-
-func makeCoffee(kind, size string) {
-	fmt.Printf("Making a %s %s coffee...\n", size, kind)
+// Basic function
+func add(a int, b int) int {
+    return a + b
 }
 
-func main() {
-	makeCoffee("Americano", "large")
+// Short form (same type)
+func add(a, b int) int {
+    return a + b
+}
+
+// Multiple return values
+func div(a, b float64) (float64, error) {
+    if b == 0 {
+        return 0, errors.New("division by zero")
+    }
+    return a / b, nil
 }
 ```
 
-Arguments are passed by value: a function receives a copy of each argument.
-Slices, maps, pointers, and channels contain references to underlying data, so a
-function may still affect that shared data.
+## Calling Functions [#calling]
 
-Small functions should usually do one clear job. Go does not support default or
-named arguments; use a struct when a function needs many related options.
+```go
+// Single return
+sum := add(2, 3)
 
-## Related Concepts [#related-concepts]
+// Multiple returns
+result, err := div(10, 2)
+if err != nil {
+    // handle error
+}
+```
 
-* [Functions with Return Values](./m63-9)
-* [Multiple and Named Returns](./m63-10)
-* [Pointers in Function Parameters](../module-65/m65-6)
-* [Variadic Functions](../module-67/m67-2)
+## Named Return Values [#named-returns]
+
+```go
+func div(a, b float64) (result float64, err error) {
+    if b == 0 {
+        err = errors.New("division by zero")
+        return // Naked return: returns named values
+    }
+    result = a / b
+    return
+}
+```
+
+* Named returns are initialized to zero values.
+* `return` without values returns the named values.
+* Use sparingly — can reduce clarity in long functions.
+
+## Variadic Functions [#variadic]
+
+```go
+func sum(nums ...int) int {
+    total := 0
+    for _, n := range nums {
+        total += n
+    }
+    return total
+}
+
+sum(1, 2, 3)     // 6
+sum(1, 2, 3, 4)  // 10
+sum()            // 0
+
+// Pass slice
+nums := []int{1, 2, 3}
+sum(nums...)     // 6
+```
+
+* `...T` collects arguments into `[]T`.
+* Only last parameter can be variadic.
+
+## Functions as Values [#first-class]
+
+```go
+// Function type
+type Operation func(a, b int) int
+
+func apply(op Operation, a, b int) int {
+    return op(a, b)
+}
+
+func add(a, b int) int { return a + b }
+func mul(a, b int) int { return a * b }
+
+apply(add, 2, 3) // 5
+apply(mul, 2, 3) // 6
+```
+
+### Anonymous Functions (Closures) [#closures]
+
+```go
+// Anonymous function
+func() {
+    fmt.Println("Hello")
+}()
+
+// Assigned to variable
+greet := func(name string) {
+    fmt.Println("Hello,", name)
+}
+greet("Ada")
+
+// Captures outer variables (closure)
+func counter() func() int {
+    count := 0
+    return func() int {
+        count++
+        return count
+    }
+}
+
+c := counter()
+c() // 1
+c() // 2
+```
+
+## Methods (Receiver Functions) [#methods]
+
+```go
+type Circle struct {
+    Radius float64
+}
+
+// Value receiver
+func (c Circle) Area() float64 {
+    return math.Pi * c.Radius * c.Radius
+}
+
+// Pointer receiver (mutates)
+func (c *Circle) Scale(factor float64) {
+    c.Radius *= factor
+}
+
+c := Circle{Radius: 5}
+c.Area()      // 78.54
+c.Scale(2)    // Mutates c
+c.Area()      // 314.16
+```
+
+* Value receiver (`Circle`) — receives copy; cannot mutate.
+* Pointer receiver (`*Circle`) — receives pointer; can mutate.
+* Use pointer receiver when: mutating, large struct, consistency.
+
+## Function Types as Map Keys [#func-map]
+
+```go
+ops := map[string]func(int, int) int{
+    "add": func(a, b int) int { return a + b },
+    "mul": func(a, b int) int { return a * b },
+}
+
+result := ops["add"](2, 3) // 5
+```
+
+The next lesson covers error handling: [Error Handling in Go](./m63-9).

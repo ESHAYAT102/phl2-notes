@@ -3,7 +3,111 @@ title: "Install and Run TypeScript"
 description: "Lesson 5.3: Install and Run TypeScript."
 ---
 
-Node.js versions with built-in type stripping can run TypeScript files containing supported, erasable syntax. Type stripping does not type-check the program or implement every TypeScript feature. Use the TypeScript compiler when the project requires compilation or a type check. See the [Node.js TypeScript documentation](https://nodejs.org/api/typescript.html) for runtime support.
+TypeScript can run in two ways: via the TypeScript compiler (`tsc`) for full type-checking and compilation, or directly with Node.js (v20+) using type stripping for fast development.
 
-Use `tsc --init` to create a base tsconfig file.
-In the `target` in the tsconfig file the targetted version of `es` can be declared.
+## Installation [#installation]
+
+```bash
+# As project dev dependency (recommended)
+npm install -D typescript
+# or
+bun add -D typescript
+
+# Or globally (less common)
+npm install -g typescript
+```
+
+## Running TypeScript [#running]
+
+### Option 1: `tsc` — Full Compilation [#tsc]
+
+```bash
+# Compile to JavaScript
+npx tsc
+
+# Watch mode (recompile on change)
+npx tsc --watch
+
+# Run compiled output
+node dist/index.js
+```
+
+### Option 2: `tsx` — Direct Execution (Recommended) [#tsx]
+
+```bash
+# Install
+npm install -D tsx
+# or
+bun add -D tsx
+
+# Run directly (no compile step)
+npx tsx src/index.ts
+
+# Watch mode
+npx tsx watch src/index.ts
+```
+
+* `tsx` uses Node's native TypeScript execution (type stripping).
+* Fastest for development — no separate compile step.
+* Does not type-check; pair with `tsc --noEmit` in CI.
+
+## `tsconfig.json` [#tsconfig]
+
+```bash
+# Generate starter config
+npx tsc --init
+```
+
+```json
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}
+```
+
+Key options:
+| Option | Purpose |
+| --- | --- |
+| `target` | Output JS version |
+| `module` | Module system (`NodeNext` for ESM) |
+| `strict` | Enables all strict checks |
+| `moduleResolution: "NodeNext"` | Modern ESM resolution |
+
+## Type-Check Only [#type-check]
+
+```bash
+# Check types without emitting files
+npx tsc --noEmit
+
+# In CI pipeline
+npx tsc --noEmit && npm test
+```
+
+## Verify Setup [#verify]
+
+```bash
+# Create test file
+echo 'const x: number = "hello";' > test.ts
+
+# Check error
+npx tsc --noEmit test.ts
+# test.ts:1:14 - error TS2322: Type 'string' is not assignable to type 'number'.
+```
+
+The next lesson covers primitive types: [Primitive Types](./m5-4).

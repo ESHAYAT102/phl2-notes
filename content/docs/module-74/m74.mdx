@@ -3,12 +3,93 @@ title: "GoTickets Project"
 description: "Notes for Module 74: GoTickets Project."
 ---
 
-DTO stands for **data transfer object**. Separate request and response DTOs keep
-the API contract independent from the database model.
+DTO stands for **data transfer object**. Separate request and response DTOs keep the API contract independent from the database model — the database can gain a column without changing what the API promises, and vice versa.
 
-***
+## Project Structure
 
-The completed code is available in the [GoTickets repository](https://github.com/Apollo-Level2-Web-Dev/gotickets/tree/part-2).
+* **Handlers** — HTTP layer, request/response.
+* **Services** — Business logic.
+* **Repositories** — Database operations.
+* **Models** — Database entities.
+* **DTOs** — API contracts.
+* **Middleware** — Auth, validation, logging.
 
-Move the `main.go` file out of the `cmd` folder and delete the empty `cmd` folder,
-then run the application from the project root with `go run main.go`.
+```text
+gotickets/
+├── cmd/main.go
+├── internal/
+│   ├── handler/      # HTTP layer: parses DTOs, calls service
+│   ├── service/      # business rules, transactions
+│   ├── repository/   # GORM queries
+│   ├── model/        # database entities
+│   ├── dto/          # request/response contracts
+│   └── middleware/   # auth, logging, validation
+├── go.mod
+└── go.sum
+```
+
+## DTOs in Practice [#dtos]
+
+```go
+// internal/dto/ticket.go
+
+// What the API accepts — no fields the client should not set
+type CreateTicketRequest struct {
+	EventID uint   `json:"event_id" validate:"required"`
+	Seats   int    `json:"seats"     validate:"required,min=1,max=10"`
+	UserID  uint   `json:"-"` // set from the JWT, never from the body
+}
+
+// What the API returns — no internal fields leak
+type TicketResponse struct {
+	ID        uint   `json:"id"`
+	EventName string `json:"event_name"`
+	SeatCount int    `json:"seats"`
+	CreatedAt string `json:"created_at"`
+}
+```
+
+The handler converts: model (database) → response DTO (API), and request DTO (API) → service call. Neither direction is automatic, and that conversion point is where validation and authorization belong.
+
+## Key Features
+
+* User registration with password hashing (bcrypt).
+* JWT authentication (access + refresh tokens).
+* Role-based access control (admin, user).
+* Ticket CRUD with ownership checks.
+* Concurrency-safe seat reservation.
+
+The seat reservation is the interesting part: two users clicking "buy" at the same moment must not oversell a seat. The service runs the check and the insert inside one database transaction, or uses an atomic `UPDATE ... WHERE seats_left > 0` — the repository layer is where that logic lives.
+
+## Database Relationships
+
+```text
+User 1 -----< Ticket >----- 1 Event
+User 1 -----< Booking >----- 1 Ticket
+```
+
+```sql
+-- The concurrency-safe reservation at the heart of the project
+BEGIN;
+UPDATE events
+SET seats_left = seats_left - 1
+WHERE id = $1 AND seats_left > 0;
+-- If 0 rows updated: the event is full — roll back and return 409.
+INSERT INTO tickets (user_id, event_id, seats) VALUES ($2, $1, 1);
+COMMIT;
+```
+
+The `WHERE seats_left > 0` guard is what makes the reservation safe: the database serializes competing updates, so the second transaction simply matches zero rows.
+
+## Running
+
+```bash
+# Move main.go out of cmd/
+mv cmd/main.go .
+rmdir cmd
+
+# Run
+go run main.go
+```
+
+Full code at [GoTickets repository](https://github.com/Apollo-Level2-Web-Dev/gotickets/tree/part-2).

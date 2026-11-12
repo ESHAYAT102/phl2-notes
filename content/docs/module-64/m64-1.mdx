@@ -3,36 +3,110 @@ title: "Anonymous and IIFE Functions"
 description: "Lesson 64.1: Anonymous and IIFE Functions."
 ---
 
-## Nested Function [#nested-function]
-
-Named function declarations belong at package scope. Inside another function, use a function literal and assign it to a variable when it needs a local name.
-
-Example:
+## Function Literals [#literals]
 
 ```go
-package main
+// Named function
+func greet(name string) {
+    fmt.Println("Hello,", name)
+}
 
-import "fmt"
+// Anonymous function (function literal)
+fn := func(name string) {
+    fmt.Println("Hello,", name)
+}
+fn("Ada") // Call via variable
+```
 
+* Named functions: package-level only.
+* Inside functions, use **function literals** assigned to variables.
+
+## Closures [#closures]
+
+```go
+func counter() func() int {
+    count := 0
+    return func() int {
+        count++
+        return count
+    }
+}
+
+c := counter()
+c() // 1
+c() // 2
+```
+
+* Inner function captures outer variables (`count`).
+* Each call to `counter()` creates independent closure.
+
+## Nested Functions [#nested]
+
+```go
 func main() {
-	coffee := func() {
-		fmt.Println("Making Coffee...")
-	}
-
-	coffee()
+    // Named functions CANNOT be nested in Go
+    // Use function literal instead
+    add := func(a, b int) int { return a + b }
+    fmt.Println(add(2, 3))
 }
 ```
 
-## IIFE (Immediately Invoked Function Expression) [#iife-immediately-invoked-function-expression]
+* Go does not support nested *named* function declarations.
+* Use function literals inside functions.
+
+## IIFE (Immediately Invoked Function Expression) [#iife]
 
 ```go
-package main
-
-import "fmt"
-
 func main() {
-	func() {
-		fmt.Println("Making Coffee...")
-	}()
+    // Execute immediately
+    func() {
+        fmt.Println("Making Coffee...")
+    }()
+
+    // With parameters
+    func(msg string) {
+        fmt.Println(msg)
+    }("Hello, World!")
 }
 ```
+
+* Executes immediately at definition site.
+* Useful for limiting scope, initialization.
+
+## Practical Use Cases [#use-cases]
+
+### Deferred Cleanup [#deferred]
+
+```go
+func processFile(path string) error {
+    f, err := os.Open(path)
+    if err != nil { return err }
+    defer f.Close() // Ensured cleanup
+    // ...
+}
+```
+
+### Scoped Variables [#scoped]
+
+```go
+func example() {
+    if x := compute(); x > 0 {
+        // x scoped to if block
+    }
+    // x not accessible here
+}
+```
+
+### Goroutine Launch [#goroutine]
+
+```go
+func main() {
+    go func() {
+        // Runs concurrently
+        doWork()
+    }()
+    time.Sleep(time.Second) // Wait for goroutine
+}
+```
+
+The next lesson covers function parameters: [Function Parameters in Go](./m64-2).

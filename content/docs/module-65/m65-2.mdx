@@ -3,34 +3,92 @@ title: "More on Arrays"
 description: "Lesson 65.2: More on Arrays."
 ---
 
-You can set the values in an array and print all with a `for` loop like this:
+## Iterating with Range [#range]
 
 ```go
-package main
+arr := [5]int{10, 20, 30, 40, 50}
 
-import "fmt"
+for i, v := range arr {
+    fmt.Printf("Index %d: %d\n", i, v)
+}
+// Output:
+// Index 0: 10
+// Index 1: 20
+// Index 2: 30
+// Index 3: 40
+// Index 4: 50
+```
 
-func main() {
-	var array [6]int
-	for i := 0; i < len(array); i++ {
-		array[i] = i
-		fmt.Println(array[i])
-	}
+* `range` returns index and value.
+* Use `_` to discard index: `for _, v := range arr`.
+
+## Multi-dimensional Arrays [#multi-dim]
+
+```go
+// 2x3 matrix
+matrix := [2][3]int{
+    {1, 2, 3},
+    {4, 5, 6},
+}
+
+for i, row := range matrix {
+    for j, val := range row {
+        fmt.Printf("matrix[%d][%d] = %d\n", i, j, val)
+    }
 }
 ```
 
-You can also use the modern approach with `range`:
+## Array Comparison [#comparison]
 
 ```go
-package main
+a := [3]int{1, 2, 3}
+b := [3]int{1, 2, 3}
+c := [3]int{1, 2, 4}
 
-import "fmt"
+a == b // true
+a == c // false
+
+// Only works if element types are comparable
+```
+
+## Arrays as Function Parameters [#func-params]
+
+```go
+// Pass by value (copies entire array)
+func printArray(arr [3]int) {
+    fmt.Println(arr)
+}
+
+// Pass by pointer (avoids copy, allows mutation)
+func modify(arr *[3]int) {
+    arr[0] = 99
+}
 
 func main() {
-	var array [6]int
-	for i := range array {
-		array[i] = i
-		fmt.Println(array[i])
-	}
+    arr := [3]int{1, 2, 3}
+    modify(&arr)
+    fmt.Println(arr) // [99, 2, 3]
 }
 ```
+
+* Large arrays: pass pointer to avoid copy.
+* Slices are usually preferred over arrays.
+
+## Common Pitfalls [#pitfalls]
+
+| Pitfall | Fix |
+| --- | --- |
+| `arr[5]` on len 5 | Check bounds: `if i < len(arr)` |
+| Modifying copy | Pass pointer `*[N]T` |
+| Array vs slice confusion | Use slice for dynamic data |
+
+## When to Use Arrays [#when]
+
+| Use Arrays | Use Slices |
+| --- | --- |
+| Fixed, known size | Dynamic size |
+| Performance-critical (no allocation) | Variable length |
+| Hash map keys (comparable) | General use |
+| Embedded in struct (fixed layout) | General use |
+
+The next lesson covers slices: [Slices in Go](./m65-3).

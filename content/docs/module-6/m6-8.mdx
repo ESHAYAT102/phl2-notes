@@ -3,6 +3,27 @@ title: "Enums"
 description: "Lesson 6.8: Enums."
 ---
 
+Enums define a set of named constants. TypeScript supports both numeric and string enums.
+
+## Numeric Enums [#numeric]
+
+```ts
+enum Direction {
+  Up = 1,
+  Down,
+  Left,
+  Right,
+}
+
+console.log(Direction.Up);   // 1
+console.log(Direction.Down); // 2 (auto-increment)
+```
+
+* Default starts at 0, auto-increments.
+* Reverse mapping: `Direction[1]` === `"Up"`.
+
+## String Enums [#string-enums]
+
 ```ts
 enum Roles {
   Admin = "Admin",
@@ -10,17 +31,61 @@ enum Roles {
   Guest = "Guest",
 }
 
-const canEdit = (role: Roles) => {
-  if (role === Roles.Admin || role === Roles.Editor) {
-    return true;
-  } else {
-    return false;
-  }
-};
+function canEdit(role: Roles): boolean {
+  return role === Roles.Admin || role === Roles.Editor;
+}
 
-console.log(canEdit(Roles.Admin));
+console.log(canEdit(Roles.Admin)); // true
 ```
 
-<Callout type="warning">
-  TypeScript enums are compatible with strict type checking. Regular enums generate JavaScript, however, so runtimes that only strip erasable types need a compilation step for them.
-</Callout>
+* No auto-increment; each value must be specified.
+* No reverse mapping (values are opaque).
+* Preferred for serialization (JSON-friendly).
+
+## Const Enums [#const-enums]
+
+```ts
+const enum Status {
+  Pending = "pending",
+  Success = "success",
+  Error = "error",
+}
+
+const status = Status.Success;
+// Compiles to: const status = "success";
+```
+
+* `const enum` — completely erased at compile time.
+* Inlined at use sites; no runtime object.
+* Best for performance; no reverse mapping.
+
+## Enum vs Union [#enum-vs-union]
+
+| Feature | Enum | Union Type |
+| --- | --- | --- |
+| Runtime value | Yes (object) | No (erased) |
+| Reverse mapping | Numeric only | N/A |
+| IDE autocomplete | Yes | Yes |
+| Tree-shaking | Poor (const enum good) | Excellent |
+| Extensibility | Closed | Open |
+
+* Prefer union types (`type Role = "admin" | "user"`) for most cases.
+* Use `const enum` when you need runtime values and tree-shaking.
+
+## Enum in Functions [#enum-functions]
+
+```ts
+enum Status {
+  Active = "active",
+  Inactive = "inactive",
+}
+
+function setUserStatus(userId: string, status: Status) {
+  // ...
+}
+
+setUserStatus("123", Status.Active);
+// setUserStatus("123", "pending"); // Error
+```
+
+The next lesson covers conditional types: [Conditional Types](./m6-10).

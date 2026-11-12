@@ -5,4 +5,91 @@ description: "Lesson 29.4: Dealing with Prisma Client Unknown and Initialization
 
 An initialization failure and an unknown request failure describe different stages of database access. Preserve that distinction in diagnosis instead of reporting every failure as missing data.
 
-Handled unknown errors so that the user will at least know that there's an error instead of the app just freezing or crashing.
+## Initialization Errors [#initialization]
+
+`Prisma.PrismaClientInitializationError` — the client cannot connect to the database at all. Causes:
+
+* `DATABASE_URL` wrong or missing.
+* Database server down / not accepting connections.
+* TLS/SSL misconfiguration.
+* Connection pool exhausted (too many open connections).
+* PgBouncer / proxy misconfiguration.
+
+This is an **infrastructure** problem, not a query problem. The application cannot serve any database-dependent request.
+
+## Handler [#init-handler]
+
+```ts
+if (err instanceof Prisma.PrismaClientInitializationError) {
+  console.error("Database connection failed:", err.message);
+  // Include hint for common causes in development
+  const hint = process.env.NODE_ENV === "development"
+    ? " Check DATABASE_URL and that PostgreSQL is running."
+    : "";
+  return res.status(503).json({ error: "Database unavailable" + hint });
+}
+```
+
+* `503 Service Unavailable` — the service is temporarily unable to handle requests.
+* Log the full error (includes connection string host/port — redact in production logs).
+* Do not retry automatically in the handler; the caller should retry with backoff.
+
+## Unknown Request Errors [#unknown-request]
+
+`Prisma.PrismaClientUnknownRequestError` — the query was sent but the database returned an error Prisma does not recognize. Causes:
+
+* Database version mismatch (new PostgreSQL error code).
+* Custom database extensions/functions that error.
+* Corrupted query due to driver bug.
+* Resource limits (statement timeout, lock timeout) that map to no known code.
+
+This is a **runtime** problem — the connection works, but this specific query failed unexpectedly.
+
+## Handler [#unknown-handler]
+
+```ts
+if (err instanceof Prisma.PrismaClientUnknownRequestError) {
+  console.error("Unknown database error:", err.message);
+  // In development, include the message for debugging
+  const detail = process.env.NODE_ENV === "development" ? `: ${err.message}` : "";
+  return res.status(500).json({ error: "Database error" + detail });
+}
+```
+
+* `500 Internal Server Error` — the server encountered an unexpected condition.
+* Log the full error for investigation.
+* Do not expose raw database errors to clients in production.
+
+## Distinguishing the Two [#distinguishing]
+
+| Aspect | Initialization Error | Unknown Request Error |
+| --- | --- | --- |
+| **When** | Client startup / first connection | During a specific query |
+| **Scope** | All queries fail | One query fails; others may work |
+| **Typical cause** | Config, network, server down | Query logic, DB limits, version |
+| **HTTP status** | `503` | `500` |
+| **Retry** | Retry after infra fix | Retry may succeed (transient) |
+
+## Health Check Endpoint [#health-check]
+
+Expose a route that verifies the database connection without business logic:
+
+```ts title="./src/server.ts"
+app.get("/api/health", async (_req, res) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.json({ ok: true, db: "connected" });
+  } catch {
+    res.status(503).json({ ok: false, db: "disconnected" });
+  }
+});
+```
+
+Load balancers and orchestration tools (Kubernetes, Docker Swarm) can call this for liveness/readiness probes.
+
+## Testing [#testing]
+
+* **Initialization error** — stop PostgreSQL (`systemctl stop postgresql`), hit any DB route → `503`.
+* **Unknown error** — harder to trigger; requires a query that produces an unrecognized PostgreSQL error. Verify the handler exists by checking the global error middleware code.
+
+The next lesson covers 404 middleware: [Not Found (404) Middleware Implementation](./m29-5).

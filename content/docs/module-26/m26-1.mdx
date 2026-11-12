@@ -5,4 +5,101 @@ description: "Lesson 26.1: Admin Seeding Part 1 and 2."
 
 A seed operation creates the initial administrative data the application needs. Review what happens when it runs more than once and where the initial credentials come from.
 
-Handled the admin role.
+## Why Seed an Admin [#why-seed]
+
+The blog application needs at least one admin account to:
+
+* Moderate comments (approve/reject).
+* Manage posts (feature, archive, delete any post).
+* Create additional admins.
+
+The first admin cannot be created through the UI — there is no admin to approve them. A seed script runs once during setup (or in CI/CD) to create that account.
+
+## Idempotent Seed Script [#idempotent-seed]
+
+The seed must be safe to run multiple times. If the admin already exists, update their role; if not, create them:
+
+```ts title="./prisma/seed.ts"
+import { PrismaClient } from "@prisma/client";
+import { hash } from "argon2";
+
+const prisma = new PrismaClient();
+
+async function main() {
+  const adminEmail = process.env.ADMIN_EMAIL ?? "admin@example.com";
+  const adminPassword = process.env.ADMIN_PASSWORD ?? "changeme123";
+  const adminName = process.env.ADMIN_NAME ?? "Admin";
+
+  const passwordHash = await hash(adminPassword);
+
+  await prisma.user.upsert({
+    where: { email: adminEmail },
+    update: {
+      role: "admin",
+      name: adminName,
+      emailVerified: true,
+    },
+    create: {
+      email: adminEmail,
+      name: adminName,
+      passwordHash,
+      role: "admin",
+      emailVerified: true,
+    },
+  });
+
+  console.log(`Admin user ready: ${adminEmail}`);
+}
+
+main()
+  .catch((e) => { console.error(e); process.exit(1); })
+  .finally(async () => { await prisma.$disconnect(); });
+```
+
+Key points:
+
+* `upsert` — creates if missing, updates if exists. Running the seed twice does not duplicate the user.
+* `role: "admin"` — the `additionalFields` from [Module 24](../module-24/m24-2) includes `role` with `input: false`, so only server code can set it.
+* `emailVerified: true` — the admin can sign in immediately without the verification flow.
+* `argon2` — Better Auth uses scrypt by default, but the seed script can hash with argon2 directly since it writes to the database. The password is verified by Better Auth on sign-in using its configured hasher.
+* Environment variables — credentials come from `.env` (never hardcoded). In production, inject them from a secrets manager.
+
+## Running the Seed [#running-seed]
+
+```bash title="terminal"
+# Development
+bunx prisma db seed
+
+# Or directly
+bun prisma/seed.ts
+
+# CI/CD (non-interactive)
+ADMIN_EMAIL=admin@prod.com ADMIN_PASSWORD="$(op read op://vault/admin/password)" bun prisma/seed.ts
+```
+
+Add to `package.json`:
+
+```json
+{
+  "prisma": {
+    "seed": "bun prisma/seed.ts"
+  }
+}
+```
+
+## Verifying the Admin [#verifying]
+
+```bash title="terminal"
+# Sign in as admin
+curl -X POST http://localhost:3000/api/auth/sign-in/email \
+  -H "Content-Type: application/json" \
+  -H "Origin: http://localhost:3000" \
+  -d '{"email":"admin@example.com","password":"changeme123"}' \
+  -c admin-cookies.txt
+
+# Access admin-only endpoint (from module 28)
+curl -X PATCH http://localhost:3000/api/posts/1/feature \
+  -b admin-cookies.txt
+```
+
+The next lesson covers pagination: [Creating Pagination](./m26-3).

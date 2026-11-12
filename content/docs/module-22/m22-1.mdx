@@ -3,13 +3,72 @@ title: "Welcome to Prisma ORM"
 description: "Lesson 22.1: Welcome to Prisma ORM."
 ---
 
-Prisma provides a schema and a generated client for database operations. The schema describes the models; a client query reads or changes the corresponding database records.
+Prisma is a next-generation ORM for Node.js and TypeScript. It provides a **type-safe database client**, a **declarative schema language**, and **migration tooling** — all designed to work together.
 
-Prisma is open source which supports:
+## What Prisma Provides [#what-prisma-provides]
 
-* PostgreSQL
-* MySQL
-* SQLite
-* SQL Server
-* CockroachDB
-* MongoDB
+| Component | Purpose |
+| --- | --- |
+| **Prisma Schema** | Declarative data model (`.prisma` file) |
+| **Prisma Client** | Type-safe, auto-generated query builder |
+| **Prisma Migrate** | Schema migration system (versioned, reversible) |
+| **Prisma Studio** | Visual database browser (`npx prisma studio`) |
+
+## Supported Databases [#databases]
+
+| Database | Provider String |
+| --- | --- |
+| PostgreSQL | `postgresql` |
+| MySQL | `mysql` |
+| SQLite | `sqlite` |
+| SQL Server | `sqlserver` |
+| CockroachDB | `cockroachdb` |
+| MongoDB | `mongodb` |
+| PlanetScale | `mysql` (with `referentialIntegrity` preview) |
+
+## Why Prisma [#why-prisma]
+
+| Feature | Benefit |
+| --- | --- |
+| **Type safety** | Query results fully typed from schema |
+| **Auto-completion** | IDE knows your models and relations |
+| **Migration history** | Versioned, reviewable schema changes |
+| **No SQL strings** | Compose queries in TypeScript |
+| **Relation API** | `include`, `select` replace manual joins |
+
+## Quick Example [#quick-example]
+
+```prisma
+// schema.prisma
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  name      String?
+  posts     Post[]
+}
+
+model Post {
+  id        Int      @id @default(autoincrement())
+  title     String
+  content   String?
+  author    User     @relation(fields: [authorId], references: [id])
+  authorId  Int
+}
+```
+
+```ts
+// app.ts
+import { PrismaClient } from '@prisma/client';
+const prisma = new PrismaClient();
+
+const user = await prisma.user.create({
+  data: { email: 'ada@ex.com', name: 'Ada' },
+});
+
+const posts = await prisma.post.findMany({
+  where: { authorId: user.id },
+  include: { author: true },
+});
+```
+
+The next lesson covers setup: [Prisma Learning Plan and Setting Up Prisma](./m22-2).

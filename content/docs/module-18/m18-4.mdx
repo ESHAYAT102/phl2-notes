@@ -5,4 +5,112 @@ description: "Lesson 18.4: DISTINCT and WHERE Filtering."
 
 `DISTINCT` removes duplicate rows from the selected result. With several selected columns, uniqueness applies to the combination of those values, not each column independently.
 
-The WHERE keyword is used to add a condition.
+## `DISTINCT` [#distinct]
+
+```sql
+-- Single column: unique values
+SELECT DISTINCT role FROM users;
+-- admin, user
+
+-- Multiple columns: unique combinations
+SELECT DISTINCT role, is_active FROM users;
+-- (admin, true), (user, true), (user, false)
+```
+
+* Applies to **all** selected columns together.
+* `DISTINCT ON (col1, col2)` — keep first row per distinct combination of listed columns (PostgreSQL extension):
+  ```sql
+  SELECT DISTINCT ON (role) role, name FROM users ORDER BY role, created_at;
+  -- First user per role
+  ```
+
+## `WHERE` Clause [#where]
+
+Filters rows **before** any grouping, aggregation, or sorting.
+
+```sql
+SELECT * FROM users
+WHERE role = 'admin'
+  AND is_active = true
+  AND age > 25;
+```
+
+### Operators [#operators]
+
+| Category | Operators |
+| --- | --- |
+| **Comparison** | `=`, `!=` / `<>`, `<`, `>`, `<=`, `>=` |
+| **Null check** | `IS NULL`, `IS NOT NULL` |
+| **Pattern** | `LIKE`, `ILIKE`, `~` (regex), `~*` (regex case-insensitive) |
+| **Set** | `IN (val1, val2)`, `NOT IN (...)`, `BETWEEN a AND b` |
+| **Boolean** | `AND`, `OR`, `NOT` |
+
+### Precedence [#precedence]
+
+1. Comparison (`=`, `<`, `IN`, `LIKE`, etc.)
+2. `NOT`
+3. `AND`
+4. `OR`
+
+Use parentheses to override:
+```sql
+WHERE (role = 'admin' OR role = 'moderator') AND is_active = true;
+```
+
+## Common Patterns [#patterns]
+
+### Equality
+```sql
+WHERE email = 'ada@ex.com'
+WHERE id = '550e8400-e29b-41d4-a716-446655440000'
+```
+
+### Range
+```sql
+WHERE age BETWEEN 18 AND 65
+WHERE created_at >= '2024-01-01' AND created_at < '2024-02-01'
+```
+
+### Set Membership
+```sql
+WHERE role IN ('admin', 'moderator')
+WHERE status NOT IN ('banned', 'deleted')
+```
+
+### Pattern Matching
+```sql
+WHERE email LIKE '%@example.com'
+WHERE name ILIKE 'ada%'  -- case-insensitive
+WHERE bio ~ '\d{3}-\d{3}-\d{4}'  -- regex
+```
+
+### Null Checks
+```sql
+WHERE email IS NULL
+WHERE phone IS NOT NULL
+```
+
+### Combining
+```sql
+WHERE role = 'admin' AND is_active = true
+WHERE role = 'admin' OR role = 'moderator'
+WHERE NOT is_active
+WHERE (role = 'admin' OR role = 'moderator') AND is_active = true
+```
+
+## `WHERE` vs `HAVING` [#where-vs-having]
+
+| Clause | Stage | Can Use Aggregates |
+| --- | --- | --- |
+| `WHERE` | Before grouping | No |
+| `HAVING` | After grouping | Yes |
+
+```sql
+-- WHERE: filter input rows
+SELECT role, COUNT(*) FROM users WHERE is_active = true GROUP BY role;
+
+-- HAVING: filter groups
+SELECT role, COUNT(*) FROM users GROUP BY role HAVING COUNT(*) > 10;
+```
+
+The next lesson covers `AND` and `OR`: [Filtering with AND and OR](./m18-5).

@@ -3,5 +3,124 @@ title: "Upsert in Prisma (Update and Delete)"
 description: "Lesson 22.10: Upsert in Prisma (Update and Delete)."
 ---
 
-Use `upsert` to create a data if it doesn't exist or update it if it already exists.
-Takes the `update` key to receive the data that needs to be updated, and the `create` key takes in the keys that needs to be created if the data doesn't exist. Must use the `where` key to find the dedicated data.
+Use `upsert` to create a record if it doesn't exist or update it if it already exists. It takes a `where` filter, an `update` object, and a `create` object — all in one atomic operation.
+
+## Syntax [#syntax]
+
+```ts
+const user = await prisma.user.upsert({
+  where: { email: 'ada@ex.com' },  // unique filter
+  update: { name: 'Ada Lovelace' }, // if exists
+  create: { email: 'ada@ex.com', name: 'Ada' }, // if not exists
+});
+```
+
+* `where` — unique field(s) to check existence (must be `@unique` or `@id`).
+* `update` — applied if record exists.
+* `create` — applied if record does not exist.
+* **Atomic** — single database statement, no race condition.
+
+## Common Patterns [#patterns]
+
+### Idempotent Create-or-Update [#idempotent]
+
+```ts
+// Sync external data (e.g., from API)
+for (const extUser of externalUsers) {
+  await prisma.user.upsert({
+    where: { externalId: extUser.id },
+    update: { name: extUser.name, email: extUser.email, lastSynced: new Date() },
+    create: { externalId: extUser.id, name: extUser.name, email: extUser.email },
+  });
+}
+```
+
+* Runs safely multiple times — no duplicates.
+
+### Increment on Upsert [#increment]
+
+```ts
+await prisma.counter.upsert({
+  where: { name: 'page_views' },
+  update: { count: { increment: 1 } },
+  create: { name: 'page_views', count: 1 },
+});
+```
+
+* Atomic counter — no lost increments under concurrency.
+
+### Upsert with Relations [#relations]
+
+```ts
+await prisma.user.upsert({
+  where: { email: 'ada@ex.com' },
+  update: { name: 'Ada', posts: { create: { title: 'New Post' } } },
+  create: {
+    email: 'ada@ex.com',
+    name: 'Ada',
+    posts: { create: { title: 'First Post' } },
+  },
+});
+```
+
+* `create` and `update` can include nested writes.
+
+## `update` vs `create` Fields [#fields]
+
+| Field | Behavior |
+| --- | --- |
+| In both `update` and `create` | Always applied |
+| Only in `create` | Applied only on insert |
+| Only in `update` | Applied only on update |
+
+```ts
+await prisma.user.upsert({
+  where: { email: 'ada@ex.com' },
+  update: { lastLogin: new Date() },      // only on update
+  create: {
+    email: 'ada@ex.com',
+    name: 'Ada',
+    createdAt: new Date(),                // only on create
+  },
+});
+```
+
+## Upsert with Composite Unique [#composite]
+
+```prisma
+model Enrollment {
+  studentId Int
+  courseId  Int
+  @@unique([studentId, courseId])
+}
+```
+
+```ts
+await prisma.enrollment.upsert({
+  where: { studentId_courseId: { studentId: 1, courseId: 2 } },
+  update: { status: 'ACTIVE' },
+  create: { studentId: 1, courseId: 2, status: 'ACTIVE' },
+});
+```
+
+* Composite unique keys use `_` concatenated field names in `where`.
+
+## Error Codes [#errors]
+
+| Code | Meaning |
+| --- | --- |
+| `P2002` | Unique constraint violation (if `where` not unique) |
+| `P2025` | Record not found (shouldn't happen with upsert) |
+
+## When to Use Upsert [#when]
+
+| Scenario | Use Upsert? |
+| --- | --- |
+| Sync external data | Yes |
+| "Get or create" pattern | Yes |
+| Atomic counter | Yes |
+| Complex conditional logic | Maybe (use transaction) |
+| Simple create (know it's new) | No (use `create`) |
+| Simple update (know it exists) | No (use `update`) |
+
+This completes the Prisma module. The next module covers Go basics: [Module 63: Go Fundamentals](../module-63/m63-0).

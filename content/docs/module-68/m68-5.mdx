@@ -3,6 +3,81 @@ title: "Defer with Closures"
 description: "Lesson 68.5: Defer with Closures."
 ---
 
-If you use a function as a defer that receives a parameter, it'll store the value at the line it's declared.
-For example, if you create a defer function that stores a variable that has an `int` value '10' by receiving it as a parameter.
-Changing the variable afterward, for example with `variable + 100`. The value in the deferred function will still be 10.
+A deferred function captures variables at the time of **declaration**, not execution.
+
+## Capture by Value [#capture-value]
+
+```go
+func main() {
+    x := 10
+    defer func(v int) {
+        fmt.Println("deferred:", v) // Prints 10
+    }(x) // Captures x=10 NOW
+
+    x = 100 // Change later
+    fmt.Println("main:", x) // 100
+}
+// Output: main: 100, deferred: 10
+```
+
+* Parameter `v` captures `x` at defer declaration time.
+* Later changes to `x` don't affect captured value.
+
+## Capture by Reference [#capture-ref]
+
+```go
+func main() {
+    x := 10
+    defer func() {
+        fmt.Println("deferred:", x) // Captures variable, not value
+    }()
+
+    x = 100
+    fmt.Println("main:", x) // 100
+}
+// Output: main: 100, deferred: 100
+```
+
+* No parameters → captures variable by reference.
+* Sees latest value at execution time.
+
+## Practical Example [#practical]
+
+```go
+func processFiles(paths []string) error {
+    for _, path := range paths {
+        path := path // Capture loop variable
+        f, err := os.Open(path)
+        if err != nil {
+            return err
+        }
+        defer f.Close() // Each iteration gets its own f
+
+        // Process f...
+    }
+    return nil
+}
+```
+
+* `path := path` creates new variable per iteration.
+* Without it, all defers would share same `path` (last value).
+
+## Common Pitfall [#pitfall]
+
+```go
+// WRONG: all defers see final i
+for i := 0; i < 3; i++ {
+    defer fmt.Println(i) // Prints 2, 2, 2
+}
+
+// CORRECT: capture i
+for i := 0; i < 3; i++ {
+    i := i // Shadow loop variable
+    defer fmt.Println(i) // Prints 2, 1, 0
+}
+```
+
+* Loop variable reused across iterations.
+* Create new variable per iteration: `i := i`.
+
+The next lesson covers [Defer with Named Return Values](./m68-6).

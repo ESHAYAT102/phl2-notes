@@ -1,0 +1,184 @@
+---
+title: "Error Handling Patterns in Go"
+description: "Lesson 64.9: Error Handling Patterns in Go."
+---
+
+Go handles errors as **values**, not exceptions. This makes error flow explicit.
+
+## The `error` Interface [#error-interface]
+
+```go
+type error interface {
+    Error() string
+}
+```
+
+Any type with an `Error() string` method satisfies `error`.
+
+## Creating Errors [#creating]
+
+```go
+import "errors"
+import "fmt"
+
+// Simple
+err := errors.New("something went wrong")
+
+// With formatting
+err = fmt.Errorf("failed to open %s: %w", filename, err)
+
+// Custom type
+type NotFoundError struct {
+    Resource string
+}
+
+func (e *NotFoundError) Error() string {
+    return fmt.Sprintf("%s not found", e.Resource)
+}
+```
+
+## Handling Errors [#handling]
+
+```go
+file, err := os.Open("config.json")
+if err != nil {
+    log.Fatal(err) // or handle gracefully
+}
+defer file.Close()
+```
+
+* **Always check** returned errors.
+* `if err != nil` is the standard pattern.
+* Don't ignore errors with `_`.
+
+## Error Wrapping [#wrapping]
+
+```go
+// Wrap with context (Go 1.13+)
+_, err := os.Open("config.json")
+if err != nil {
+    return fmt.Errorf("load config: %w", err)
+}
+
+// Unwrap
+var pathErr *fs.PathError
+if errors.As(err, &pathErr) {
+    // handle specifically
+}
+
+// Check sentinel
+if errors.Is(err, os.ErrNotExist) {
+    // file doesn't exist
+}
+```
+
+| Function | Purpose |
+| --- | --- |
+| `errors.New` | Create simple error |
+| `fmt.Errorf` | Format + wrap (`%w`) |
+| `errors.Is` | Check for specific error |
+| `errors.As` | Cast to specific type |
+| `errors.Unwrap` | Get wrapped error |
+
+## Custom Error Types [#custom]
+
+```go
+type ValidationError struct {
+    Field string
+    Msg   string
+}
+
+func (e *ValidationError) Error() string {
+    return fmt.Sprintf("%s: %s", e.Field, e.Msg)
+}
+
+func validate(name string) error {
+    if len(name) < 3 {
+        return &ValidationError{Field: "name", Msg: "too short"}
+    }
+    return nil
+}
+
+// Usage
+if err := validate("Al"); err != nil {
+    var ve *ValidationError
+    if errors.As(err, &ve) {
+        fmt.Println(ve.Field, ve.Msg) // name: too short
+    }
+}
+```
+
+## Sentinel Errors [#sentinel]
+
+```go
+var ErrNotFound = errors.New("not found")
+
+func find(id string) (*Item, error) {
+    if id == "" {
+        return nil, ErrNotFound
+    }
+    // ...
+}
+
+// Caller
+if errors.Is(err, ErrNotFound) {
+    // handle not found
+}
+```
+
+## Error Handling Patterns [#patterns]
+
+### Check and Return [#check-return]
+
+```go
+func process() error {
+    data, err := readFile()
+    if err != nil {
+        return fmt.Errorf("read: %w", err)
+    }
+    // ...
+}
+```
+
+### Wrap Context [#wrap-context]
+
+```go
+func loadConfig() error {
+    data, err := os.ReadFile("config.json")
+    if err != nil {
+        return fmt.Errorf("read config: %w", err)
+    }
+    // ...
+}
+```
+
+### Sentinel Check [#sentinel-check]
+
+```go
+if errors.Is(err, os.ErrNotExist) {
+    // file missing
+} else if errors.Is(err, ErrNotFound) {
+    // custom not found
+}
+```
+
+### Type Assertion [#type-assert]
+
+```go
+var ve *ValidationError
+if errors.As(err, &ve) {
+    // ve.Field, ve.Msg available
+}
+```
+
+## Best Practices [#best-practices]
+
+| Do | Don't |
+| --- | --- |
+| Return errors as values | Panic for expected failures |
+| Wrap with `%w` for context | Ignore errors (`_ = foo()`) |
+| Use sentinel errors for specific cases | Create new error types for everything |
+| Use `errors.Is`/`As` for inspection | Use `panic` for control flow |
+| Handle error at appropriate level | Log and return at same level |
+
+The next lesson covers context: [Context in Go](./m64-10).

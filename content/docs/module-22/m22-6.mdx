@@ -5,4 +5,124 @@ description: "Lesson 22.6: Prisma Model Relations and Enums."
 
 Relations connect models, while enums restrict a field to a named set of values. Check which side stores the reference and whether the relationship is required or optional.
 
-RTFD
+## Required vs Optional Relations [#required-optional]
+
+```prisma
+model Post {
+  author   User  @relation(fields: [authorId], references: [id])
+  authorId Int    // required (not nullable)
+}
+
+model Comment {
+  author   User?  @relation(fields: [authorId], references: [id])
+  authorId Int?    // optional (nullable)
+}
+```
+
+* `authorId Int` — required FK (NOT NULL in DB).
+* `authorId Int?` — optional FK (nullable in DB).
+* Relation field mirrors: `User` vs `User?`.
+
+## Self-Relation [#self-relation]
+
+```prisma
+model Comment {
+  id       Int       @id @default(autoincrement())
+  content  String
+  parentId Int?
+  parent   Comment?  @relation("CommentReplies", fields: [parentId], references: [id])
+  replies  Comment[] @relation("CommentReplies")
+}
+```
+
+* `@relation("name")` — required when multiple relations to same model.
+* `parentId` optional → top-level comments have no parent.
+
+## Referential Actions [#referential-actions]
+
+```prisma
+model Post {
+  author   User  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId Int
+}
+```
+
+| Action | Behavior |
+| --- | --- |
+| `Cascade` | Delete children when parent deleted |
+| `SetNull` | Set FK to NULL (requires nullable) |
+| `Restrict` | Block delete if children exist |
+| `NoAction` | Same as Restrict (deferred) |
+| `SetDefault` | Set FK to default value |
+
+* Default: `Restrict` (blocks deletion if children exist).
+* `Cascade` matches PostgreSQL `ON DELETE CASCADE`.
+
+## Enums [#enums]
+
+```prisma
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum Role {
+  USER
+  ADMIN
+  MODERATOR
+}
+
+model Post {
+  status PostStatus @default(DRAFT)
+}
+
+model User {
+  role Role @default(USER)
+}
+```
+
+* Defined at top level (outside models).
+* Stored as native enum in PostgreSQL (`CREATE TYPE`).
+* Type-safe in Prisma Client: `PostStatus.DRAFT`.
+
+## Enum in Queries [#enum-queries]
+
+```ts
+// Create with enum
+await prisma.post.create({
+  data: { title: 'Hello', status: 'PUBLISHED' },  // string works
+  // or
+  data: { title: 'Hello', status: Prisma.PostStatus.PUBLISHED },
+});
+
+// Filter by enum
+const published = await prisma.post.findMany({
+  where: { status: 'PUBLISHED' },
+});
+
+// Multiple values
+const draftOrArchived = await prisma.post.findMany({
+  where: { status: { in: ['DRAFT', 'ARCHIVED'] } },
+});
+```
+
+## Indexes [#indexes]
+
+```prisma
+model Post {
+  id        Int      @id @default(autoincrement())
+  authorId  Int
+  status    PostStatus
+
+  @@index([authorId])
+  @@index([status, createdAt])
+  @@unique([title, authorId])  // composite unique
+}
+```
+
+* `@@index` — non-unique index.
+* `@@unique` — composite unique constraint.
+* Order in `@@index` matters for query patterns.
+
+The next lesson covers reading data with `select` and `include`: [Reading Data using Select and Include](./m22-8).

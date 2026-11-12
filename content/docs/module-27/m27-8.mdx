@@ -5,4 +5,135 @@ description: "Lesson 27.8: Delete Comment."
 
 Deleting a comment changes a resource owned by a user. Establish the access rule, locate the record, and return a clear outcome when the comment does not exist.
 
-Made a `delete` API to let a user delete one of their comments, also Admins can delete any comment.
+## Access Rule [#access-rule]
+
+| Caller | May delete |
+| --- | --- |
+| Comment author | Yes (own comments) |
+| Admin | Yes (any comment) |
+| Other users | No |
+| Guest | No |
+
+The rule is: `comment.authorId === user.id || user.role === "admin"`.
+
+## Service [#service]
+
+```ts title="./src/modules/comment/comment.service.ts"
+type DeleteCommentParams = {
+  commentId: string;
+  requesterId: string;
+  requesterRole: string;
+};
+
+const deleteComment = async ({ commentId, requesterId, requesterRole }: DeleteCommentParams) => {
+  const isAdmin = requesterRole === "admin";
+
+  const comment = await prisma.comment.findUnique({
+    where: { id: commentId },
+    select: { id: true, authorId: true, parentId: true },
+  });
+
+  if (!comment) {
+    throw new Error("COMMENT_NOT_FOUND");
+  }
+
+  const isAuthor = comment.authorId === requesterId;
+  if (!isAdmin && !isAuthor) {
+    throw new Error("FORBIDDEN");
+  }
+
+  // Hard delete — cascades to replies via onDelete: Cascade in schema
+  await prisma.comment.delete({ where: { id: commentId } });
+
+  return { deleted: true, id: commentId };
+};
+```
+
+* `select: { id, authorId, parentId }` — fetches only what's needed for the authorization check.
+* `isAuthor` check — compares `comment.authorId` with the requester's ID.
+* `FORBIDDEN` error for authenticated but unauthorized — maps to `403`.
+* `prisma.comment.delete` — hard deletes the row. The schema's `onDelete: Cascade` on the `parentId` self-relation automatically deletes replies (see [Delete Comment with Cascade](./m27-9)).
+
+## Controller [#controller]
+
+```ts title="./src/modules/comment/comment.controller.ts"
+const deleteComment = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const requesterId = req.user!.id; // requireAuth guarantees user
+    const requesterRole = req.user!.role;
+
+    const result = await commentService.deleteComment({
+      commentId: id,
+      requesterId,
+      requesterRole,
+    });
+
+    res.status(200).json(result);
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === "COMMENT_NOT_FOUND") {
+        return res.status(404).json({ error: "Comment not found" });
+      }
+      if (err.message === "FORBIDDEN") {
+        return res.status(403).json({ error: "You can only delete your own comments" });
+      }
+    }
+    next(err);
+  }
+};
+```
+
+* `req.user!` — non-null assertion safe because `requireAuth` runs first (mounted in router).
+* Error mapping: `NOT_FOUND` → `404`, `FORBIDDEN` → `403`.
+
+## Router [#router]
+
+```ts title="./src/modules/comment/comment.router.ts"
+import { requireAuth } from "@/middlewares/requireAuth";
+
+router.delete("/:id", requireAuth, CommentController.deleteComment);
+```
+
+## Soft Delete Alternative [#soft-delete]
+
+If the application requires audit trails or undo, use a status field instead of hard delete:
+
+```prisma
+model Comment {
+  // ...
+  deletedAt DateTime?
+  // ...
+}
+```
+
+```ts
+await prisma.comment.update({
+  where: { id: commentId },
+  data: { deletedAt: new Date(), status: "REJECTED" },
+});
+```
+
+And add `deletedAt: null` to all `where` clauses. The course uses hard delete with cascade; soft delete is shown for reference.
+
+## Testing [#testing]
+
+```bash title="terminal"
+# Author deletes own comment
+curl -X DELETE http://localhost:3000/api/posts/abc-123/comments/xyz-789 -b cookies.txt
+# {"deleted":true,"id":"xyz-789"}
+
+# Admin deletes any comment
+curl -X DELETE http://localhost:3000/api/posts/abc-123/comments/xyz-789 -b admin-cookies.txt
+# {"deleted":true,"id":"xyz-789"}
+
+# Other user attempts → 403
+curl -X DELETE http://localhost:3000/api/posts/abc-123/comments/xyz-789 -b other-user-cookies.txt
+# {"error":"You can only delete your own comments"}
+
+# Non-existent → 404
+curl -X DELETE http://localhost:3000/api/posts/abc-123/comments/does-not-exist -b cookies.txt
+# {"error":"Comment not found"}
+```
+
+The next lesson covers cascade behavior: [Delete Comment with Cascade](./m27-9).

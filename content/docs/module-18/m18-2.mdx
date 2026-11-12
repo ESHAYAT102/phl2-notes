@@ -3,23 +3,111 @@ title: "ALTER Default Values and Column Constraints"
 description: "Lesson 18.2: ALTER Default Values and Column Constraints."
 ---
 
-Defaults supply values when an INSERT omits a column; constraints restrict which stored values are allowed. Changing a default does not automatically replace values in existing rows.
+Defaults supply values when an `INSERT` omits a column; constraints restrict which stored values are allowed. Changing a default does not automatically replace values in existing rows.
 
-Set default value:
+## Changing a Default [#change-default]
 
-```
-alter table users
-alter column email set default 'test@mail.com'
+```sql
+-- Set new default
+ALTER TABLE users
+ALTER COLUMN email SET DEFAULT 'user@default.com';
+
+-- Remove default (revert to NULL)
+ALTER TABLE users
+ALTER COLUMN email DROP DEFAULT;
 ```
 
-Add constraint:
+* **Only affects future `INSERT`s** — existing rows keep their current values.
+* To backfill: `UPDATE users SET email = 'user@default.com' WHERE email IS NULL;`
 
-```
-alter table users add constraint unique_users_email unique(email)
+## Adding a Constraint [#add-constraint]
+
+```sql
+-- Add UNIQUE constraint (checks existing data first)
+ALTER TABLE users
+ADD CONSTRAINT uq_users_email UNIQUE (email);
+
+-- Add CHECK constraint
+ALTER TABLE users
+ADD CONSTRAINT chk_age CHECK (age >= 13);
+
+-- Add FOREIGN KEY
+ALTER TABLE posts
+ADD CONSTRAINT fk_posts_author
+FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE;
 ```
 
-Drop constraint:
+* **Validates existing data** — fails if any row violates the new rule.
+* Use `NOT VALID` to skip validation (then `VALIDATE CONSTRAINT` later):
+  ```sql
+  ALTER TABLE users ADD CONSTRAINT chk_age CHECK (age >= 13) NOT VALID;
+  -- later:
+  ALTER TABLE users VALIDATE CONSTRAINT chk_age;
+  ```
 
+## Dropping a Constraint [#drop-constraint]
+
+```sql
+-- By name (recommended)
+ALTER TABLE users DROP CONSTRAINT uq_users_email;
+
+-- By type (if only one of that type on column)
+ALTER TABLE users DROP CONSTRAINT uq_users_email;
+-- or for CHECK:
+ALTER TABLE users DROP CONSTRAINT chk_age;
 ```
-alter table users drop constraint unique_users_email
+
+* Use `\d table_name` in `psql` to see constraint names.
+* Dropping a PK/FK may require `CASCADE` if other objects depend on it.
+
+## Modifying a Constraint [#modifying]
+
+Constraints cannot be altered in place. Drop and recreate:
+
+```sql
+ALTER TABLE users DROP CONSTRAINT chk_age;
+ALTER TABLE users ADD CONSTRAINT chk_age CHECK (age BETWEEN 13 AND 120);
 ```
+
+* For `NOT NULL`: `ALTER COLUMN ... SET NOT NULL` / `DROP NOT NULL`.
+* For `DEFAULT`: `ALTER COLUMN ... SET DEFAULT ...` / `DROP DEFAULT`.
+
+## Setting/Dropping `NOT NULL` [#not-null]
+
+```sql
+-- Add NOT NULL (fails if any NULL exists)
+ALTER TABLE users
+ALTER COLUMN email SET NOT NULL;
+
+-- Remove NOT NULL
+ALTER TABLE users
+ALTER COLUMN email DROP NOT NULL;
+```
+
+* Adding `NOT NULL` scans the table — may take time on large tables.
+* Workaround for large tables: add `CHECK (col IS NOT NULL) NOT VALID`, validate, then `SET NOT NULL`.
+
+## Changing Column Type [#change-type]
+
+```sql
+ALTER TABLE users
+ALTER COLUMN age TYPE INTEGER USING age::INTEGER;
+```
+
+* `USING` clause converts existing data.
+* Requires table rewrite — exclusive lock, may take time on large tables.
+
+## Renaming [#renaming]
+
+```sql
+-- Column
+ALTER TABLE users RENAME COLUMN email TO email_address;
+
+-- Table
+ALTER TABLE users RENAME TO app_users;
+
+-- Constraint
+ALTER TABLE users RENAME CONSTRAINT uq_users_email TO uq_app_users_email;
+```
+
+The next lesson covers `SELECT` basics: [SELECT Basics — Sorting and Aliases](./m18-3).

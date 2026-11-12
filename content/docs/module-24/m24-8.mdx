@@ -5,4 +5,154 @@ description: "Lesson 24.8: Authentication Middleware — Part 1 (Basic Protectio
 
 Protect a route by establishing an authenticated session before its handler runs. Define the response for a request that does not supply valid authentication.
 
-Created a middleware for user auth.
+Without middleware, every protected handler would repeat the same session lookup. Express middleware runs before the handler, so the lookup happens once and the handler receives the resolved user.
+
+## The Problem Middleware Solves [#the-problem]
+
+A route such as `GET /api/posts/mine` should only answer for the signed-in caller. The raw material for that decision is the session cookie the browser sends with the request. Better Auth exposes one function that turns those headers into a session:
+
+```ts
+const session = await auth.api.getSession({
+  headers: fromNodeHeaders(req.headers),
+});
+```
+
+`fromNodeHeaders` (from `better-auth/node`) converts Node's header object into the `Headers` format Better Auth expects. `getSession` then reads the session cookie, looks the session up in the database, and returns the session and user — or `null` when the cookie is missing, expired, or revoked. Middleware wraps that call so every protected route shares one answer.
+
+## The `requireAuth` Middleware [#requireauth-middleware]
+
+Create `src/middleware/requireAuth.ts`:
+
+```ts title="./src/middleware/requireAuth.ts"
+import type { NextFunction, Request, Response } from "express";
+import { fromNodeHeaders } from "better-auth/node";
+import { auth } from "../lib/auth";
+
+export async function requireAuth(
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) {
+  try {
+    const session = await auth.api.getSession({
+      headers: fromNodeHeaders(req.headers),
+    });
+
+    if (!session) {
+      return res.status(401).json({
+        success: false,
+        message: "Authentication required",
+      });
+    }
+
+    // Make the resolved user available to the handler.
+    req.user = session.user;
+    req.session = session.session;
+
+    next();
+  } catch (err) {
+    // Express 4 does not catch rejected promises from async middleware,
+    // so forward errors to the error handler yourself.
+    next(err);
+  }
+}
+```
+
+Line by line:
+
+* `auth.api.getSession` is the server-side API — no HTTP round trip, it reads the same database the rest of your app uses.
+* `null` means "no valid session", and the middleware answers `401 Unauthorized` instead of letting the handler run. `401` says *who you are is missing*; `403 Forbidden` (used in [Part 2](./m24-9)) says *who you are is not allowed*.
+* `req.user` and `req.session` carry the result forward so handlers never repeat the lookup.
+* The `try/catch` matters because `getSession` is asynchronous: without it, a database error would become an unhandled promise rejection rather than a response.
+
+## Typing `req.user` [#typing-req-user]
+
+So handlers can read `req.user.id` without casts, extend Express's `Request` type once:
+
+```ts title="./src/types/express/index.d.ts"
+import type { auth } from "../lib/auth";
+
+type Session = typeof auth.$Infer.Session;
+
+declare global {
+  namespace Express {
+    interface Request {
+      user?: Session["user"];
+      session?: Session["session"];
+    }
+  }
+}
+
+export {};
+```
+
+`$Infer` is Better Auth's type-inference helper: it reflects the fields configured in `auth.ts`, including the `additionalFields` added in [Extending the User Model](./m24-2). The fields are optional (`?`) because unauthenticated requests reach the same `Request` type before `requireAuth` runs.
+
+## Mounting It on Routes [#mounting-it]
+
+Wire the middleware into the server from [24.1](./m24-1):
+
+```ts title="./src/server.ts"
+import express from "express";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./lib/auth";
+import { requireAuth } from "./middleware/requireAuth";
+
+const app = express();
+const port = 3000;
+
+app.all("/api/auth/*", toNodeHandler(auth));
+app.use(express.json());
+
+// Public: no middleware.
+app.get("/api/posts", (req, res) => {
+  res.json({ posts: [] });
+});
+
+// Protected: requireAuth runs first; the handler only runs with a session.
+app.get("/api/posts/mine", requireAuth, (req, res) => {
+  res.json({ posts: [], user: req.user });
+});
+
+app.listen(port, () => {
+  console.log(`Server listening on http://localhost:${port}`);
+});
+```
+
+Middleware is attached per route (`app.get(path, requireAuth, handler)`) or per group (`app.use("/api/posts", requireAuth)` applies it to every route under that prefix). The Better Auth catch-all stays first so `/api/auth/*` requests never pass through your JSON body parser.
+
+## Testing It [#testing-it]
+
+Sign in first and keep the returned cookie, then compare a request with and without it:
+
+```bash title="terminal"
+# 1. Sign in; -c stores the session cookie in cookies.txt
+curl -X POST http://localhost:3000/api/auth/sign-in/email \
+  -H "Content-Type: application/json" \
+  -H "Origin: http://localhost:3000" \
+  -d '{"email":"you@example.com","password":"your-password"}' \
+  -c cookies.txt
+
+# 2. With the cookie: the handler runs
+curl http://localhost:3000/api/posts/mine -b cookies.txt
+
+# 3. Without the cookie: 401 from the middleware
+curl http://localhost:3000/api/posts/mine
+```
+
+The `Origin` header is required because Better Auth validates it (see [Fixing Authentication Errors](./m24-3)); requests without a trusted origin are rejected before any session logic runs.
+
+## When `getSession` Returns `null` [#when-getsession-returns-null]
+
+Expect `401` in these situations:
+
+* No session cookie was sent — a signed-out browser, a fresh Postman tab, or a client that never called sign-in.
+* The session expired. By default a session lasts 7 days and is refreshed while in use; the policy is configured in [Advanced Configuration](./m24-7).
+* The session was revoked — signed out or deleted from the session table.
+* The cookie was set as `Secure` (because `BETTER_AUTH_URL` used `https`) but you are now calling over plain `http`, so the browser never sends it back.
+
+<Callout type="warning">
+  `401` from this middleware means "not authenticated" — it says nothing about
+  whether the caller is *allowed* to do anything. Role checks come next in
+  [Authentication Middleware — Part 2](./m24-9).
+</Callout>

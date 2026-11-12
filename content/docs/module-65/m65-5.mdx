@@ -3,35 +3,129 @@ title: "Pointers in Go"
 description: "Lesson 65.5: Pointers in Go."
 ---
 
-Use `&` sign to point to a variable's address in the memory.
+A pointer holds the **memory address** of a value. Go has pointers but no pointer arithmetic.
 
-Example:
+## Basics [#basics]
 
 ```go
-package main
+x := 42
+p := &x   // p points to x
 
-import "fmt"
+fmt.Println(x)  // 42
+fmt.Println(p)  // 0xc0000120a8 (address)
+fmt.Println(*p) // 42 (dereference)
+```
+
+* `&x` — address of `x` (pointer to `x`).
+* `*p` — value at address `p` (dereference).
+* `*int` — type: pointer to int.
+
+## Pointer vs Value [#value-vs-pointer]
+
+```go
+func zeroVal(x int) {
+    x = 0 // Modifies copy
+}
+
+func zeroPtr(x *int) {
+    *x = 0 // Modifies original
+}
 
 func main() {
-	a := 2
-	b := &a
-	fmt.Println(b)
+    x := 5
+    zeroVal(x)
+    fmt.Println(x) // 5 (unchanged)
+
+    zeroPtr(&x)
+    fmt.Println(x) // 0 (changed)
 }
 ```
 
-If you run this code, you'll see that `b` is not really `2` (inherited from `a`) because it's pointing to the address of `a`.
-To see the actual value (or you can say 'decode it') you can use an asterisk (`*`) before `b` in the printing:
+## Pointer to Struct [#struct-pointer]
 
 ```go
-package main
+type User struct {
+    Name string
+    Age  int
+}
 
-import "fmt"
+func birthday(u *User) {
+    u.Age++ // Go auto-dereferences: (*u).Age++
+}
 
-func main() {
-	a := 2
-	b := &a
-	fmt.Println(*b)
+u := User{Name: "Ada", Age: 35}
+birthday(&u)
+fmt.Println(u.Age) // 36
+```
+
+* `u.Age` auto-dereferences — equivalent to `(*u).Age`.
+
+## `new` vs `&` [#new-vs-amp]
+
+```go
+// Using & (preferred)
+p := &User{Name: "Ada"}
+
+// Using new (returns *T, zero-valued)
+p := new(User)
+p.Name = "Ada"
+```
+
+* `&T{}` — creates value, returns pointer.
+* `new(T)` — allocates zeroed value, returns pointer.
+
+## Nil Pointers [#nil]
+
+```go
+var p *int
+fmt.Println(p) // nil
+
+// Dereferencing nil panics
+// *p = 5 // panic: nil pointer dereference
+
+// Check before dereferencing
+if p != nil {
+    *p = 42
 }
 ```
 
-This will show/output `2`.
+## When to Use Pointers [#when]
+
+| Use Pointers | Use Values |
+| --- | --- |
+| Mutate original | Small, immutable data |
+| Avoid copying large structs | Simple types (int, string) |
+| Need `nil` to represent "none" | Data that should be immutable |
+| Interface methods with pointer receiver | Concurrency (avoid sharing) |
+
+## Pointer to Pointer [#double-pointer]
+
+```go
+func modify(ptr **int) {
+    *ptr = new(int)
+    **ptr = 42
+}
+
+func main() {
+    var p *int
+    modify(&p)
+    fmt.Println(**p) // 42
+}
+```
+
+* Rarely needed; used for output parameters that change the pointer itself.
+
+## Pointer Arithmetic (Not Supported) [#no-arithmetic]
+
+```go
+// Go does NOT support:
+p := &x
+p++        // Error
+p + 1      // Error
+p[0]       // Error (use slice instead)
+```
+
+* Safety feature — prevents buffer overflows, use-after-free.
+* Use slices/arrays with indexing instead.
+
+The next lesson covers pointer parameters: [Pointers in Function Parameters](./m65-6).

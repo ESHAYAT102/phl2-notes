@@ -3,31 +3,82 @@ title: "Multiple Defer Execution Order"
 description: "Lesson 68.7: Multiple Defer Execution Order."
 ---
 
-If you use multiple defers, the first one will run in the end, and the last one will execute first.
-Just like a stack (LIFO - Last In First Out)
+Multiple `defer` statements execute in **LIFO** order (Last In, First Out) — like a stack.
+
+## Basic Example [#basic]
 
 ```go
-package main
-
-import "fmt"
-
 func main() {
-	defer fmt.Println(1)
-	defer fmt.Println(2)
-	defer fmt.Println(3)
+    defer fmt.Println(1)
+    defer fmt.Println(2)
+    defer fmt.Println(3)
+}
+// Output: 3, 2, 1
+```
+
+* First deferred = last executed.
+* Last deferred = first executed.
+
+## Practical Pattern [#practical]
+
+```go
+func connectDB() (*sql.DB, error) {
+    db, err := sql.Open("postgres", dsn)
+    if err != nil {
+        return nil, err
+    }
+
+    defer func() {
+        if err != nil {
+            db.Close() // Cleanup on error
+        }
+    }()
+
+    if err := db.Ping(); err != nil {
+        return nil, err
+    }
+    return db, nil
 }
 ```
 
-The output for this code will be:
+* `db.Close()` deferred only if error occurs.
+* Cleanup runs after error handling.
 
-```bash
-3
-2
-1
+## Multiple Resources [#resources]
+
+```go
+func copyFile(dst, src string) error {
+    srcFile, err := os.Open(src)
+    if err != nil {
+        return err
+    }
+    defer srcFile.Close()
+
+    dstFile, err := os.Create(dst)
+    if err != nil {
+        return err
+    }
+    defer dstFile.Close()
+
+    _, err = io.Copy(dstFile, srcFile)
+    return err
+}
 ```
 
-***
+* Each `defer` registered immediately.
+* Cleanup order: `dstFile.Close()` then `srcFile.Close()`.
 
-Real life use case:
+## LIFO Visualization [#lifo]
 
-You can use defer to disconnect from a DB, but by writing the line on top, to keep the code clean.
+```
+main()
+  defer A  <- pushed first
+  defer B  <- pushed second
+  defer C  <- pushed third
+  return
+  -> pop C (executes)
+  -> pop B (executes)
+  -> pop A (executes)
+```
+
+The next lesson covers [String Enums](./m68-9).

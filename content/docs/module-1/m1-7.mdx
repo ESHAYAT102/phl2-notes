@@ -3,14 +3,97 @@ title: "Array Operation Complexity"
 description: "Lesson 1.7: Array Operation Complexity."
 ---
 
-# Array Operation Complexity [#array-operation-complexity]
+A loop over every array element is `O(n)`: its work grows linearly with the array length. This lesson maps common array patterns to their complexity.
 
-A loop over every array element is O(n): its work grows linearly with the array.
+## End Operations Are Cheap [#end-ops]
 
-These end-of-array operations are typically O(1):
+```js
+const arr = [];
 
-* `push`
-* `pop`
+arr.push(1);  // O(1) amortized — adds to end
+arr.pop();    // O(1) — removes from end
+arr[arr.length - 1]; // O(1) — reads last element
+```
 
-Reading an element by index is also O(1). By contrast, `shift`, `unshift`, and
-inserting near the beginning are O(n) because the remaining elements must move.
+These are the building blocks of **stacks** (LIFO). `push`/`pop` give you `O(1)` add/remove.
+
+## Index Access Is Cheap [#index-access]
+
+```js
+arr[0];           // O(1)
+arr[arr.length - 1]; // O(1)
+arr[Math.floor(arr.length / 2)]; // O(1)
+```
+
+Random access by index is `O(1)` because the engine computes the memory offset directly: `base_address + index * element_size`.
+
+## Front Operations Are Expensive [#front-ops]
+
+```js
+arr.unshift(0);   // O(n) — shifts all elements right
+arr.shift();      // O(n) — shifts all elements left
+arr.splice(0, 1); // O(n) — same as shift
+```
+
+These require moving every subsequent element. In a loop, they become `O(n²)`.
+
+## Middle Operations [#middle-ops]
+
+```js
+arr.splice(i, 0, x); // O(n - i) — shifts tail
+arr.splice(i, 1);    // O(n - i) — shifts tail
+```
+
+Cost depends on distance from the end. Closer to the end = cheaper.
+
+## Iteration Methods [#iteration-methods]
+
+| Method | Time | Space | Allocates? |
+| --- | --- | --- | --- |
+| `for (const v of arr)` | `O(n)` | `O(1)` | No |
+| `arr.forEach(fn)` | `O(n)` | `O(1)` | No (but closure per iteration) |
+| `arr.map(fn)` | `O(n)` | `O(n)` | Yes — new array |
+| `arr.filter(fn)` | `O(n)` | `O(k)` | Yes — filtered array |
+| `arr.reduce(fn, init)` | `O(n)` | `O(1)` | No (unless accumulator is object/array) |
+
+Prefer `for..of` or `reduce` when you don't need a new array — they avoid allocation.
+
+## Practical Patterns [#practical-patterns]
+
+### Stack (LIFO) — `O(1)` per op
+```js
+const stack = [];
+stack.push(x);
+const x = stack.pop();
+```
+
+### Queue (FIFO) — avoid `shift`
+```js
+// Bad: O(n) per dequeue
+const q = [];
+q.push(x);
+const x = q.shift();
+
+// Good: O(1) amortized with two stacks, or use array with head index
+const q = [], head = 0;
+q.push(x);
+const x = q[head++];
+if (head > 1000) { q.splice(0, head); head = 0; } // periodic cleanup
+```
+
+### Deduplication — `Set` is `O(n)`
+```js
+// Bad: O(n²)
+const unique = arr.filter((v, i) => arr.indexOf(v) === i);
+
+// Good: O(n)
+const unique = [...new Set(arr)];
+```
+
+### Counting — `Map` is `O(n)`
+```js
+const counts = new Map();
+for (const v of arr) counts.set(v, (counts.get(v) ?? 0) + 1);
+```
+
+The next lesson (1.8) covers object and Map/Set complexity. The final lesson in this module shows the dramatic difference between `O(n)` and `O(n²)`: [Analysis of O(n) and O(n²)](./m1-10).

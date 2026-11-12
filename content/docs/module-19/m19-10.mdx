@@ -3,4 +3,96 @@ title: "Left Join Made Easy"
 description: "Lesson 19.10: Left Join Made Easy."
 ---
 
-Just adds up the content of the second table into the main one, instead of merging them. So if there's a value that's not familiar to the first table, then it'll add NULL in that spot.
+A left join returns all rows from the left table, plus matching rows from the right table. Where no match exists, right-side columns are `NULL`.
+
+## Syntax [#syntax]
+
+```sql
+SELECT columns
+FROM table_a
+LEFT JOIN table_b
+  ON table_a.key = table_b.key;
+```
+
+* All rows from `table_a` (left) appear.
+* Matching rows from `table_b` (right) appended.
+* No match → right columns are `NULL`.
+
+## Basic Example [#basic]
+
+```sql
+SELECT u.name, p.title
+FROM users u
+LEFT JOIN posts p ON u.id = p.author_id;
+```
+
+Output:
+```
+ name  | title
+-------+-----------
+ Ada   | "Hello"
+ Ada   | "World"
+ Alan  | NULL
+```
+
+* Ada has 2 posts → 2 rows.
+* Alan has 0 posts → 1 row with `NULL` title.
+
+## Use Cases [#use-cases]
+
+| Scenario | Join Type |
+| --- | --- |
+| "All users and their posts (if any)" | `LEFT JOIN` |
+| "All posts and their authors (posts must have author)" | `INNER JOIN` |
+| "Users who never posted" | `LEFT JOIN` + `WHERE right.key IS NULL` |
+
+## Finding Non-Matches [#non-matches]
+
+```sql
+-- Users with zero posts
+SELECT u.name
+FROM users u
+LEFT JOIN posts p ON u.id = p.author_id
+WHERE p.id IS NULL;
+```
+
+* `LEFT JOIN` + `WHERE right.key IS NULL` = anti-join pattern.
+* Equivalent to `NOT EXISTS` but sometimes more readable.
+
+## Multiple Left Joins [#multiple]
+
+```sql
+SELECT u.name, p.title, c.name AS category
+FROM users u
+LEFT JOIN posts p ON u.id = p.author_id
+LEFT JOIN categories c ON p.category_id = c.id;
+```
+
+* Each `LEFT JOIN` preserves all rows from the left side so far.
+* Order matters: `A LEFT JOIN B LEFT JOIN C` ≠ `A LEFT JOIN (B LEFT JOIN C)`.
+
+## `ON` vs `WHERE` with Left Join [#on-vs-where]
+
+```sql
+-- Condition in ON: affects matching, preserves left rows
+SELECT u.name, p.title
+FROM users u
+LEFT JOIN posts p ON u.id = p.author_id AND p.status = 'PUBLISHED';
+
+-- Condition in WHERE: filters final result (can convert to inner join!)
+SELECT u.name, p.title
+FROM users u
+LEFT JOIN posts p ON u.id = p.author_id
+WHERE p.status = 'PUBLISHED';  -- NULL status filtered out → inner join behavior
+```
+
+* Put join-related filters in `ON`.
+* Put result filters in `WHERE`.
+
+## Performance [#performance]
+
+* Same index requirements as inner join.
+* Left join can be slower (must preserve all left rows).
+* Planner may convert to inner join if `WHERE` filters right-side `NULL`s.
+
+The next lesson covers right and full joins: [Right and Full Join](./m19-11).

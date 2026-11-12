@@ -5,4 +5,115 @@ description: "Lesson 26.3: Creating Pagination."
 
 Pagination limits the amount of data returned by one request. Parse the requested page and page size, calculate the skipped rows, and use a stable ordering for repeatable results.
 
-Created a pagination system that works by receiving parameters in the URL.
+## Pagination Parameters [#parameters]
+
+Clients send two optional query parameters:
+
+| Parameter | Default | Min | Max | Description |
+| --- | --- | --- | --- | --- |
+| `page` | `1` | `1` | — | Page number (1-indexed) |
+| `limit` | `10` | `1` | `50` | Items per page |
+
+The controller parses and clamps them:
+
+```ts title="./src/modules/post/post.controller.ts"
+const page = Math.max(1, Number(req.query.page) || 1);
+const limit = Math.min(50, Math.max(1, Number(req.query.limit) || 10));
+```
+
+* `Number(...) || default` handles absent or non-numeric values.
+* `Math.max(1, ...)` prevents page 0 or negative.
+* `Math.min(50, ...)` caps the page size to prevent memory/latency spikes.
+
+## Skip/Take Calculation [#skip-take]
+
+Prisma uses `skip` (offset) and `take` (limit):
+
+```ts title="./src/modules/post/post.service.ts"
+const skip = (page - 1) * limit;
+
+const [posts, total] = await Promise.all([
+  prisma.post.findMany({
+    where,
+    orderBy: { createdAt: "desc" },
+    skip,
+    take: limit,
+    select: { /* ... */ },
+  }),
+  prisma.post.count({ where }),
+]);
+```
+
+* `skip = (page - 1) * limit` — page 1 skips 0, page 2 skips `limit`, etc.
+* `orderBy: { createdAt: "desc" }` — stable ordering is essential; without it, page boundaries shift as new records are inserted.
+
+## Response Shape [#response-shape]
+
+Return data plus pagination metadata so the client can build UI:
+
+```ts
+return {
+  posts,
+  pagination: {
+    page,
+    limit,
+    total,
+    totalPages: Math.ceil(total / limit),
+  },
+};
+```
+
+Client uses `totalPages` for "last page" links, `page` for current highlight, `total` for "showing X of Y".
+
+## Edge Cases [#edge-cases]
+
+| Request | Behavior |
+| --- | --- |
+| `page=0` | Clamped to `1` |
+| `page=999` (past last) | Returns empty `posts`, `pagination.page=999`, `totalPages=5` — client should handle empty result |
+| `limit=100` | Clamped to `50` |
+| `limit=abc` | `Number("abc")` is `NaN`, `|| 10` applies → `10` |
+| Empty table | `total=0`, `totalPages=0`, `posts=[]` |
+
+## Cursor Pagination (Alternative) [#cursor-pagination]
+
+Offset pagination (`skip`/`take`) degrades on large tables because the database scans skipped rows. Cursor pagination uses a unique, ordered column:
+
+```ts
+const posts = await prisma.post.findMany({
+  where,
+  orderBy: { createdAt: "desc" },
+  take: limit + 1, // fetch one extra to detect next page
+  cursor: cursor ? { id: cursor } : undefined,
+});
+
+const hasNext = posts.length > limit;
+const nextCursor = hasNext ? posts[limit - 1].id : null;
+const items = hasNext ? posts.slice(0, limit) : posts;
+```
+
+* `cursor` — the `id` (or `createdAt` + `id` composite) of the last item on the current page.
+* `take: limit + 1` — fetches one extra to know if a next page exists.
+* No `skip` — the database seeks directly to the cursor.
+
+Cursor pagination is faster for deep pages but requires the client to pass the cursor token instead of a page number. The course uses offset pagination for simplicity; cursor is shown for reference.
+
+## Testing Pagination [#testing]
+
+```bash title="terminal"
+# First page, default limit
+curl "http://localhost:3000/api/posts"
+
+# Page 2, 5 per page
+curl "http://localhost:3000/api/posts?page=2&limit=5"
+
+# Past last page
+curl "http://localhost:3000/api/posts?page=100&limit=10"
+# {"posts":[],"pagination":{"page":100,"limit":10,"total":23,"totalPages":3}}
+
+# Invalid params clamped
+curl "http://localhost:3000/api/posts?page=0&limit=100"
+# Behaves as page=1, limit=50
+```
+
+The next lesson covers fetching a single post and incrementing its view count in a transaction: [Get Post by ID and Increment View Count and Transaction](./m26-9).

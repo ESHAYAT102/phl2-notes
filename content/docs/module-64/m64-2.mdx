@@ -1,56 +1,132 @@
 ---
-title: "Variable Scope"
-description: "Lesson 64.2: Variable Scope."
+title: "Function Parameters in Go"
+description: "Lesson 64.2: Function Parameters in Go."
 ---
 
-Scope determines where a declared name can be used. Go has package, file, function,
-and block scopes.
-
-## Package and Local Scope [#package-and-local-scope]
-
-A package-level variable is available throughout its package. A local variable is
-available only inside the function or block where it is declared.
+## Parameters [#parameters]
 
 ```go
-package main
+func greet(name string, age int) {
+    fmt.Printf("%s is %d\n", name, age)
+}
+```
 
-import "fmt"
+* Parameters specified with type after name.
+* Multiple same-type parameters: `a, b int`.
 
-var application = "notes" // package scope
+## Pass by Value [#by-value]
+
+```go
+func modify(x int) {
+    x = 10 // Modifies copy
+}
 
 func main() {
-	message := "hello" // function scope
-	if ready := true; ready {
-		fmt.Println(application, message, ready)
-	}
-	// ready is not available here
+    x := 5
+    modify(x)
+    fmt.Println(x) // 5 (unchanged)
 }
 ```
 
-## Closures [#closures]
+* Go is **pass by value** — parameters are copies.
+* For mutation, pass pointer.
 
-An inner function can capture variables from its surrounding scope:
+## Multiple Return Values [#multi-return]
 
 ```go
-count := 0
-increment := func() {
-	count++
+func div(a, b float64) (float64, error) {
+    if b == 0 {
+        return 0, errors.New("division by zero")
+    }
+    return a / b, nil
 }
-increment()
-fmt.Println(count) // 1
+
+result, err := div(10, 2)
 ```
 
-The captured variable remains shared with the closure; it is not copied for each
-call.
+* Idiomatic Go: return `(value, error)`.
+* Caller must handle error.
 
-## Shadowing [#shadowing]
+## Named Return Values [#named-returns]
 
-An inner declaration may reuse an outer name. This is called shadowing, and the
-outer value becomes temporarily inaccessible. Keep scopes small and avoid
-accidental shadowing, particularly when using `:=` with `err`.
+```go
+func div(a, b float64) (result float64, err error) {
+    if b == 0 {
+        err = errors.New("division by zero")
+        return // Naked return
+    }
+    result = a / b
+    return
+}
+```
 
-## Related Concepts [#related-concepts]
+* Named returns initialized to zero values.
+* `return` without values returns named values.
+* Use sparingly.
 
-* [Variables in Go](../module-63/m63-4)
-* [Anonymous and IIFE Functions](./m64-1)
-* [Closure](../module-68/m68-2)
+## Variadic Parameters [#variadic]
+
+```go
+func sum(nums ...int) int {
+    total := 0
+    for _, n := range nums {
+        total += n
+    }
+    return total
+}
+
+sum(1, 2, 3)    // 6
+sum(1, 2, 3, 4) // 10
+sum()           // 0
+
+// Spread slice
+nums := []int{1, 2, 3}
+sum(nums...)    // 6
+```
+
+* `...T` collects arguments into slice `[]T`.
+* Only last parameter can be variadic.
+* Zero arguments allowed.
+
+## Pointer Parameters [#pointer-params]
+
+```go
+func increment(p *int) {
+    *p++
+}
+
+func main() {
+    x := 5
+    increment(&x)
+    fmt.Println(x) // 6
+}
+```
+
+* Pass pointer to allow mutation.
+* Pass `&variable` to get address.
+
+## Parameter Order [#order]
+
+```go
+// Context first (standard library pattern)
+func DoSomething(ctx context.Context, req Request) (Response, error)
+
+// Options last (functional options pattern)
+func NewServer(addr string, opts ...Option) *Server
+```
+
+* Context first (cancellation, timeout).
+* Options/variadic last.
+
+## Default Parameters (Not Supported) [#no-defaults]
+
+```go
+// Go does NOT support default parameters
+// Use functional options or multiple functions
+
+func NewServer(addr string, opts ...Option) *Server {
+    // Apply options
+}
+```
+
+The next lesson covers return values: [Return Values in Go](./m64-3).

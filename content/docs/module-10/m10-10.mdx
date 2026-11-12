@@ -5,22 +5,103 @@ description: "Lesson 10.10: Using dotenv with Configuration."
 
 Keep environment-dependent values in a configuration module. Load environment variables before reading them, and make the required settings visible to the rest of the application through one interface.
 
-```
+## The `.env` File [#env-file]
+
+```bash title=".env"
+# Application
 APP_NAME="Next Docs"
 APP_VERSION="0.0.0"
 PORT=3000
+
+# Database
+DATABASE_URL="postgresql://user:pass@localhost:5432/db"
+
+# Auth
+BETTER_AUTH_SECRET="generated-secret"
+BETTER_AUTH_URL="http://localhost:3000"
+
+# Frontend (for CORS)
+FRONTEND_ORIGIN="http://localhost:5173"
 ```
 
-```js title="code.js"
-require("dotenv").config();
+* **Never commit `.env`** — add to `.gitignore`.
+* **Values are strings** — parse numbers/booleans in code.
+* **No quotes needed** unless value contains spaces or special characters.
 
-const config = {
-  app: {
-    name: process.env.APP_NAME || "Default App",
-    version: process.env.APP_VERSION || "1.0.0",
-    port: process.env.PORT || 3000,
-  },
+## Loading with `dotenv` [#loading]
+
+```js title="config/index.js"
+import "dotenv/config"; // loads .env into process.env
+
+// Or explicitly:
+import dotenv from "dotenv";
+dotenv.config({ path: ".env.local" }); // override with local file
+```
+
+Must run **before** any code reads `process.env`.
+
+## Configuration Module [#config-module]
+
+```js title="config/index.js"
+import "dotenv/config";
+
+const required = (name) => {
+  const value = process.env[name];
+  if (!value) throw new Error(`Missing required env: ${name}`);
+  return value;
 };
 
-module.exports = config;
+export const config = {
+  app: {
+    name: process.env.APP_NAME ?? "Default App",
+    version: process.env.APP_VERSION ?? "1.0.0",
+    port: Number(process.env.PORT ?? 3000),
+  },
+  db: {
+    url: required("DATABASE_URL"),
+  },
+  auth: {
+    secret: required("BETTER_AUTH_SECRET"),
+    url: required("BETTER_AUTH_URL"),
+  },
+  frontend: {
+    origin: process.env.FRONTEND_ORIGIN ?? "http://localhost:5173",
+  },
+};
 ```
+
+* **`required()`** — fails fast at startup if a critical variable is missing.
+* **`??`** — default for optional values (only falls back on `null`/`undefined`, not empty string).
+* **`Number()`** — explicit conversion for numeric env vars.
+
+## Environment-Specific Files [#env-specific]
+
+```bash
+.env                 # shared defaults (committed)
+.env.development     # dev overrides (committed)
+.env.production      # prod overrides (NOT committed — inject via CI/CD)
+.env.local           # developer personal overrides (gitignored)
+```
+
+Load order (dotenv v16+): `.env` → `.env.${NODE_ENV}` → `.env.local` → `.env.${NODE_ENV}.local`. Later files override earlier.
+
+## Validation at Startup [#validation]
+
+```js title="config/validate.js"
+const requiredKeys = [
+  "DATABASE_URL",
+  "BETTER_AUTH_SECRET",
+  "BETTER_AUTH_URL",
+];
+
+export function validateEnv() {
+  const missing = requiredKeys.filter(k => !process.env[k]);
+  if (missing.length) {
+    throw new Error(`Missing required environment variables: ${missing.join(", ")}`);
+  }
+}
+```
+
+Call `validateEnv()` at the very top of `server.ts` before anything else runs.
+
+The next lesson summarizes the module: [Module Summary](../module-10/m10-11).

@@ -3,22 +3,99 @@ title: "Updating Data"
 description: "Lesson 19.3: Updating Data."
 ---
 
-UPDATE changes the columns listed in SET for rows selected by WHERE. Inspect the matching rows before running a broad update, and distinguish an update that changes no rows from a successful match.
+`UPDATE` changes the columns listed in `SET` for rows selected by `WHERE`. Inspect the matching rows before running a broad update, and distinguish an update that changes no rows from a successful match.
 
-The update command can destroy the whole table if a proper condition is not given, so be careful.
-
-```sql
-update users set email = 'eshayat.wasiu@gmail.com' where u_id = 1
-```
-
-Multiple values can be updated easily.
+## Syntax [#syntax]
 
 ```sql
-update users set email = 'eshayat.wasiu@gmail.com', u_name = 'Eshayat Al-Wasiu' where u_id = 1
+UPDATE table_name
+SET column1 = value1, column2 = value2, ...
+WHERE condition;
 ```
 
-Multiple rows can be updated easily.
+* **`SET`** — column assignments, comma-separated.
+* **`WHERE`** — filters which rows to update. **Never omit** unless you intend to update every row.
+
+## Single Column [#single-column]
 
 ```sql
-update users set isActive = true where u_id in (1, 8)
+UPDATE users
+SET email = 'ada@newdomain.com'
+WHERE id = '550e8400-e29b-41d4-a716-446655440000';
 ```
+
+## Multiple Columns [#multiple-columns]
+
+```sql
+UPDATE users
+SET email = 'ada@newdomain.com',
+    name = 'Ada Lovelace',
+    updated_at = NOW()
+WHERE id = '550e8400-e29b-41d4-a716-446655440000';
+```
+
+* Comma-separated `column = value` pairs.
+* Order doesn't matter; all assignments see the **original** row values.
+
+## Multiple Rows [#multiple-rows]
+
+```sql
+-- By ID list
+UPDATE users
+SET is_active = true
+WHERE id IN ('id1', 'id2', 'id3');
+
+-- By condition
+UPDATE users
+SET is_active = true
+WHERE created_at > '2024-01-01' AND role = 'user';
+```
+
+## Expressions in SET [#expressions]
+
+```sql
+-- Increment
+UPDATE posts
+SET view_count = view_count + 1
+WHERE id = 'post-123';
+
+-- Concatenate
+UPDATE users
+SET name = name || ' (verified)'
+WHERE email_verified = true;
+
+-- Conditional
+UPDATE users
+SET status = CASE
+  WHEN last_login > NOW() - INTERVAL '30 days' THEN 'active'
+  ELSE 'inactive'
+END;
+```
+
+## Safety Checks [#safety]
+
+```sql
+-- 1. Preview affected rows first
+SELECT * FROM users WHERE role = 'admin';
+
+-- 2. Run UPDATE with RETURNING
+UPDATE users SET is_active = false WHERE role = 'guest'
+RETURNING id, name, email;
+
+-- 3. Wrap in transaction for multi-table updates
+BEGIN;
+UPDATE accounts SET balance = balance - 100 WHERE id = 'a1';
+UPDATE accounts SET balance = balance + 100 WHERE id = 'a2';
+COMMIT;
+```
+
+## Common Mistakes [#mistakes]
+
+| Mistake | Result |
+| --- | --- |
+| Omit `WHERE` | Updates **every row** |
+| `WHERE id = NULL` | Matches zero rows (use `IS NULL`) |
+| `SET col = col + 1` without `WHERE` | Increments every row |
+| Subquery returns multiple rows | Error: "more than one row returned" |
+
+The next lesson covers deleting data: [Deleting Data](./m19-4).

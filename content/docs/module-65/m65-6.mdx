@@ -3,42 +3,117 @@ title: "Pointers in Function Parameters"
 description: "Lesson 65.6: Pointers in Function Parameters."
 ---
 
-Go passes arguments by value. Passing a pointer copies the address rather than the pointed-to value and permits access to the original variable. For a small value such as an integer, a pointer is not automatically a memory optimization.
+Go passes arguments by value. Passing a pointer copies the address rather than the pointed-to value and permits access to the original variable.
 
-Pointer parameter:
+## Pass by Value [#by-value]
 
 ```go
-package main
-
-import "fmt"
-
-func test(x *int) { // [!code highlight]
-	fmt.Println("Value:", *x) // [!code highlight]
+func modify(x int) {
+    x = 10 // Modifies copy
 }
 
 func main() {
-	a := 51
-	test(&a) // [!code highlight]
+    x := 5
+    modify(x)
+    fmt.Println(x) // 5 (unchanged)
 }
 ```
 
-Value parameter:
+## Pointer Parameter [#pointer-param]
 
 ```go
-package main
-
-import "fmt"
-
-func test(x int) { // [!code highlight]
-	fmt.Println("Value:", x) // [!code highlight]
+func modifyPtr(x *int) {
+    *x = 10 // Modifies original
 }
 
 func main() {
-	a := 51
-	test(a) // [!code highlight]
+    x := 5
+    modifyPtr(&x)
+    fmt.Println(x) // 10 (changed)
 }
 ```
 
-***
+* Pass `&variable` to get address.
+* Dereference with `*x` inside function.
 
-Both examples only print the value, so neither changes `a`. Assigning through the pointer would change the caller's variable; assigning to the copied integer would not. Choose based on the required mutation semantics rather than assuming the pointer version is always faster.
+## When to Use Pointer Parameters [#when]
+
+| Use Pointer | Use Value |
+| --- | --- |
+| Function must mutate argument | Small types (int, string) |
+| Avoid copying large struct | Simple, immutable data |
+| Need `nil` to represent "none" | Data should be immutable |
+| Consistency (method receiver is pointer) | Function is pure |
+
+## Pointer to Slice/Map [#slice-map]
+
+```go
+// Slice header is small (3 words) — pass by value OK
+func appendValue(s []int, v int) []int {
+    return append(s, v)
+}
+
+// But to modify len/cap of original:
+func appendInPlace(s *[]int, v int) {
+    *s = append(*s, v)
+}
+
+// Map is reference type — passes reference
+func addToMap(m map[string]int, k string, v int) {
+    m[k] = v // Modifies original map
+}
+```
+
+* Slice header is small (ptr, len, cap) — pass by value is fine for reading.
+* To modify slice header (len/cap), pass pointer.
+* Map/chan are reference types — already share data.
+
+## Receiver Functions (Methods) [#receiver]
+
+```go
+type Counter struct {
+    count int
+}
+
+// Value receiver (copy)
+func (c Counter) Increment() {
+    c.count++ // Modifies copy
+}
+
+// Pointer receiver (mutates)
+func (c *Counter) IncrementPtr() {
+    c.count++ // Modifies original
+}
+```
+
+* Value receiver: operates on copy.
+* Pointer receiver: mutates original.
+* Use pointer receiver for mutations, large structs, consistency.
+
+## Common Mistakes [#mistakes]
+
+```go
+// WRONG: modifies copy
+func badDouble(x int) {
+    x *= 2
+}
+
+// CORRECT
+func goodDouble(x *int) {
+    *x *= 2
+}
+
+// WRONG: nil pointer dereference
+func badPrint(p *int) {
+    fmt.Println(*p) // panic if p is nil
+}
+
+// CORRECT
+func goodPrint(p *int) {
+    if p != nil {
+        fmt.Println(*p)
+    }
+}
+```
+
+The next lesson covers passing arrays as pointers: [Passing Arrays as Pointers](./m65-7).

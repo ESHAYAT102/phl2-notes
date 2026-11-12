@@ -5,4 +5,143 @@ description: "Lesson 24.4: Email Verification System — Part 1 (Token and Flow 
 
 A verification flow needs a token, an expiry policy, and a step that validates the submitted token. Trace which operation issues the token and which operation changes the account verification state.
 
-Created a mail system with nodemailer.
+The configuration from [24.3](./m24-3) triggers `sendVerificationEmail` — this lesson explains what Better Auth creates when it does, and builds the nodemailer transport that carries the message.
+
+## What Happens on a Verification Request [#the-flow]
+
+When a sign-up completes with `sendOnSignUp: true`, Better Auth runs this sequence:
+
+1. The account is saved with `emailVerified` set to `false`.
+2. Better Auth creates a row in the `verification` table: a random `token`, the `identifier` it belongs to (the email address), and an `expiresAt` timestamp.
+3. It calls your `sendVerificationEmail` function with `user`, the full `url` containing that token, and the raw `token` itself (available if you want to build a custom link instead of using `url`).
+4. The user clicks the link in the email. The browser requests `GET /api/auth/verify-email?token=...`.
+5. Better Auth looks the token up, checks that it has not expired, marks `emailVerified` true on the user, and the user is redirected to the callback URL.
+
+The token is the whole credential: whoever holds the link proves control of the mailbox. It is a random opaque string stored server-side, not a self-contained signed value — the server can reject it because the record exists or does not, and the record's `expiresAt` bounds how long it works.
+
+## The Token Lifetime [#token-lifetime]
+
+Verification tokens expire one hour after they are created by default. The value is configurable in seconds:
+
+```ts title="./src/lib/auth.ts"
+export const auth = betterAuth({
+  // ...database, emailAndPassword
+  emailVerification: {
+    expiresIn: 60 * 60, // seconds; this is also the default
+    sendOnSignUp: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      // ...
+    },
+  },
+});
+```
+
+An expired token simply fails validation, and the fix is always the same: send a fresh one. That makes expiry a usability setting as much as a security one — long enough that a reader finds the email, short enough that a leaked link stops working.
+
+## Installing the Mail Transport [#mail-transport]
+
+`sendVerificationEmail` only decides *what* to send; nodemailer decides *how*. Install it:
+
+```bash title="terminal"
+bun add nodemailer
+bun add -d @types/nodemailer
+```
+
+Create a small mail module:
+
+```ts title="./src/lib/email.ts"
+import nodemailer from "nodemailer";
+
+const transporter = nodemailer.createTransport({
+  host: process.env.SMTP_HOST,
+  port: Number(process.env.SMTP_PORT ?? 587),
+  secure: Number(process.env.SMTP_PORT ?? 587) === 465,
+  auth: {
+    user: process.env.SMTP_USER,
+    pass: process.env.SMTP_PASS,
+  },
+});
+
+export async function sendEmail(data: {
+  to: string;
+  subject: string;
+  text: string;
+}) {
+  await transporter.sendMail({
+    from: process.env.SMTP_USER,
+    ...data,
+  });
+}
+```
+
+Add the credentials to `.env`:
+
+```bash title=".env"
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=you@gmail.com
+SMTP_PASS=your_app_password
+```
+
+`secure` is `true` only for port 465 (implicit TLS); port 587 upgrades the connection with STARTTLS and keeps `secure: false`. Boundary cases worth knowing before you debug a failing send:
+
+* Gmail rejects a normal account password — 2-Step Verification must be on and the password must be an **app password**. Other providers have their own rules.
+* A wrong host or port fails at `createTransport`/`sendMail` time with a connection error, not at sign-up time.
+* `sendEmail` throwing inside `sendVerificationEmail` does not fail the sign-up: Better Auth logs the error and the account still exists, unverified. That is why testing the mail path on its own (below) matters.
+
+## Wiring the Transport Into the Config [#wiring-the-transport]
+
+Complete the callback started in [24.3](./m24-3):
+
+```ts title="./src/lib/auth.ts"
+import { betterAuth } from "better-auth";
+import { prismaAdapter } from "better-auth/adapters/prisma";
+import { PrismaClient } from "@/generated/prisma/client";
+import { sendEmail } from "./email";
+
+const prisma = new PrismaClient();
+
+export const auth = betterAuth({
+  database: prismaAdapter(prisma, {
+    provider: "postgresql",
+  }),
+  emailAndPassword: {
+    enabled: true,
+    requireEmailVerification: true,
+  },
+  emailVerification: {
+    sendOnSignUp: true,
+    sendVerificationEmail: async ({ user, url }) => {
+      void sendEmail({
+        to: user.email,
+        subject: "Verify your email address",
+        text: `Click the link to verify your email: ${url}`,
+      });
+    },
+  },
+});
+```
+
+`void` (or `catch`ing the promise) keeps the callback from awaiting delivery — the docs recommend not awaiting, both to avoid letting mail-server latency shape response timing and to keep sign-up fast. On serverless platforms, where the process may freeze after the response, hand the promise to `waitUntil` instead so it still completes.
+
+## Other Ways to Trigger It [#other-triggers]
+
+Besides `sendOnSignUp`, verification mail can be requested explicitly — useful for a "resend verification email" button or a user who deleted the message:
+
+```ts title="auth-client.ts"
+await authClient.sendVerificationEmail({
+  email: "reader@example.com",
+  callbackURL: "/", // where to land after the link is opened
+});
+```
+
+To resend on every failed sign-in as well, add `sendOnSignIn: true` to `emailVerification`; it applies to email-and-password sign-in attempts only.
+
+## Testing the Send Path [#testing-the-send-path]
+
+1. Sign up a fresh address with a valid `Origin` header.
+2. Confirm the send was attempted: the SMTP account's sent log or your server's logs, and a new row in the `verification` table — `SELECT * FROM verification;` in `psql` shows the token, identifier, and expiry.
+3. If the row exists but no mail arrived, the transport is the problem (credentials, app password, port), not the auth config.
+4. If no row exists, `sendOnSignUp` or the config import path is wrong — the callback never ran.
+
+Do not paste live tokens into shared logs or chats: the token is the credential until it expires. The email body and what the click does are covered in [Email Verification — Part 2](./m24-5).

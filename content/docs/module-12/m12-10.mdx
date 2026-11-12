@@ -5,14 +5,75 @@ description: "Lesson 12.10: Module Summary."
 
 Review the following concepts:
 
-* Creating a server with express
-* Basic Postgres
-* Creating APIs with Express + Postgres
-* Creating 'not found' route
-* Creating and using a simple logger as middleware
+* Creating a server with Express.js and TypeScript.
+* Basic PostgreSQL setup with `pg` Pool.
+* Creating APIs with Express + PostgreSQL (CRUD).
+* Creating a "not found" route (404).
+* Creating and using a simple logger as middleware.
 
-***
+## Module 12 Recap [#recap]
 
-Task:
+| Lesson | Concept | Key Point |
+| --- | --- | --- |
+| 12.1 | Express server | `app.get`, `express.json()`, `res.json()` |
+| 12.2 | PostgreSQL + `pg` | `Pool` for servers, `query()` helper |
+| 12.3 | CRUD API | `GET`/`POST`/`PUT`/`DELETE` with parameterized queries |
+| 12.4 | 404 handler | `app.use((req, res) => res.status(404).json(...))` |
+| 12.5 | Logger middleware | `app.use((req, res, next) => { console.log(...); next(); })` |
+| 12.6 | Input validation | Check `req.body` / `req.params` before query |
+| 12.7 | Error handling | Try/catch in handlers; centralized later |
+| 12.8 | Environment config | `dotenv`, required vs optional, `Number()` parsing |
+| 12.9 | Graceful shutdown | `pool.end()` on `SIGTERM`/`SIGINT` |
 
-* Create PUT & DELETE APIs for todos
+## Patterns Learned [#patterns]
+
+### Parameterized Queries (Always)
+```ts
+// SAFE — parameters prevent SQL injection
+await pool.query("INSERT INTO users (name, email) VALUES ($1, $2)", [name, email]);
+
+// UNSAFE — string interpolation
+await pool.query(`INSERT INTO users (name, email) VALUES ('${name}', '${email}')`);
+```
+
+### RESTful Routes
+```ts
+app.get("/users", listUsers);        // list
+app.post("/users", createUser);      // create
+app.get("/users/:id", getUser);      // read one
+app.put("/users/:id", updateUser);   // replace
+app.patch("/users/:id", patchUser);  // partial update
+app.delete("/users/:id", deleteUser); // delete
+```
+
+### Middleware Order
+```ts
+app.use(express.json());      // body parser
+app.use(logger);              // request logging
+app.use("/api", apiRouter);   // routes
+app.use(notFound);            // 404 (after routes)
+app.use(errorHandler);        // errors (last)
+```
+
+## Task: PUT & DELETE APIs for Todos [#task]
+
+Extend the todo API:
+
+1. **PUT `/api/todos/:id`** — replace entire todo (require all fields).
+2. **DELETE `/api/todos/:id`** — remove todo.
+
+Both should:
+* Validate `:id` is a valid integer.
+* Return `404` if not found.
+* Return `200` with updated/deleted todo on success.
+
+Test with:
+```bash
+curl -X PUT http://localhost:3000/api/todos/1 \
+  -H "Content-Type: application/json" \
+  -d '{"title":"Updated","completed":true}'
+
+curl -X DELETE http://localhost:3000/api/todos/1
+```
+
+The next module organizes code into routes, controllers, and services: [Module 13: Modular Architecture](../module-13/m13-0).

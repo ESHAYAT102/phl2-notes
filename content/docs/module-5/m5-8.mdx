@@ -3,34 +3,107 @@ title: "Rest and Spread Operator"
 description: "Lesson 5.8: Rest and Spread Operator."
 ---
 
-# Spread operator [#spread-operator]
+Spread (`...`) expands elements; rest (`...`) collects them. They look the same but serve opposite purposes.
 
-`push(array)` adds the array as one element. `push(...array)` spreads its elements as separate arguments. Choose the form that matches the target array's element type; spreading does not bypass type checking.
+## Spread Operator [#spread]
 
-Example code:
+Expands an iterable into individual elements.
+
+### Array Spread [#array-spread]
 
 ```ts
 const colors = ["red", "green", "blue"];
-
 const moreColors = ["pink", "indigo", "purple"];
 
-colors.push(...moreColors);
+// Combine arrays
+const allColors = [...colors, ...moreColors];
+// ["red", "green", "blue", "pink", "indigo", "purple"]
 
-console.log(colors);
+// Copy array
+const copy = [...colors];
+// copy.push("yellow"); // colors unchanged
 ```
 
-# Rest operator [#rest-operator]
+* `push(...array)` — spreads as separate arguments.
+* `push(array)` — adds array as single element (nested).
 
-A rest parameter collects remaining function arguments into an array. Spread expands a value into arguments or elements; rest collects them.
-
-Example code:
+### Object Spread [#object-spread]
 
 ```ts
-const addFruit = (...fruits: string[]) => { // [!code highlight]
-  fruits.forEach((fruit) => {
-    console.log(fruit);
-  });
-};
+const defaults = { theme: "dark", lang: "en", timeout: 5000 };
+const userPrefs = { theme: "light", fontSize: 16 };
 
-addFruit("apple", "mango", "banana"); // [!code highlight]
+const config = { ...defaults, ...userPrefs };
+// { theme: "light", lang: "en", timeout: 5000, fontSize: 16 }
 ```
+
+* Later properties overwrite earlier ones.
+* Shallow merge (nested objects not merged deeply).
+
+## Rest Operator [#rest]
+
+Collects multiple values into a single array or object.
+
+### Rest Parameters [#rest-params]
+
+```ts
+function addFruit(...fruits: string[]) {
+  fruits.forEach((fruit) => console.log(fruit));
+}
+
+addFruit("apple", "mango", "banana");
+// apple
+// mango
+// banana
+```
+
+* `...param: Type[]` collects all remaining arguments into an array.
+* Must be last parameter.
+
+### Object Rest [#object-rest]
+
+```ts
+const user = { id: 1, name: "Ada", email: "ada@ex.com", role: "admin" };
+
+const { id, ...profile } = user;
+// id = 1
+// profile = { name: "Ada", email: "ada@ex.com", role: "admin" }
+```
+
+* Destructuring with `...rest` collects remaining properties.
+
+## Spread vs Rest [#spread-vs-rest]
+
+| Aspect | Spread (`...`) | Rest (`...`) |
+| --- | --- | --- |
+| **Direction** | Expands out | Collects in |
+| **Context** | Array/object literal, call site | Parameter list, destructuring |
+| **Example** | `fn(...args)` | `fn(...args: T[])` |
+
+## Common Patterns [#patterns]
+
+### Merge Configs [#merge-configs]
+
+```ts
+const baseConfig = { apiUrl: "https://api.ex.com", timeout: 5000 };
+const envConfig = { timeout: 10000, retries: 3 };
+
+const finalConfig = { ...baseConfig, ...envConfig };
+```
+
+### Clone and Modify [#clone-modify]
+
+```ts
+const user = { name: "Ada", role: "user" };
+const admin = { ...user, role: "admin" };
+// { name: "Ada", role: "admin" }
+```
+
+### Filter Object Properties [#filter-props]
+
+```ts
+const { password, ...safeUser } = user;
+// safeUser has everything except password
+```
+
+The next lesson covers type aliases: [Type Aliases in TypeScript](./m5-10).

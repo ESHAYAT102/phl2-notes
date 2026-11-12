@@ -3,82 +3,116 @@ title: "Slices in Go"
 description: "Lesson 65.3: Slices in Go."
 ---
 
-**You can slice an array in different ways:**
+Slices are dynamic, flexible views over arrays. They're the primary collection type in Go.
 
-slice from specified indexes:
-
-```go
-package main
-
-import "fmt"
-
-func main() {
-	numbers := []int{10, 20, 30, 40, 50, 60}
-
-	sliced := numbers[1:4] // [!code highlight]
-
-	fmt.Println(sliced)
-}
-```
-
-Slice from the beginning of an array to a specified index:
+## Creation [#creation]
 
 ```go
-package main
+// Slice literal
+s := []int{1, 2, 3}
 
-import "fmt"
+// make (len, cap)
+s := make([]int, 3)        // len=3, cap=3, zero-filled
+s := make([]int, 3, 10)    // len=3, cap=10
 
-func main() {
-	numbers := []int{10, 20, 30, 40, 50, 60}
+// From array
+arr := [5]int{1, 2, 3, 4, 5}
+s := arr[1:4]    // [2, 3, 4] (indices 1,2,3)
 
-	sliced := numbers[:4] // [!code highlight]
-
-	fmt.Println(sliced)
-}
-
+// Slice expressions
+arr[:]     // All elements
+arr[2:]    // From index 2 to end
+arr[:3]    // First 3 elements
+arr[1:4]   // Indices 1,2,3
 ```
 
-Slice from a specified index to the end of an array:
+## Slice Internals [#internals]
+
+A slice is a **descriptor** (header) over a backing array:
+
+```
+Slice Header (24 bytes on 64-bit)
+┌──────────┬────┬─────┐
+│ ptr      │ len │ cap │
+└──────────┴────┴─────┘
+      │
+      ▼
+Backing Array: [1, 2, 3, 4, 5, 0, 0, ...]
+```
+
+* `ptr` — pointer to backing array
+* `len` — accessible elements
+* `cap` — capacity from `ptr` to array end
+
+## Slice Operations [#operations]
 
 ```go
-package main
+s := []int{1, 2, 3}
 
-import "fmt"
+// Append
+s = append(s, 4)        // [1,2,3,4]
+s = append(s, 5, 6)     // Multiple
+s = append(s, other...) // Append slice
 
-func main() {
-	numbers := []int{10, 20, 30, 40, 50, 60}
+// Subslice (shares backing array)
+s[1:3]   // Elements at index 1,2
+s[:2]    // First 2
+s[1:]    // From index 1
 
-	sliced := numbers[2:] // [!code highlight]
-
-	fmt.Println(sliced)
-}
-
+// Copy
+dst := make([]int, len(src))
+copy(dst, src)
 ```
 
-Slicing from beginning to end creates a view of the same underlying array, not an independent copy:
+## Slice vs Array [#vs-array]
+
+| Aspect | Array | Slice |
+| --- | --- | --- |
+| Size | Fixed (part of type) | Dynamic |
+| Assignment | Copies all elements | Copies header (shares backing) |
+| `len()` | Fixed | Dynamic |
+| `cap()` | == len | >= len |
+| Use case | Fixed size, keys | Dynamic collections |
+
+## Slicing Expressions [#slicing]
 
 ```go
-package main
+s := []int{0, 1, 2, 3, 4, 5}
 
-import "fmt"
-
-func main() {
-	numbers := []int{10, 20, 30, 40, 50, 60}
-
-	sliced := numbers[:] // [!code highlight]
-
-	fmt.Println(sliced)
-}
+s[1:4]    // [1,2,3] (indices 1,2,3)
+s[:3]     // [0,1,2]
+s[2:]     // [2,3,4,5]
+s[:]      // [0,1,2,3,4,5] (copy of slice header)
+s[1:4:4]  // Full slice expression: len=3, cap=3 (prevents append growth)
 ```
 
-The first index is included and the last index is excluded. Changes to shared elements are visible through both the slice and the original array. Use `copy()` or `slices.Clone()` when you need separate backing storage.
-
-Adding a value to a new index in a slice must be done using the `append` method, and must be reassigned.
-Example:
+## Length vs Capacity [#len-cap]
 
 ```go
-sliced = append(sliced, 70)
+s := make([]int, 3, 10) // len=3, cap=10
+len(s)  // 3
+cap(s)  // 10
+
+s = append(s, 1, 2, 3, 4, 5, 6, 7, 8) // len=10, cap=10
+s = append(s, 9) // len=11, cap=20 (reallocated!)
 ```
 
-The `append` method takes two parameters.
-First one is the sliced array you want to append to, and the second one is the value you want to append to the sliced array.
+* `len` — accessible elements.
+* `cap` — underlying array size from slice start.
+* Append beyond capacity → new backing array allocated.
+
+## Nil vs Empty Slice [#nil-vs-empty]
+
+```go
+var nilSlice []int      // nil, len=0, cap=0
+emptySlice := []int{}   // not nil, len=0, cap=0
+makeSlice := make([]int, 0) // not nil, len=0, cap=0
+
+nilSlice == nil    // true
+emptySlice == nil  // false
+```
+
+* Nil slice has no backing array.
+* Both work with `append`, `len`, `range`.
+
+The next lesson covers slice capacity: [Slice Length and Capacity](./m65-4).

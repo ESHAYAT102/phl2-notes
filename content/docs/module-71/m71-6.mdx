@@ -3,7 +3,9 @@ title: "HTTP Methods and Create User Route"
 description: "Lesson 71.6: HTTP Methods and Create User Route."
 ---
 
-This is how you can handle different types of HTTP methods:
+One path usually serves several operations — the method (`GET`, `POST`, `PUT`, `DELETE`) says which one the client wants. This lesson routes on the method and builds the first write endpoint: create a user.
+
+## Routing on the Method [#method]
 
 ```go
 package main
@@ -45,3 +47,65 @@ func createUserHandler(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintln(w, "User created")
 }
 ```
+
+```bash
+$ curl -X POST localhost:5000/createUser
+User created
+
+$ curl localhost:5000/createUser
+Only POST method is allowed        # 405
+```
+
+* The handler checks `r.Method` itself — a plain `mux.HandleFunc` matches path only.
+* Rejecting the wrong method with `405` tells the client *why* it failed, instead of a misleading `200`.
+
+## The Method Table [#methods]
+
+| Method | Meaning | Idempotent | Typical use |
+| --- | --- | --- | --- |
+| `GET` | Read | Yes | Fetch a list or one record |
+| `POST` | Create | No | Create a new record |
+| `PUT` | Replace | Yes | Replace a record wholesale |
+| `PATCH` | Partial update | No | Update a few fields |
+| `DELETE` | Remove | Yes | Delete a record |
+
+```go
+switch r.Method {
+case http.MethodGet:
+	// read
+case http.MethodPost:
+	// create
+case http.MethodPut, http.MethodPatch:
+	// update
+case http.MethodDelete:
+	// delete
+default:
+	w.WriteHeader(http.StatusMethodNotAllowed)
+}
+```
+
+`http.MethodGet` and friends are just string constants (`"GET"`, `"POST"`) — use them instead of bare literals.
+
+## Go 1.22+ Method Patterns [#go122]
+
+Modern Go lets the multiplexer match method and path together, removing the manual `if`:
+
+```go
+mux.HandleFunc("POST /users", createUserHandler)  // only POST matches
+mux.HandleFunc("GET /users", listUsersHandler)   // only GET matches
+```
+
+* A request with the wrong method now gets `405` automatically — Go sets the `Allow` header too.
+* The `if r.Method != "POST"` style still works and runs on any Go version; pick one style per project.
+
+## Why Path Alone Is Not Enough [#why]
+
+```
+GET    /createUser   → should read, not create
+POST   /createUser   → create
+DELETE /createUser   → remove
+```
+
+A path names the *resource*; the method names the *action*. Routing only on path forces invented URLs (`/deleteUser`, `/updateUser`) that mix nouns and verbs — REST keeps one path and five methods instead.
+
+The next lesson covers [HandleFunc Patterns and Fake DB Slice: Get Users Route and JSON Headers](./m71-7).

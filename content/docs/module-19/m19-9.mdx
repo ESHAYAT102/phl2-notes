@@ -5,11 +5,89 @@ description: "Lesson 19.9: Understanding Inner Join."
 
 An inner join returns combinations of rows that satisfy its join condition. Inspect the matching key values and consider whether duplicate keys can produce several output rows for one input row.
 
-Inner join creates a table with two different ones. Conditions can be passed.
-
-Example:
+## Syntax [#syntax]
 
 ```sql
-select title, username from posts --selects the wanted rows only
-join users on posts.user_id = user.id
+SELECT columns
+FROM table_a
+INNER JOIN table_b
+  ON table_a.key = table_b.key;
 ```
+
+* `INNER JOIN` = `JOIN` (inner is default).
+* `ON` clause specifies the matching condition.
+* Only rows with matches in **both** tables appear in the result.
+
+## Basic Example [#basic]
+
+```sql
+SELECT title, username
+FROM posts
+JOIN users ON posts.author_id = users.id;
+```
+
+* `posts.author_id` (FK) matches `users.id` (PK).
+* Output has one row per post, with the author's username.
+
+## Multiple Joins [#multiple]
+
+```sql
+SELECT p.title, u.name AS author, c.name AS category
+FROM posts p
+JOIN users u ON p.author_id = u.id
+JOIN categories c ON p.category_id = c.id;
+```
+
+* Chain joins left-to-right.
+* Each `JOIN` adds columns from another table.
+
+## Table Aliases [#aliases]
+
+```sql
+SELECT p.title, u.name
+FROM posts AS p
+JOIN users AS u ON p.author_id = u.id;
+```
+
+* `AS` optional: `posts p` works too.
+* Required when joining a table to itself (self-join).
+
+## Duplicate Matches [#duplicates]
+
+```sql
+-- If a user has 3 posts, user row appears 3 times
+SELECT u.name, p.title
+FROM users u
+JOIN posts p ON u.id = p.author_id;
+```
+
+* One-to-many → parent row repeats for each child.
+* Many-to-many → both sides can multiply (Cartesian product per match group).
+
+## Filtering Joined Results [#filtering]
+
+```sql
+-- WHERE after JOIN (filters result rows)
+SELECT u.name, p.title
+FROM users u
+JOIN posts p ON u.id = p.author_id
+WHERE p.status = 'PUBLISHED';
+
+-- ON condition vs WHERE
+-- ON: affects which rows match (can produce NULL-extended rows in OUTER joins)
+-- WHERE: filters final result
+```
+
+## Performance [#performance]
+
+* **Index the join columns** — both FK and referenced PK.
+* **Join order** — PostgreSQL's planner reorders based on statistics.
+* **Join type** — hash join (large unsorted), merge join (sorted), nested loop (small).
+
+```sql
+-- Ensure indexes exist
+CREATE INDEX idx_posts_author_id ON posts (author_id);
+-- users.id is PK, already indexed
+```
+
+The next lesson covers left joins: [Left Join Made Easy](./m19-10).

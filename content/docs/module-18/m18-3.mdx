@@ -3,10 +3,112 @@ title: "SELECT Basics — Sorting and Aliases"
 description: "Lesson 18.3: SELECT Basics — Sorting and Aliases."
 ---
 
-SELECT chooses the output columns, aliases name those output fields, and ORDER BY controls result ordering. A column alias changes the query result label, not the stored schema.
+`SELECT` chooses the output columns, aliases name those output fields, and `ORDER BY` controls result ordering. A column alias changes the query result label, not the stored schema.
 
-Syntax:
+## Basic Syntax [#syntax]
 
+```sql
+SELECT column1, column2, ...
+FROM table_name
+[WHERE condition]
+[ORDER BY column1 [ASC|DESC], column2 ...]
+[LIMIT count [OFFSET offset]];
 ```
-SELECT `column name` FROM `table name`
+
+* **`SELECT *`** — all columns (avoid in production).
+* **`SELECT DISTINCT`** — remove duplicate rows.
+
+## Column Aliases [#aliases]
+
+```sql
+SELECT
+  first_name || ' ' || last_name AS full_name,
+  email AS user_email,
+  NOW() AS query_time
+FROM users;
 ```
+
+* `AS` is optional but recommended for clarity: `column AS alias`.
+* Alias can be unquoted (lowercase) or double-quoted (case-sensitive, spaces):
+  ```sql
+  SELECT name AS "Full Name" FROM users;
+  ```
+* Aliases **cannot** be used in `WHERE`, `GROUP BY`, `HAVING` (use original column or repeat expression). They **can** be used in `ORDER BY`.
+
+## Sorting with `ORDER BY` [#order-by]
+
+```sql
+-- Ascending (default)
+SELECT * FROM users ORDER BY created_at;
+
+-- Descending
+SELECT * FROM users ORDER BY created_at DESC;
+
+-- Multiple columns
+SELECT * FROM users ORDER BY role DESC, created_at ASC;
+
+-- Expression
+SELECT * FROM users ORDER BY LENGTH(name) DESC;
+
+-- NULLs first/last
+SELECT * FROM users ORDER BY email NULLS FIRST;   -- NULLs at top
+SELECT * FROM users ORDER BY email NULLS LAST;    -- NULLs at bottom (default for ASC)
+```
+
+### `NULLS FIRST` / `NULLS LAST` [#nulls-order]
+
+| Clause | ASC Default | DESC Default |
+| --- | --- | --- |
+| `NULLS FIRST` | NULLs at top | NULLs at top |
+| `NULLS LAST` | NULLs at bottom | NULLs at bottom |
+
+```sql
+ORDER BY email ASC NULLS LAST;    -- non-NULL first, then NULLs
+ORDER BY email DESC NULLS FIRST;  -- NULLs first, then non-NULL
+```
+
+## `LIMIT` and `OFFSET` [#limit-offset]
+
+```sql
+-- First 10 rows
+SELECT * FROM users ORDER BY created_at LIMIT 10;
+
+-- Page 2 (rows 11-20)
+SELECT * FROM users ORDER BY created_at LIMIT 10 OFFSET 10;
+
+-- OFFSET 0 is same as no OFFSET
+```
+
+* `LIMIT` caps rows returned.
+* `OFFSET` skips rows (inefficient for deep pagination — consider keyset pagination).
+
+## Pagination Pattern [#pagination]
+
+```sql
+-- Keyset pagination (efficient for deep pages)
+SELECT * FROM users
+WHERE created_at < '2024-01-15 10:00:00'  -- last seen timestamp
+ORDER BY created_at DESC
+LIMIT 10;
+```
+
+* Uses index on `created_at`; no `OFFSET` scan.
+
+## Output Formatting in `psql` [#psql-format]
+
+```sql
+-- Expanded mode (vertical)
+\x on
+SELECT * FROM users LIMIT 1;
+\x off
+
+-- CSV output
+\copy (SELECT * FROM users) TO '/tmp/users.csv' CSV HEADER
+
+-- HTML
+\H on
+SELECT * FROM users LIMIT 5;
+\H off
+```
+
+The next lesson covers `DISTINCT` and `WHERE`: [DISTINCT and WHERE Filtering](./m18-4).

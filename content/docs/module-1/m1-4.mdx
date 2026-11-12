@@ -3,21 +3,68 @@ title: "What Is an Algorithm, Really?"
 description: "Lesson 1.4: What Is an Algorithm, Really."
 ---
 
-# What Is an Algorithm? [#what-is-an-algorithm]
+An algorithm is a finite, well-defined sequence of steps for solving a class of problems. A function is a unit of code; it may implement an algorithm, but the two terms are not interchangeable — one function can contain multiple algorithms, and one algorithm can span multiple functions.
 
-An algorithm is a finite, well-defined sequence of steps for solving a class of
-problems. A function is a unit of code; it may implement an algorithm, but the
-two terms are not interchangeable.
+## The Four Properties [#four-properties]
 
-An algorithm should:
+A valid algorithm must:
 
-* Accept zero or more inputs
-* Produce an output
-* Define each step unambiguously
-* Finish after a finite number of steps
+1. **Accept zero or more inputs** — The problem class defines what inputs are valid.
+2. **Produce an output** — A value, a modified data structure, or a side effect.
+3. **Define each step unambiguously** — No "figure it out" or "do the right thing"; every step is executable by a machine.
+4. **Finish after a finite number of steps** — No infinite loops; termination is guaranteed for valid inputs.
 
-## Choosing an algorithm [#choosing-an-algorithm]
+## Algorithm vs. Function [#algorithm-vs-function]
 
-One problem can have several valid algorithms. The best choice depends on the
-requirements: correctness, execution time, memory use, implementation complexity,
-and any domain-specific constraints.
+```js
+// A function implementing binary search (the algorithm)
+function binarySearch(arr, target) {
+  let lo = 0, hi = arr.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    if (arr[mid] === target) return mid;
+    if (arr[mid] < target) lo = mid + 1;
+    else hi = mid - 1;
+  }
+  return -1;
+}
+```
+
+* The **algorithm** is the binary search logic: repeatedly halve the search interval.
+* The **function** is the JavaScript wrapper that handles parameters, returns the index, and runs in a specific engine.
+
+## Choosing Among Algorithms [#choosing]
+
+One problem often has several valid algorithms. The choice depends on:
+
+| Criterion | Questions to ask |
+| --- | --- |
+| **Correctness** | Does it handle all valid inputs? Edge cases? |
+| **Time complexity** | How does runtime scale? (Big O — Lesson 1.5) |
+| **Space complexity** | How does extra memory scale? |
+| **Implementation complexity** | How hard is it to write, test, and maintain? |
+| **Domain constraints** | Streaming data? Immutable input? Real-time deadline? |
+
+## Example: Finding the Maximum [#example-max]
+
+**Problem:** Return the largest number in an array.
+
+| Algorithm | Steps | Time | Space | Notes |
+| --- | --- | --- | --- | --- |
+| **Linear scan** | Track `max` while iterating | `O(n)` | `O(1)` | Simple, optimal for unsorted |
+| **Sort + last** | Sort array, return last | `O(n log n)` | `O(n)` or `O(1)` | Overkill unless already sorted |
+| **Divide & conquer** | Recursively find max of halves | `O(n)` | `O(log n)` call stack | More complex, same asymptotic time |
+
+The linear scan is the right default — simplest code, optimal complexity. The others only make sense if the array is already sorted (then `O(1)`) or if you're doing it as a learning exercise.
+
+## Correctness Checklist [#correctness]
+
+Before considering an algorithm done, verify:
+
+* [ ] Empty input handled (return `null`, throw, or defined behavior).
+* [ ] Single-element input works.
+* [ ] Duplicate values handled correctly.
+* [ ] All valid input types accepted (or rejected early with clear error).
+* [ ] No mutation of caller's data unless documented.
+
+The next lesson introduces the notation for comparing algorithms: [Understanding Big O Notation](./m1-5).

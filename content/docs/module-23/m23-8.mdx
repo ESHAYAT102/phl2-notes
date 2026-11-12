@@ -5,4 +5,116 @@ description: "Lesson 23.8: Express Server and Application Configuration."
 
 Configure the Express application before starting the listener. The order of body parsing, route registration, and fallback middleware affects how a request reaches its handler.
 
-Server setup like usual.
+## Middleware Order [#middleware-order]
+
+Express processes middleware and routes top-to-bottom. A request stops at the first matching handler that sends a response. The correct order for this application:
+
+```ts title="./src/server.ts"
+import "dotenv/config";
+import express from "express";
+import cors from "cors";
+import { toNodeHandler, fromNodeHeaders } from "better-auth/node";
+import { auth } from "./lib/auth";
+import { postRouter } from "./modules/post/post.router";
+import { commentRouter } from "./modules/comment/comment.router";
+import { errorHandler } from "./middlewares/errorHandler";
+
+const app = express();
+const port = Number(process.env.PORT ?? 3000);
+
+// 1. CORS — runs first so every response has headers.
+app.use(cors({
+  origin: process.env.FRONTEND_ORIGIN ?? "http://localhost:5173",
+  credentials: true,
+  methods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+}));
+app.options("*", cors()); // preflight
+
+// 2. Better Auth handler — MUST come before express.json()
+//    because it reads the raw request body for its own endpoints.
+app.all("/api/auth/*", toNodeHandler(auth));
+
+// 3. JSON body parser — for your application routes only.
+app.use(express.json());
+
+// 4. Request logging (optional, development only)
+if (process.env.NODE_ENV === "development") {
+  app.use((req, _res, next) => {
+    console.log(`${req.method} ${req.path}`);
+    next();
+  });
+}
+
+// 5. Resource routers — mounted under their prefixes.
+app.use("/api/posts", postRouter);
+app.use("/api/comments", commentRouter);
+
+// 6. Health check (no auth needed)
+app.get("/api/health", (_req, res) => res.json({ ok: true }));
+
+// 7. 404 for unknown routes — after all routers.
+app.use((_req, res) => res.status(404).json({ error: "Not found" }));
+
+// 8. Global error handler — last, catches everything above.
+app.use(errorHandler);
+
+app.listen(port, () => {
+  console.log(`🚀 Server running on http://localhost:${port}`);
+});
+```
+
+Why this order:
+
+1. **CORS first** — even auth responses need CORS headers; otherwise the browser blocks the cookie.
+2. **`toNodeHandler` before `express.json()`** — Better Auth parses its own request bodies (multipart for file uploads, URL-encoded for callbacks). If `express.json()` runs first, it consumes the stream and Better Auth receives an empty body → sign-in hangs or fails with cryptic errors. This is the most common setup bug.
+3. **Routers after body parsing** — your controllers expect `req.body` to exist.
+4. **404 after routers** — only reaches here when no router matched.
+5. **Error handler last** — `use(errorHandler)` with four parameters `(err, req, res, next)` makes it the terminal catch-all.
+
+## Auth Helper Route [#auth-helper]
+
+A convenient route to inspect the current session from the client or a tool:
+
+```ts title="./src/server.ts" {6}
+// ...after app.use(express.json())
+app.get("/api/me", async (req, res) => {
+  const session = await auth.api.getSession({
+    headers: fromNodeHeaders(req.headers),
+  });
+  res.json(session ?? { user: null, session: null });
+});
+```
+
+This uses `fromNodeHeaders` to convert Express headers to the `Headers` object Better Auth expects (same as the middleware in [Module 24](../module-24/m24-8)).
+
+## Environment-Specific Values [#environment]
+
+| Variable | Development | Production |
+| --- | --- | --- |
+| `PORT` | `3000` | from platform (often `8080` or `3000`) |
+| `FRONTEND_ORIGIN` | `http://localhost:5173` | `https://your-domain.com` |
+| `BETTER_AUTH_URL` | `http://localhost:3000` | `https://api.your-domain.com` |
+| `NODE_ENV` | `development` | `production` |
+
+Keep these in `.env` per environment. The server reads them at startup; changing them requires a restart.
+
+## Testing the Stack [#testing]
+
+```bash title="terminal"
+# Start server
+bun --watch src/server.ts
+
+# In another terminal: health check
+curl http://localhost:3000/api/health
+# {"ok":true}
+
+# Auth endpoints reachable?
+curl http://localhost:3000/api/auth/ok
+# {"status":"ok"}
+
+# Unknown route → 404
+curl http://localhost:3000/api/unknown
+# {"error":"Not found"}
+```
+
+With the server skeleton solid, the next lessons build the post endpoints: [Implementing Create Post API: Part 1](./m23-9).

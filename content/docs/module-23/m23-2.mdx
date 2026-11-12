@@ -5,9 +5,103 @@ description: "Lesson 23.2: High-Level System Design for the Blog App."
 
 Map a request through the application layers before writing individual handlers. Keep HTTP concerns, application operations, and database persistence separate so each part has a clear responsibility.
 
-Use these technologies:
+## The Technology Choices [#technologies]
 
-* `Better Auth` for user authentication
-* `Prisma ORM` for database connection
-* `PostgreSQL` for database
-* `Node + Express` to build it fr.
+* **`Node + Express`** — the HTTP server: routing, middleware, request/response handling.
+* **`Better Auth`** — user authentication: sign-up, sign-in, sessions (built in [Module 24](../module-24/m24-0)).
+* **`Prisma ORM`** — the data layer: schema, migrations, typed queries against PostgreSQL.
+* **`PostgreSQL`** — the database: persistent storage for users, posts, and comments.
+
+Each choice owns one concern. Express never writes SQL, Prisma never formats an HTTP response, and Better Auth never decides whether a user may edit a particular post — that rule belongs to your application code.
+
+## The Request Path [#request-path]
+
+A request to `GET /posts/mine` travels through fixed stages:
+
+```text
+Client
+  │  HTTP request (cookies, query, body)
+  ▼
+Express routing          ── matches path+method to a route
+  ▼
+Middleware               ── CORS, auth session, role checks
+  ▼
+Controller              ── reads req.params/query/body, builds response
+  ▼
+Service                ── business rules, decides what the operation means
+  ▼
+Prisma (repository)     ── translates into SQL, returns plain data
+  ▼
+PostgreSQL
+```
+
+Responses unwind the same path: the service returns data, the controller picks the status code, Express sends it. Errors thrown anywhere below the controller are caught once and translated by a global error handler (built in [Module 29](../module-29/m29-0)).
+
+## Why Separate the Layers [#separation]
+
+The same blog query written in three styles shows the difference:
+
+```ts title="./src/modules/post/post.controller.ts"
+// Layered: the controller only translates HTTP.
+const getAllPost = async (req: Request, res: Response) => {
+  const result = await postService.getAllPost({ search: req.query.search });
+  res.status(200).json(result);
+};
+```
+
+```ts title="./src/modules/post/post.service.ts"
+// The service owns the rule: case-insensitive title/content search.
+const getAllPost = async (payload: { search?: string }) => {
+  return prisma.post.findMany({
+    where: payload.search
+      ? {
+          OR: [
+            { title: { contains: payload.search, mode: "insensitive" } },
+            { content: { contains: payload.search, mode: "invalid" } },
+          ],
+        }
+      : undefined,
+  });
+};
+```
+
+(The service above is illustrative — the complete, corrected version is built in [Searching Posts by Title](../module-25/m25-4).)
+
+The separation pays off in three ways: controllers stay testable without a database, business rules change without touching HTTP code, and swapping or mocking the data layer affects one file instead of every route.
+
+## Module Layout [#module-layout]
+
+Resources are grouped by feature, not by layer:
+
+```text
+src/
+├── lib/
+│   └── prisma.ts            # shared Prisma client
+├── middlewares/
+│   └── auth.ts              # session/role middleware (Module 24-25)
+├── modules/
+│   ├── post/
+│   │   ├── post.router.ts   # routes for this resource
+│   │   ├── post.controller.ts
+│   │   └── post.service.ts
+│   └── comment/
+│       ├── comment.router.ts
+│       ├── comment.controller.ts
+│       └── comment.service.ts
+├── generated/prisma/        # Prisma client output (do not edit)
+└── server.ts                # app assembly: middleware order + listen
+```
+
+Adding a resource means adding one folder; `server.ts` only registers routers. This layout is what the following lessons fill in — starting with the database schema in [Defining Post and Comment Models](./m23-6) and assembled in [Express Server and Application Configuration](./m23-8).
+
+## Decisions to Settle Now [#decisions]
+
+Write these down before coding, because they ripple through every module:
+
+1. **IDs** — UUID strings (Prisma `@default(uuid())`) rather than sequential integers; they do not leak record counts and merge safely across environments.
+2. **Timestamps** — `createdAt` and `updatedAt` on every content record, defaulted by Prisma.
+3. **Deletion** — hard delete now; soft delete only if the PRD demands it (see the cascade discussion in [Delete Comment with Cascade](../module-27/m27-9)).
+4. **Status codes** — `200/201/204` success, `400` bad input, `401` no session, `403` not allowed, `404` missing, `409` conflict.
+5. **Error shape** — a consistent JSON body (`{ error, details? }`) so clients can parse failures.
+
+The ER diagram lesson maps these decisions onto entities and relations: [Designing the ER Diagram for the Blog App](./m23-3).

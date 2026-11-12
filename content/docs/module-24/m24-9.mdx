@@ -5,4 +5,142 @@ description: "Lesson 24.9: Authentication Middleware — Part 2 (Role-Based Acce
 
 Role-based access checks run after authentication. Compare the established user role against the operation being requested, and keep that rule separate from record ownership checks.
 
-Created more auth related routes and functions.
+[Part 1](./m24-8) answered "who is this?" with `requireAuth`. This lesson answers "may they do this?" — a separate question with a separate status code: `403 Forbidden` for an authenticated caller who lacks the role, versus `401` for no identity at all.
+
+## Where the Role Comes From [#where-the-role-comes-from]
+
+The `role` field declared in [24.2](./m24-2) rides along on the session:
+
+```ts
+const session = await auth.api.getSession({
+  headers: fromNodeHeaders(req.headers),
+});
+
+session.user.role; // "user" by default, "admin" once promoted
+```
+
+Because `input: false` blocks clients from setting it at sign-up, the value in the session can only reflect what your server code wrote to the database. That is what makes it usable as an access decision.
+
+## A Role-Checking Middleware Factory [#role-factory]
+
+Roles differ per route, so write one configurable middleware instead of copies. This is a higher-order function: it takes the allowed roles and returns the middleware (the pattern from [13.10](../module-13/m13-10)).
+
+```ts title="./src/middleware/requireRole.ts"
+import type { NextFunction, Request, Response } from "express";
+import { fromNodeHeaders } from "better-auth/node";
+import { auth } from "../lib/auth";
+
+export function requireRole(...allowed: string[]) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const session = await auth.api.getSession({
+        headers: fromNodeHeaders(req.headers),
+      });
+
+      if (!session) {
+        return res.status(401).json({
+          success: false,
+          message: "Authentication required",
+        });
+      }
+
+      const role = session.user.role ?? "user";
+      if (!allowed.includes(role)) {
+        return res.status(403).json({
+          success: false,
+          message: "You do not have access to this resource",
+        });
+      }
+
+      req.user = session.user;
+      req.session = session.session;
+      next();
+    } catch (err) {
+      next(err);
+    }
+  };
+}
+```
+
+Design points:
+
+* `...allowed` — a rest parameter — lets each route declare its own list: `requireRole("admin")` or `requireRole("admin", "editor")`.
+* The lookup happens inside the middleware, so it works standalone, in any position. Composing it with `requireAuth` (`app.get(path, requireAuth, requireRole("admin"), handler)`) would look up the session twice; if that matters, make a variant that reads `req.user` already placed by `requireAuth` and skips the second lookup — but then its position in the chain becomes part of its contract.
+* `?? "user"` guards accounts whose role is unset; with `defaultValue: "user"` from [24.2](./m24-2) that should not occur, but a missing value must not accidentally match an allowed list.
+
+## Registering Protected Routes [#registering-routes]
+
+```ts title="./src/server.ts"
+import express from "express";
+import { toNodeHandler } from "better-auth/node";
+import { auth } from "./lib/auth";
+import { requireAuth } from "./middleware/requireAuth";
+import { requireRole } from "./middleware/requireRole";
+
+const app = express();
+const port = 3000;
+
+app.all("/api/auth/*", toNodeHandler(auth));
+app.use(express.json());
+
+// Public — anyone, including signed-out visitors.
+app.get("/api/posts", (req, res) => res.json({ posts: [] }));
+
+// Any signed-in account.
+app.get("/api/posts/mine", requireAuth, (req, res) => {
+  res.json({ posts: [], user: req.user });
+});
+
+// Role-gated operations.
+app.post("/api/admin/posts", requireRole("admin"), (req, res) => {
+  res.status(201).json({ created: true });
+});
+
+app.delete("/api/admin/posts/:id", requireRole("admin"), (req, res) => {
+  res.json({ deleted: req.params.id });
+});
+
+app.patch(
+  "/api/users/:id/role",
+  requireRole("admin"),
+  (req, res) => res.json({ updated: req.params.id }),
+);
+
+app.listen(port, () => {
+  console.log(`Server listening on http://localhost:${port}`);
+});
+```
+
+Group routes by trust level rather than sprinkling checks: everything under `/api/admin` gets `requireRole("admin")` at the group boundary (`app.use("/api/admin", requireRole("admin"))`), so a newly added route in that group is protected by default instead of by remembering.
+
+## Status Codes: `401` Versus `403` [#status-codes]
+
+| Response | Meaning | Client action |
+| --- | --- | --- |
+| `401 Unauthorized` | No valid session — cookie missing, expired, or revoked | Sign in again |
+| `403 Forbidden` | Valid session, insufficient role | Do not retry; show "no access" |
+| `429 Too Many Requests` | Rate limit from [24.7](./m24-7) | Back off |
+
+Clients branch on this distinction: `401` should trigger a redirect to sign-in, `403` should not — re-authenticating would not change the role.
+
+## Changing Roles, and Why That Is Not Enough [#roles-and-ownership]
+
+Roles are granted by server-side updates, since clients cannot set them:
+
+```ts title="./src/modules/user/user.service.ts"
+import { prisma } from "../../prisma";
+
+export async function setRole(userId: string, role: "user" | "admin") {
+  return prisma.user.update({
+    where: { id: userId },
+    data: { role },
+  });
+}
+```
+
+Two cautions:
+
+* A role answers *"what kind of user is this?"* — it says nothing about *whose record* they are touching. `DELETE /api/posts/:id` restricted to `admin` is a role rule; "you may edit your own posts" is an ownership rule, checked against the record in the handler. Part 3 combines both.
+* Roles must be assigned deliberately. A `role` column updated by any role-gated-but-too-broad route (or a leftover `input: true`) turns this whole layer into a formality — verify with `SELECT id, email, role FROM "user";` that only expected accounts are `admin`.
+
+The final piece — verifying account state and record ownership after the role passes — is [Authentication Middleware — Part 3](./m24-10).

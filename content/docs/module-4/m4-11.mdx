@@ -3,8 +3,79 @@ title: "Closing Remarks"
 description: "Lesson 4.11: Closing Remarks."
 ---
 
-# Insertion sort VS Selection sort [#insertion-sort-vs-selection-sort]
+Insertion sort is adaptive and selection sort isn't. Both algorithms have `O(n²)` worst-case time complexity. Insertion sort can take `O(n)` time on an already sorted array because each element needs only a short check. Standard selection sort still scans the remaining suffix for every position, so its comparisons remain `O(n²)`.
 
-Insertion sort is adaptive and selection sort isn't.
+## Insertion Sort Recap [#insertion-recap]
 
-Both algorithms have O(n²) worst-case time complexity. Insertion sort can take O(n) time on an already sorted array because each element needs only a short check. Standard selection sort still scans the remaining suffix for every position, so its comparisons remain O(n²).
+```js
+const insertionSort = (arr) => {
+  const a = [...arr];
+  for (let i = 1; i < a.length; i++) {
+    const key = a[i];
+    let j = i - 1;
+    while (j >= 0 && a[j] > key) {
+      a[j + 1] = a[j];
+      j--;
+    }
+    a[j + 1] = key;
+  }
+  return a;
+};
+```
+
+* **Best case (sorted):** `O(n)` — inner loop never runs.
+* **Average case:** `O(n²)`.
+* **Worst case (reverse sorted):** `O(n²)`.
+* **Adaptive:** Yes — benefits from existing order.
+
+## Selection Sort Recap [#selection-recap]
+
+```js
+const selectionSort = (arr) => {
+  const a = [...arr];
+  for (let i = 0; i < a.length - 1; i++) {
+    let min = i;
+    for (let j = i + 1; j < a.length; j++) {
+      if (a[j] < a[min]) min = j;
+    }
+    if (min !== i) [a[i], a[min]] = [a[min], a[i]];
+  }
+  return a;
+};
+```
+
+* **All cases:** `O(n²)` comparisons.
+* **Swaps:** At most `n-1`.
+* **Adaptive:** No — does not benefit from existing order.
+
+## Comparison Table [#comparison]
+
+| Property | Insertion Sort | Selection Sort |
+| --- | --- | --- |
+| Best case | `O(n)` | `O(n²)` |
+| Average case | `O(n²)` | `O(n²)` |
+| Worst case | `O(n²)` | `O(n²)` |
+| Space | `O(1)` | `O(1)` |
+| Stable | Yes | No |
+| Adaptive | Yes | No |
+| Swaps | `O(n²)` | `O(n)` |
+| Good for small arrays | Yes | Yes |
+| Good for nearly sorted | **Yes** | No |
+
+## When to Use Each [#when-each]
+
+* **Insertion sort:** Small or nearly-sorted arrays; online algorithms (streaming input).
+* **Selection sort:** When swaps are expensive (e.g., writing to flash memory) and array is small.
+* **Neither:** Use `Array.sort()` (Timsort) — adaptive, stable, `O(n log n)`.
+
+## Module 4 Summary [#module-4-summary]
+
+| Lesson | Concept | Key Takeaway |
+| --- | --- | --- |
+| 4.1 | Cache with `Map` | `O(1)` lookup; add TTL/LRU for production |
+| 4.7 | `O(log n)` | Binary search halves search space each step |
+| 4.8 | Selection sort visualization | Sorted prefix grows by finding minimum |
+| 4.9 | Selection sort implementation | `O(n²)` comparisons, `O(n)` swaps |
+| 4.11 | Insertion vs Selection | Insertion adapts; selection doesn't |
+
+The sorting algorithms here are for understanding complexity. In JavaScript, `Array.sort()` is what you use in practice. The next module covers essential web development terms: [Module 09: Essential Web Development Terms](../module-9/m9-0).

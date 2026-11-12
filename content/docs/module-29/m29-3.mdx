@@ -5,4 +5,91 @@ description: "Lesson 29.3: Managing Prisma Client Known Request Errors."
 
 Known request errors carry codes that help distinguish database failures. Map only the cases the application understands and retain a fallback for other failures.
 
-Handled the big error messages to make it understandable for regular users.
+## What Are Known Request Errors [#what-are]
+
+`Prisma.PrismaClientKnownRequestError` is thrown when a query executes but the database rejects it with a known error code (PostgreSQL error codes mapped by Prisma). Each code has a `Pxxxx` number and structured `meta`.
+
+## Common Codes in This Application [#common-codes]
+
+| Code | PostgreSQL | Meaning | HTTP | Handler |
+| --- | --- | --- | --- | --- |
+| `P2002` | `23505` | Unique constraint violation | `409` | Duplicate email, slug, etc. |
+| `P2025` | — | Record not found (update/delete/connect) | `404` | Update/delete missing record |
+| `P2003` | `23503` | Foreign key constraint violation | `400` | Invalid `authorId`, `postId`, `parentId` |
+| `P2014` | — | Required relation missing on create | `400` | Missing `connect` for required relation |
+
+## Mapping in Global Handler [#mapping]
+
+From [Lesson 29.1](./m29-1):
+
+```ts
+if (err instanceof Prisma.PrismaClientKnownRequestError) {
+  switch (err.code) {
+    case "P2002": {
+      const target = err.meta?.target as string[] | undefined;
+      return res.status(409).json({ error: "Duplicate value", field: target });
+    }
+    case "P2025":
+      return res.status(404).json({ error: "Resource not found" });
+    case "P2003": {
+      const field = err.meta?.field_name as string | undefined;
+      return res.status(400).json({ error: "Invalid reference", field });
+    }
+    case "P2014":
+      return res.status(400).json({ error: "Required relation missing", relation: err.meta?.relation_name });
+    default:
+      // Log and fall through to 500
+      console.error("Unhandled Prisma code:", err.code, err.meta);
+  }
+}
+```
+
+* `P2002` — `meta.target` is the constrained field(s) (e.g., `["email"]`).
+* `P2025` — generic "not found"; the service layer usually catches this first with typed errors (see [Lesson 28.2](./m28-2)).
+* `P2003` — `meta.field_name` is the FK column (e.g., `authorId`).
+* `default` — log unexpected codes so you can add handlers later.
+
+## Service-Layer Handling (Preferred) [#service-layer]
+
+The global handler is a safety net. Prefer handling at the service level where you have context:
+
+```ts title="./src/modules/post/post.service.ts"
+const updatePost = async (params: UpdatePostParams) => {
+  try {
+    return await prisma.post.update({ where: { id: params.postId }, data: params.input });
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+      if (err.code === "P2025") throw new NotFoundError("Post");
+      if (err.code === "P2003") throw new ConflictError("Invalid author reference");
+    }
+    throw err; // re-throw for global handler
+  }
+};
+```
+
+Advantages:
+* Returns typed application errors (`NotFoundError`, `ConflictError`) with clear messages.
+* Keeps Prisma knowledge out of the global handler.
+* Allows context-specific messages ("Post not found" vs "Comment not found").
+
+## Testing Known Errors [#testing]
+
+```bash title="terminal"
+# P2002 - duplicate email on sign-up
+curl -X POST http://localhost:3000/api/auth/sign-up/email \
+  -H "Content-Type: application/json" -H "Origin: http://localhost:3000" \
+  -d '{"email":"existing@example.com","password":"pass"}'
+# 409 {"error":"Duplicate value","field":["email"]}
+
+# P2003 - invalid authorId (FK)
+# Requires direct DB manipulation or a test route that passes bad FK
+# 400 {"error":"Invalid reference","field":"authorId"}
+
+# P2025 - update non-existent post
+curl -X PATCH http://localhost:3000/api/posts/does-not-exist \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"title":"New"}'
+# 404 {"error":"Resource not found"} (or service's "Post not found")
+```
+
+The next lesson covers initialization and unknown errors: [Dealing with Prisma Client Unknown and Initialization Errors](./m29-4).

@@ -3,21 +3,26 @@ title: "Insertion Sort Implementation"
 description: "Lesson 4.10: Insertion Sort Implementation."
 ---
 
-# Insertion sorting [#insertion-sorting]
+# Insertion Sorting [#insertion-sorting]
 
-Insertion sort grows a sorted prefix one element at a time. Take the next element, shift larger elements in the prefix to the right, and insert it into the gap. The inner scan stops once the correct position is found.
+Insertion sort grows a sorted prefix one element at a time. Take the next element, shift larger elements in the prefix to the right, and insert it into the gap. The inner scan stops as soon as it finds the correct position — that early stop is what gives the algorithm its name: each element is *inserted* where it belongs.
 
-## Creation [#creation]
+# Creation [#creation]
 
 ```js
 const insertionSort = (array) => {
+  // The prefix array[0..i-1] is sorted; extend it with array[i]
   for (let i = 1; i < array.length; i++) {
     let current = array[i];
     let j = i - 1;
+
+    // Shift every element in the sorted prefix that is larger than current
     while (j >= 0 && array[j] > current) {
       array[j + 1] = array[j];
       j--;
     }
+
+    // The gap at j+1 is where current belongs
     array[j + 1] = current;
   }
 
@@ -25,14 +30,48 @@ const insertionSort = (array) => {
 };
 ```
 
-## Usage [#usage]
+# Walkthrough [#walkthrough]
+
+Tracing `insertionSort([5, 3, 8, 4, 2])`:
+
+| Pass `i` | `current` | Sorted prefix after pass | What happened |
+| --- | --- | --- | --- |
+| 1 | 3 | `[3, 5, 8, 4, 2]` | 3 shifted past 5, inserted at index 0 |
+| 2 | 8 | `[3, 5, 8, 4, 2]` | 8 already in place, no shift |
+| 3 | 4 | `[3, 4, 5, 8, 2]` | 4 shifted past 8 and 5, stopped before 3 |
+| 4 | 2 | `[2, 3, 4, 5, 8]` | 2 shifted past the whole prefix |
+
+The inner loop stops early the moment `array[j] <= current` — the prefix is sorted, so nothing before `j` can need shifting.
+
+# Usage [#usage]
 
 ```js
 console.log(insertionSort([5, 3, 8, 4, 2]));
 ```
 
-## Output [#output]
+# Output [#output]
 
 ```bash
 [2, 3, 4, 5, 8]
 ```
+
+# Complexity [#complexity]
+
+| Case | Time | Why |
+| --- | --- | --- |
+| Best (already sorted) | `O(n)` | Inner loop never runs; one comparison per element |
+| Average | `O(n²)` | Each element shifts about half the prefix |
+| Worst (reverse sorted) | `O(n²)` | Each element shifts the entire prefix |
+| Space | `O(1)` | Sorts in place; only `i`, `j`, `current` extra |
+
+* Best case `O(n)` is why insertion sort is used for nearly-sorted data and inside hybrid sorts (Timsort, introsort) for small arrays.
+* It is **stable**: equal elements keep their original relative order because `array[j] > current` (strict) never swaps equal elements.
+
+# When to Use It [#when-to-use]
+
+* Small arrays (under a few hundred elements) — lower overhead beats `O(n log n)` on tiny inputs.
+* Data arriving incrementally (a live feed) — each new element is inserted into the sorted region in `O(n)`.
+* Nearly-sorted input — approaches linear time.
+* Not for large unsorted data: use merge sort or the built-in `Array.prototype.sort` instead.
+
+The next lesson closes the module with [Closing Remarks](./m4-11).

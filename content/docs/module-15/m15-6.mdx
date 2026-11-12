@@ -3,15 +3,76 @@ title: "Candidate Keys, Subsets and Proper Subsets Explained"
 description: "Lesson 15.6: Candidate Keys, Subsets and Proper Subsets Explained."
 ---
 
-#### Difference between subset and proper subset: [#difference-between-subset-and-proper-subset]
+A **candidate key** is a super key whose **proper subset** is not a super key. This lesson clarifies the set-theory distinction between subset and proper subset, then applies it to keys.
 
-A = \{1,2,3}
+## Subset vs Proper Subset [#subset-vs-proper]
 
-Subsets of A = \{}, \{1}, \{2}, \{3}, \{1, 2}, \{1, 3}, \{2, 3}, \{1, 2, 3}
+Given a set `A = {1, 2, 3}`:
 
-Proper Subsets of A = \{}, \{1}, \{2}, \{3}, \{1, 2}, \{1, 3}, \{2, 3}
+* **Subsets of A** — all sets containing only elements from A, including A itself and the empty set:
+  ```
+  {}, {1}, {2}, {3}, {1,2}, {1,3}, {2,3}, {1,2,3}
+  ```
+  (8 subsets = `2^n` for `n=3`)
 
-#### What is a candidate key? [#what-is-a-candidate-key]
+* **Proper subsets of A** — subsets that are **not equal to A**:
+  ```
+  {}, {1}, {2}, {3}, {1,2}, {1,3}, {2,3}
+  ```
+  (7 proper subsets = `2^n - 1`)
 
-Candidate key is a super key whose proper subset is not a super key.
-If the proper subset of a key has a super key then it's not a candidate key.
+| Term | Symbol | Includes A itself? |
+| :--- | :--- | :--- |
+| Subset | `subset` | Yes |
+| Proper subset | `proper subset` | No |
+
+## Candidate Key Definition [#candidate-key-def]
+
+> A **candidate key** is a super key `K` such that no **proper subset** of `K` is a super key.
+
+Equivalently: `K` is minimal — remove any attribute, and uniqueness is lost.
+
+## Seeing Minimality in SQL [#sql]
+
+```sql
+CREATE TABLE users (
+  id       UUID PRIMARY KEY,          -- candidate key
+  email    TEXT UNIQUE NOT NULL,      -- candidate key
+  username TEXT UNIQUE,               -- candidate key
+  name     TEXT,
+  role     TEXT
+);
+
+-- {id, email} would also be unique — but it is NOT a candidate key,
+-- because its proper subset {id} is already unique.
+-- You never declare a composite UNIQUE(id, email) here: the database
+-- already guarantees uniqueness with fewer columns.
+```
+
+## Applying to Keys [#applying]
+
+For `users(id, email, name, role)` with `id` and `email` unique:
+
+| Attribute Set | Super Key? | Proper Subsets | Any Proper Subset is Super Key? | Candidate Key? |
+| :--- | :--- | :--- | :--- | :--- |
+| `{id}` | Yes | `{}` | No (empty set not a super key) | **Yes** |
+| `{email}` | Yes | `{}` | No | **Yes** |
+| `{id, email}` | Yes | `{id}`, `{email}` | **Yes** (`{id}` is super key) | **No** |
+| `{id, name}` | Yes | `{id}`, `{name}` | **Yes** (`{id}` is super key) | **No** |
+
+## Multiple Candidate Keys [#multiple]
+
+A relation can have multiple candidate keys. Choose one as the **primary key**; the others become **alternate keys** (enforced with `UNIQUE` constraints).
+
+Example: `users(id, email, username)`
+* Candidate keys: `{id}`, `{email}`, `{username}`
+* Pick `id` as primary key (stable, surrogate).
+* Add `UNIQUE` on `email` and `username`.
+
+## Why Minimality Matters [#why-minimality]
+
+* **Index size** — primary key index is clustered (data ordered by PK). Smaller key = smaller index = faster lookups.
+* **Foreign key width** — every referencing table stores the PK value. `UUID` (16 bytes) vs `UUID + email` (16 + ~50 bytes).
+* **Maintenance** — fewer columns in key = fewer columns to update on rare PK change (which should never happen anyway).
+
+The next lesson covers primary, alternate, simple, and composite keys: [Primary, Alternate, Simple and Composite Keys](./m15-7).

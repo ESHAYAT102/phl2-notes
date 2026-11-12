@@ -5,13 +5,116 @@ description: "Lesson 16.3: 1NF, 2NF, and 3NF Explained: Normal Forms with Easy E
 
 Normalization reduces specific forms of redundancy. Work through the keys and dependencies for each normal form, and verify that the decomposed tables still represent the original relationships.
 
-#### What are normal forms? [#what-are-normal-forms]
+## The Running Example [#example]
 
-A set of rules applied to a database table to reduce redundancy and avoid anomalies in data by organizing them properly.
+A **student-course-enrollment** spreadsheet:
 
-#### Types of normal forms. [#types-of-normal-forms]
+| student_id | student_name | student_email | course_id | course_name | course_credits | instructor | grade |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | Ada | ada@ex.com | CS101 | Intro | 3 | Prof. X | A |
+| 1 | Ada | ada@ex.com | CS102 | Data Struct | 4 | Prof. Y | B |
+| 2 | Alan | alan@ex.com | CS101 | Intro | 3 | Prof. X | A |
 
-* 0NF
-* 1NF
-* 2NF
-* 3NF
+Functional dependencies observed:
+* `student_id → student_name, student_email`
+* `course_id → course_name, course_credits, instructor`
+* `student_id, course_id → grade`
+
+Candidate key: `{student_id, course_id}` (composite).
+
+---
+
+## 1NF: Atomic Values [#1nf]
+
+**Rule:** Every attribute holds a single (atomic) value. No repeating groups, no arrays, no nested tables.
+
+### Violation [#violation]
+
+```text
+-- Bad: comma-separated list in one cell
+courses_taken: "CS101, CS102, CS103"
+```
+
+### Fix [#fix]
+
+Separate table: `enrollments(student_id, course_id, grade)`.
+
+### Checklist for 1NF [#checklist-1nf]
+
+* [ ] Every column holds one value per row.
+* [ ] No repeating groups (e.g., `phone1`, `phone2`, `phone3` → separate `phones` table).
+* [ ] Primary key defined (every relation needs one).
+
+---
+
+## 2NF: No Partial Dependencies [#2nf]
+
+**Rule:** A relation in 1NF is in 2NF if **no non-prime attribute** (not part of any candidate key) is **partially dependent** on a candidate key — i.e., depends on only **part** of a composite key.
+
+### Violation [#violation-2nf]
+
+Candidate key: `{student_id, course_id}`
+
+* `student_id → student_name` — **partial** (depends on only `student_id`, part of key).
+* `course_id → course_name` — **partial** (depends on only `course_id`).
+
+### Fix [#fix-2nf]
+
+Decompose:
+1. `students(student_id, name, email)` — PK `student_id`
+2. `courses(course_id, name, credits, instructor)` — PK `course_id`
+3. `enrollments(student_id, course_id, grade)` — PK `{student_id, course_id}`
+
+Now every non-key attribute depends on the **whole** key of its table.
+
+### Checklist for 2NF [#checklist-2nf]
+
+* [ ] Relation is in 1NF.
+* [ ] If PK is composite, no non-key attribute depends on only part of it.
+* [ ] (If PK is single-column, 2NF is automatically satisfied.)
+
+---
+
+## 3NF: No Transitive Dependencies [#3nf]
+
+**Rule:** A relation in 2NF is in 3NF if **no non-prime attribute** is **transitively dependent** on a candidate key — i.e., depends on another non-key attribute.
+
+Formally: For every FD `X → Y`, either `X` is a super key, or `Y` is a prime attribute (part of some candidate key).
+
+### Violation [#violation-3nf]
+
+Table: `courses(course_id, name, instructor, instructor_office)`
+
+* `course_id → instructor` (OK — `course_id` is key)
+* `instructor → instructor_office` — **transitive**: `course_id → instructor → instructor_office`
+* `instructor` is not a key; `instructor_office` depends on non-key `instructor`.
+
+### Fix [#fix-3nf]
+
+Decompose:
+1. `courses(course_id, name, instructor)` — PK `course_id`
+2. `instructors(instructor_id, name, office)` — PK `instructor_id` (or use `instructor` as PK if unique)
+
+### Checklist for 3NF [#checklist-3nf]
+
+* [ ] Relation is in 2NF.
+* [ ] No non-key attribute depends on another non-key attribute.
+* [ ] Equivalently: for every FD `X → Y`, `X` is a super key or `Y` is prime.
+
+---
+
+## Summary Table [#summary]
+
+| Normal Form | Requirement | Anomaly Fixed |
+| --- | --- | --- |
+| **1NF** | Atomic values only | Repeating groups |
+| **2NF** | No partial dependency (on part of composite PK) | Partial update/delete |
+| **3NF** | No transitive dependency (non-key → non-key) | Transitive update/delete |
+
+## When to Stop [#when-stop]
+
+* **3NF** is sufficient for most applications — eliminates all update/delete/insert anomalies from redundancy.
+* **BCNF** (Boyce-Codd) is stricter: every determinant must be a candidate key. Needed when a relation has multiple overlapping candidate keys.
+* **4NF/5NF** address multi-valued and join dependencies — rare in practice.
+
+The next lesson covers many-to-many resolution: [Resolving Many-to-Many Relationship](./m16-6).

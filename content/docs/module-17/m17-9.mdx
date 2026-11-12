@@ -3,22 +3,135 @@ title: "Insert Data Methods"
 description: "Lesson 17.9: Insert Data Methods."
 ---
 
-```
-create table users (
- id serial,
- username varchar(50) not null,
- email varchar(100) not null,
- age smallint check (age > 13),
- isActive boolean default false,
- primary key(id),
- unique(username, email)
-);
+Practical patterns for loading data into tables.
 
-insert into
- users (username, email, age)
+## Basic Insert [#basic]
 
-values
- ('Eshayat', 'hello@eshayat.com', 16);
+```sql
+INSERT INTO users (username, email, age)
+VALUES ('eshayat', 'hello@eshayat.com', 16);
 ```
 
-Do not set ID manually because IDs are always auto generated.
+* Column list recommended.
+* `SERIAL`/`IDENTITY` columns auto-generate.
+
+## Bulk Insert from CSV [#csv]
+
+```sql
+-- Using COPY (fastest, server-side file)
+COPY users (username, email, age)
+FROM '/path/to/users.csv'
+CSV HEADER;
+
+-- Or from stdin (psql)
+\COPY users (username, email, age) FROM '/path/to/users.csv' CSV HEADER;
+```
+
+| Method | Speed | Use Case |
+| --- | --- | --- |
+| `COPY` (server) | Fastest | Large files, same machine as server |
+| `\COPY` (client) | Fast | Local file, psql session |
+| Multi-row `INSERT` | Good | Application-generated data |
+| Single `INSERT` | Slow | One-off, small data |
+
+### CSV Format [#csv-format]
+
+```csv
+username,email,age
+eshayat,hello@eshayat.com,16
+mizan,mizan@ex.com,29
+```
+
+* First row: `HEADER` = column names (or omit `HEADER` for no header).
+* Delimiter: comma (default), tab (`\t`), pipe (`|`) via `DELIMITER`.
+* Quoting: double-quote (default), `QUOTE` to change, `ESCAPE` for escape char.
+
+## Bulk Insert from Another Table [#insert-select]
+
+```sql
+-- Copy with transformation
+INSERT INTO users (username, email, age)
+SELECT username, email, age
+FROM staging_users
+WHERE age > 13
+  AND email IS NOT NULL;
+```
+
+* Use `ON CONFLICT` for idempotent loads:
+  ```sql
+  INSERT INTO users (username, email, age)
+  SELECT username, email, age FROM staging_users
+  ON CONFLICT (username) DO UPDATE SET
+    email = EXCLUDED.email,
+    age = EXCLUDED.age;
+  ```
+
+## `INSERT ... ON CONFLICT` Patterns [#upsert-patterns]
+
+### Ignore Duplicates [#ignore]
+
+```sql
+INSERT INTO users (username, email)
+VALUES ('dup', 'dup@ex.com')
+ON CONFLICT (username) DO NOTHING;
+```
+
+### Update on Conflict [#update]
+
+```sql
+INSERT INTO users (username, email, last_seen)
+VALUES ('user1', 'user1@ex.com', NOW())
+ON CONFLICT (username) DO UPDATE SET
+  email = EXCLUDED.email,
+  last_seen = EXCLUDED.last_seen;
+```
+
+* `EXCLUDED` — special table reference holding the proposed new row.
+* Can reference other columns: `SET col = users.col + EXCLUDED.col`.
+
+### Conditional Update [#conditional]
+
+```sql
+ON CONFLICT (username) DO UPDATE SET
+  email = EXCLUDED.email
+WHERE users.updated_at < EXCLUDED.updated_at;
+```
+
+* Only update if condition true (e.g., incoming data is newer).
+
+## Batch Insert Best Practices [#best-practices]
+
+| Practice | Why |
+| --- | --- |
+| Use multi-row `VALUES` (100–1000 rows) | Fewer round trips, single transaction |
+| Wrap in transaction (`BEGIN`/`COMMIT`) | Atomicity, rollback on error |
+| Disable indexes/FKs for massive loads | Speed up; rebuild after |
+| Use `COPY` for CSV files | 10–100x faster than `INSERT` |
+| Set `synchronous_commit = off` temporarily | Faster commits (risk: data loss on crash) |
+| Increase `maintenance_work_mem` | Faster index rebuild after load |
+
+## Example: Idempotent CSV Load [#idempotent]
+
+```sql
+BEGIN;
+
+-- Stage data
+CREATE TEMP TABLE staging_users (LIKE users INCLUDING DEFAULTS);
+COPY staging_users FROM '/data/users.csv' CSV HEADER;
+
+-- Upsert into target
+INSERT INTO users (username, email, age)
+SELECT username, email, age FROM staging_users
+ON CONFLICT (username) DO UPDATE SET
+  email = EXCLUDED.email,
+  age = EXCLUDED.age,
+  updated_at = now();
+
+COMMIT;
+```
+
+* Temp table auto-drops at session end.
+* Single transaction — all or nothing.
+* `ON CONFLICT` makes it rerunnable.
+
+The next lesson covers insert without column names: [Insert Without Column Names](./m17-10).

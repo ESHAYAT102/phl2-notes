@@ -3,22 +3,121 @@ title: "Nullable, Unknown and Never Type"
 description: "Lesson 5.13: Nullable, Unknown and Never Type."
 ---
 
-# Nullable type [#nullable-type]
+These special types handle absence of values, unknown inputs, and impossible code paths.
 
-Nullable type is basically using `null` as the type. Example:
+## Nullable Types [#nullable]
 
 ```ts
+// Explicitly allow null
 const data: string | null = null;
+
+// Shorthand (with strictNullChecks)
+const data: string | null = "hello";
+data = null; // OK
 ```
 
-# Unknown type [#unknown-type]
+* `T | null` — explicitly allows `null`.
+* With `"strictNullChecks": true`, `T` alone does not include `null`.
 
-`unknown` accepts any value, but requires a type check or narrowing before most operations. Use it for input whose type has not yet been established:
+### Optional vs Nullable [#optional-vs-nullable]
 
 ```ts
-const data: unknown = 123;
+type User = {
+  name: string;
+  middleName?: string;      // optional property (may be missing)
+  nickName: string | null;  // nullable property (present but null)
+};
+
+const user: User = {
+  name: "Ada",
+  // middleName omitted
+  nickName: null,           // present but null
+};
 ```
 
-# Void/Never [#voidnever]
+* `?` — property may be absent (key missing).
+* `| null` — property present but value is `null`.
 
-`never` represents a value that cannot occur. A function returning `never` does not complete normally, for example because it always throws. `void` is different: it describes a function whose returned value is not used.
+## `unknown` Type [#unknown]
+
+```ts
+// Any value accepted, but must narrow before use
+const input: unknown = getUserInput();
+
+if (typeof input === "string") {
+  console.log(input.toUpperCase()); // OK: narrowed to string
+}
+
+if (typeof input === "number") {
+  console.log(input.toFixed(2));    // OK: narrowed to number
+}
+```
+
+* `unknown` — "I don't know the type yet."
+* Safer than `any` — forces type checking before use.
+* Use for: API responses, user input, dynamic data.
+
+### `unknown` vs `any` [#unknown-vs-any]
+
+| Aspect | `any` | `unknown` |
+| --- | --- | --- |
+| Type-checking | Disabled | Enforced |
+| Assignability | Anything → any | Anything → unknown |
+| Usage | any → anything | unknown → only after narrowing |
+| Safety | Unsafe | Safe |
+
+* Prefer `unknown` for external input.
+* Use `any` only when migrating JS or for complex interop.
+
+## `never` Type [#never]
+
+```ts
+// Function that never returns normally
+function fail(message: string): never {
+  throw new Error(message);
+}
+
+function infiniteLoop(): never {
+  while (true) {}
+}
+```
+
+* `never` = "this code never completes normally."
+* Represents impossible values.
+
+### Exhaustive Checking [#exhaustive]
+
+```ts
+type Shape = { kind: "circle"; radius: number }
+  | { kind: "square"; side: number }
+  | { kind: "triangle"; base: number; height: number };
+
+function area(shape: Shape): number {
+  switch (shape.kind) {
+    case "circle":
+      return Math.PI * shape.radius ** 2;
+    case "square":
+      return shape.side ** 2;
+    case "triangle":
+      return 0.5 * shape.base * shape.height;
+    default:
+      const _exhaustive: never = shape; // Error if new kind added
+      return _exhaustive;
+  }
+}
+```
+
+* Assigning to `never` in `default` branch ensures all cases handled.
+* TypeScript errors if a new union member is added without handling.
+
+## `void` vs `never` [#void-never]
+
+| Type | Meaning | Example |
+| --- | --- | --- |
+| `void` | Function returns nothing useful | `function log(): void {}` |
+| `never` | Function never returns | `function fail(): never { throw ... }` |
+
+* `void` = "caller ignores return value."
+* `never` = "this function never returns to caller."
+
+The next lesson summarizes the module: [Module Summary](./m5-14).

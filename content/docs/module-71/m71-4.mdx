@@ -3,7 +3,9 @@ title: "Initializing CRUD with net/http"
 description: "Lesson 71.4: Initializing CRUD with net/http."
 ---
 
-Making a basing server in Go is just as simple:
+Making a basic server in Go is simple: register a handler function for a path, then start listening. This lesson builds that skeleton — later lessons add the CRUD operations on top of it.
+
+## The Smallest Server [#smallest]
 
 ```go
 package main
@@ -27,3 +29,75 @@ func rootHandler(w http.ResponseWriter, r *http.Request) {
 	fmt.Fprintln(w, "Go Server Running")
 }
 ```
+
+```bash
+$ go run main.go
+Server is running at port 5000
+```
+
+```bash
+$ curl localhost:5000
+Go Server Running
+```
+
+* `http.HandleFunc("/", rootHandler)` registers `rootHandler` for the path `/`.
+* `http.ListenAndServe(":5000", nil)` starts the server — it blocks until an error occurs.
+* `nil` means "use the default multiplexer" (`http.DefaultServeMux`).
+
+## The Handler Signature [#signature]
+
+Every HTTP handler in Go has the same shape:
+
+```go
+func handler(w http.ResponseWriter, r *http.Request) {
+	// w: write the response — status, headers, body
+	// r: read the request — method, URL, headers, body
+}
+```
+
+* `http.ResponseWriter` — write the response (status, headers, body).
+* `*http.Request` — read the request (method, URL, headers, body).
+
+There is no return value: the handler writes directly to `w`. This differs from Express, where you call `res.send(...)` — same idea, different names.
+
+## Writing Responses [#responses]
+
+```go
+func handler(w http.ResponseWriter, r *http.Request) {
+	// Plain text (default Content-Type is sniffed from the first write)
+	fmt.Fprintln(w, "Hello")
+
+	// JSON — set the header BEFORE writing the body
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+
+	// Status code — must be set before any body write
+	w.WriteHeader(http.StatusCreated)
+}
+```
+
+* `w.Header().Set(...)` must run before the first write — headers are flushed with the body.
+* `w.WriteHeader(code)` sets the status; omit it and Go sends `200 OK` on the first write.
+
+## CRUD Route Map [#crud-map]
+
+This server is the starting point for the rest of the module:
+
+| Operation | Method | Path | Lesson |
+| --- | --- | --- | --- |
+| Create | `POST` | `/users` | 71.6 |
+| Read (list) | `GET` | `/users` | 71.7 |
+| Read (one) | `GET` | `/users/:id` | 71.8 |
+| Update | `PUT`/`PATCH` | `/users/:id` | later |
+| Delete | `DELETE` | `/users/:id` | later |
+
+## Common First Errors [#errors]
+
+| Symptom | Cause |
+| --- | --- |
+| `connection refused` | Server not running, or wrong port |
+| `404` on every path | Handler registered on a different path than you requested |
+| Headers already written | Called `WriteHeader` twice, or wrote body first |
+| Server exits immediately | `ListenAndServe` error not handled — check the printed error |
+
+The next lesson covers [Custom ServeMux and More Routes](./m71-5).

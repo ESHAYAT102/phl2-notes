@@ -5,4 +5,152 @@ description: "Lesson 27.10: Update Comment."
 
 Update only the comment fields that the operation allows. Keep the target identifier and authorization checks separate from the editable content.
 
-Letting the user edit their comments.
+## Updatable Fields [#updatable-fields]
+
+Only `content` is editable. The following are **never** changed by the client:
+
+* `id` — immutable.
+* `postId` — moving a comment to another post is not supported.
+* `authorId` — the author cannot be reassigned.
+* `parentId` — changing the parent would restructure the thread; not allowed via this endpoint.
+* `status` — only admins moderate status (see [Admin Comment Status Management](../module-28/m28-1)).
+
+## Service [#service]
+
+```ts title="./src/modules/comment/comment.service.ts"
+import { Prisma } from "@prisma/client";
+
+type UpdateCommentParams = {
+  commentId: string;
+  requesterId: string;
+  requesterRole: string;
+  content: string;
+};
+
+const updateComment = async ({ commentId, requesterId, requesterRole, content }: UpdateCommentParams) => {
+  const isAdmin = requesterRole === "admin";
+
+  const comment = await prisma.comment.findUnique({
+    where: { id: commentId },
+    select: { id: true, authorId: true, status: true },
+  });
+
+  if (!comment) {
+    throw new Error("COMMENT_NOT_FOUND");
+  }
+
+  const isAuthor = comment.authorId === requesterId;
+  if (!isAdmin && !isAuthor) {
+    throw new Error("FORBIDDEN");
+  }
+
+  // Optional: prevent editing rejected comments (moderation decision)
+  if (!isAdmin && comment.status === "REJECTED") {
+    throw new Error("CANNOT_EDIT_REJECTED");
+  }
+
+  const updated = await prisma.comment.update({
+    where: { id: commentId },
+    data: { content },
+    select: {
+      id: true,
+      content: true,
+      postId: true,
+      authorId: true,
+      parentId: true,
+      status: true,
+      createdAt: true,
+      updatedAt: true,
+    },
+  });
+
+  return updated;
+};
+```
+
+Authorization logic:
+
+1. `isAdmin` — admin bypasses ownership.
+2. `isAuthor` — owner may edit.
+3. `FORBIDDEN` — neither admin nor author.
+4. `CANNOT_EDIT_REJECTED` — optional business rule: once a comment is rejected by an admin, the author cannot resurrect it by editing (admin must re-approve).
+
+## Controller [#controller]
+
+```ts title="./src/modules/comment/comment.controller.ts"
+const updateComment = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const input = updateCommentSchema.parse(req.body); // { content: string }
+
+    const requesterId = req.user!.id;
+    const requesterRole = req.user!.role;
+
+    const comment = await commentService.updateComment({
+      commentId: id,
+      requesterId,
+      requesterRole,
+      content: input.content,
+    });
+
+    res.status(200).json(comment);
+  } catch (err) {
+    if (err instanceof Error) {
+      if (err.message === "COMMENT_NOT_FOUND") {
+        return res.status(404).json({ error: "Comment not found" });
+      }
+      if (err.message === "FORBIDDEN") {
+        return res.status(403).json({ error: "You can only edit your own comments" });
+      }
+      if (err.message === "CANNOT_EDIT_REJECTED") {
+        return res.status(400).json({ error: "Rejected comments cannot be edited" });
+      }
+    }
+    next(err);
+  }
+};
+```
+
+* `updateCommentSchema` validates `content` (min 1, max 5000).
+* Error mapping to `404` / `403` / `400`.
+
+## Router [#router]
+
+```ts title="./src/modules/comment/comment.router.ts"
+import { requireAuth } from "@/middlewares/requireAuth";
+
+router.patch("/:id", requireAuth, CommentController.updateComment);
+```
+
+## Partial Update Semantics [#partial-update]
+
+The endpoint uses `PATCH` (not `PUT`) because it updates a subset of fields. The service receives only `content` — the schema enforces this. If the request body contains extra fields (e.g., `parentId`, `status`), Zod strips them (default `strict` mode rejects unknown keys; or use `.strip()` to ignore).
+
+## Testing [#testing]
+
+```bash title="terminal"
+# Author edits own comment
+curl -X PATCH http://localhost:3000/api/posts/abc-123/comments/xyz-789 \
+  -H "Content-Type: application/json" -b cookies.txt \
+  -d '{"content":"Updated content"}'
+# 200 with updated comment
+
+# Admin edits any comment
+curl -X PATCH http://localhost:3000/api/posts/abc-123/comments/xyz-789 \
+  -H "Content-Type: application/json" -b admin-cookies.txt \
+  -d '{"content":"Admin corrected this"}'
+
+# Other user → 403
+curl -X PATCH http://localhost:3000/api/posts/abc-123/comments/xyz-789 \
+  -H "Content-Type: application/json" -b other-cookies.txt \
+  -d '{"content":"Hijack"}'
+# {"error":"You can only edit your own comments"}
+
+# Edit rejected comment (author) → 400
+curl -X PATCH http://localhost:3000/api/posts/abc-123/comments/rejected-1 \
+  -H "Content-Type: application/json" -b author-cookies.txt \
+  -d '{"content":"Trying again"}'
+# {"error":"Rejected comments cannot be edited"}
+```
+
+This completes the comment CRUD module. The next module covers admin moderation: [Admin Comment Status Management](../module-28/m28-1).

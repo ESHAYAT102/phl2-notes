@@ -5,4 +5,87 @@ description: "Lesson 19.8: Adding Foreign Key Constraint."
 
 Before adding a foreign-key constraint, check that existing references satisfy it. The referenced key, allowed null values, and deletion behavior are separate parts of the relationship design.
 
-A simple usage can be users and their posts.
+## Prerequisites [#prerequisites]
+
+1. **Parent table exists** with a primary key or unique constraint.
+2. **Child column(s)** match the parent key's data type exactly.
+3. **Existing data** in child column all matches parent keys (or is NULL).
+
+```sql
+-- Check for orphaned references before adding FK
+SELECT child_id FROM posts
+WHERE author_id NOT IN (SELECT id FROM users);
+-- If this returns rows, fix or delete them first
+```
+
+## Adding the Constraint [#adding]
+
+```sql
+-- Inline (if column doesn't exist yet)
+CREATE TABLE posts (
+  id UUID PRIMARY KEY,
+  author_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE
+);
+
+-- ALTER TABLE (if column exists)
+ALTER TABLE posts
+ADD CONSTRAINT fk_posts_author
+FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE;
+```
+
+* **Constraint name** (`fk_posts_author`) — explicit, searchable, stable.
+* **`ON DELETE CASCADE`** — choose based on business logic (see Lesson 19.7).
+
+## Validating Existing Data [#validating]
+
+```sql
+-- If data might violate the FK, add NOT VALID first
+ALTER TABLE posts
+ADD CONSTRAINT fk_posts_author
+FOREIGN KEY (author_id) REFERENCES users(id) ON DELETE CASCADE
+NOT VALID;
+
+-- Later, validate (scans table, acquires lock)
+ALTER TABLE posts VALIDATE CONSTRAINT fk_posts_author;
+```
+
+* `NOT VALID` — skips checking existing rows; only new rows are checked.
+* `VALIDATE CONSTRAINT` — scans table, verifies all rows satisfy FK.
+
+## Checking Constraint Status [#status]
+
+```sql
+-- List constraints on a table
+\d posts
+
+-- Or query catalog
+SELECT conname, convalidated
+FROM pg_constraint
+WHERE conrelid = 'posts'::regclass AND contype = 'f';
+```
+
+* `convalidated = true` — all rows checked.
+* `convalidated = false` — added `NOT VALID`, not yet validated.
+
+## Dropping a Foreign Key [#dropping]
+
+```sql
+ALTER TABLE posts DROP CONSTRAINT fk_posts_author;
+```
+
+* Use the constraint name (not the column name).
+* `CASCADE` not needed for FKs unless other objects depend on the constraint.
+
+## Composite Foreign Keys [#composite]
+
+```sql
+-- Junction table referencing composite PK
+ALTER TABLE order_items
+ADD CONSTRAINT fk_order_items_order
+FOREIGN KEY (order_id, product_id)
+REFERENCES orders (id, product_id) ON DELETE CASCADE;
+```
+
+* Column count and order must match the referenced key exactly.
+
+The next lesson covers inner joins: [Understanding Inner Join](./m19-9).

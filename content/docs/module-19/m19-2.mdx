@@ -3,21 +3,106 @@ title: "LIMIT, OFFSET Pagination"
 description: "Lesson 19.2: LIMIT, OFFSET Pagination."
 ---
 
-LIMIT controls the number of returned rows and OFFSET skips rows. Use a deterministic ORDER BY when paginating; otherwise, the database is not required to return rows in a stable order.
+`LIMIT` caps how many rows a query returns; `OFFSET` discards that many rows before the result starts. Together they page through a table. Both are meaningless without a deterministic `ORDER BY` — without one, the database owes you no stable row order, so page 2 can repeat or skip rows from page 1.
 
-Simple example of `LIMIT`:
-
-```sql
-select * from products limit 5
-```
-
-`OFFSET` basically skips the `n` number of rows from the table (OFFSET is used with LIMIT). Simple pagination example:
+## LIMIT [#limit]
 
 ```sql
-select * from products limit 5 offset 5 * 0
-select * from products limit 5 offset 5 * 1
-select * from products limit 5 offset 5 * 2
-select * from products limit 5 offset 5 * 3
-select * from products limit 5 offset 5 * 4
-select * from products limit 5 offset 5 * 5
+-- First 5 products, in whatever order the planner chooses
+SELECT * FROM products LIMIT 5;
+
+-- Equivalent, with the keyword order PostgreSQL uses internally
+SELECT * FROM products ROWS FETCH FIRST 5 ROWS ONLY;
 ```
+
+* `LIMIT n` returns at most `n` rows.
+* `LIMIT 0` returns no rows (useful for counting the shape of a result cheaply).
+
+## OFFSET [#offset]
+
+```sql
+-- Skip the first 5 rows, return the next 5
+SELECT * FROM products LIMIT 5 OFFSET 5;
+```
+
+* `OFFSET n` drops the first `n` rows of the result *after* ordering, *before* limiting.
+* `OFFSET` without `LIMIT` is legal in PostgreSQL but rarely what you want.
+
+## A Stable ORDER BY First [#order-by]
+
+```sql
+-- WRONG: no ORDER BY, pages may overlap or skip rows
+SELECT * FROM products LIMIT 5 OFFSET 0;
+SELECT * FROM products LIMIT 5 OFFSET 5;
+
+-- RIGHT: deterministic order, offset counts rows reliably
+SELECT * FROM products
+ORDER BY id
+LIMIT 5 OFFSET 0;
+
+SELECT * FROM products
+ORDER BY id
+LIMIT 5 OFFSET 5;
+```
+
+* `ORDER BY id` gives a total order, so row 6 is always the same row.
+* A non-unique `ORDER BY` (for example `ORDER BY price`) ties break arbitrarily — add a unique tiebreaker: `ORDER BY price, id`.
+
+## Building Pages [#pages]
+
+```sql
+-- Page 1 (rows 1-5)
+SELECT * FROM products ORDER BY id LIMIT 5 OFFSET 0;
+
+-- Page 2 (rows 6-10)
+SELECT * FROM products ORDER BY id LIMIT 5 OFFSET 5;
+
+-- Page 3 (rows 11-15)
+SELECT * FROM products ORDER BY id LIMIT 5 OFFSET 10;
+```
+
+The pattern is `OFFSET = (page - 1) * pageSize`:
+
+```sql
+-- Generic page query: page 3, pageSize 5
+SELECT * FROM products
+ORDER BY id
+LIMIT 5 OFFSET (3 - 1) * 5;  -- 10
+```
+
+## Counting Total Pages [#counting]
+
+```sql
+-- Total rows
+SELECT COUNT(*) FROM products;
+
+-- With pageSize 5: 41 rows -> 9 pages (CEIL(41 / 5))
+SELECT CEIL(COUNT(*)::numeric / 5) AS pages FROM products;
+```
+
+Clients need the total to render "page 3 of 9" and next/previous buttons.
+
+## The Cost of Deep Offsets [#deep-offset]
+
+```sql
+-- Cheap: scans 10 rows
+SELECT * FROM products ORDER BY id LIMIT 5 OFFSET 0;
+
+-- Expensive: scans and discards 1,000,000 rows first
+SELECT * FROM products ORDER BY id LIMIT 5 OFFSET 1000000;
+```
+
+* `OFFSET 1000000` makes PostgreSQL read and throw away a million rows to return five.
+* Page 1 and page 20,000 cost the same with cursor-based pagination; with OFFSET, cost grows linearly with page number.
+* For deep pagination, keyset (cursor) pagination is the fix: `WHERE id > :lastSeenId ORDER BY id LIMIT 5` — covered in a later lesson.
+
+## OFFSET in the Real World [#real-world]
+
+| Situation | Choice |
+| --- | --- |
+| Admin table, few hundred rows, page number UI | `LIMIT`/`OFFSET` — simple, adequate |
+| Infinite scroll, "load more" | Keyset cursor on a unique, indexed column |
+| Millions of rows, deep pages | Keyset only; OFFSET is a denial-of-service on yourself |
+| Exporting everything | No pagination at all; stream with a cursor |
+
+The next lesson covers [Updating Data](./m19-3).

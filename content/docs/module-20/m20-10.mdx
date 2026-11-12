@@ -3,13 +3,105 @@ title: "Indexing Explained"
 description: "Lesson 20.10: Indexing Explained."
 ---
 
-`Explain Analyze` can be used to see insights of a query.
+`EXPLAIN ANALYZE` can be used to see insights of a query. Creating an index on a column speeds up lookups, joins, and sorts on that column.
 
-Creating an index of a column of a table.
+## What Is an Index? [#what-is]
+
+An index is a separate data structure that stores a sorted subset of table data (or a hash of it) for fast lookup. Think of it like a book's index — you look up a term and jump to the page, instead of scanning every page.
 
 ```sql
-create index users_email_index
-on users(email)
+CREATE INDEX users_email_index ON users (email);
 ```
 
-Indexing small tables is not recommended because indexing takes time and space.
+## Index Types [#types]
+
+| Type | Best For | Syntax |
+| --- | --- | --- |
+| **B-tree** (default) | Equality, range, ordering (`<`, `>`, `BETWEEN`, `ORDER BY`) | `CREATE INDEX idx ON tbl (col)` |
+| **Hash** | Equality only (`=`) | `CREATE INDEX idx ON tbl USING HASH (col)` |
+| **GiST** | Geometric, full-text, range types | `CREATE INDEX idx ON tbl USING GIST (col)` |
+| **SP-GiST** | Partitioned data (IP ranges, phonetic) | `CREATE INDEX idx ON tbl USING SPGIST (col)` |
+| **GIN** | Arrays, JSONB, full-text search | `CREATE INDEX idx ON tbl USING GIN (col)` |
+| **BRIN** | Very large tables, naturally ordered data | `CREATE INDEX idx ON tbl USING BRIN (col)` |
+
+## When to Index [#when]
+
+| Situation | Index? |
+| --- | --- |
+| Column in `WHERE`, `JOIN`, `ORDER BY` | Yes |
+| Foreign key column | Yes (not automatic) |
+| Column in `SELECT` only | No |
+| Small table (< few thousand rows) | Usually not needed |
+| High write / low read | Maybe not (write overhead) |
+| Low cardinality (boolean, status) | Usually not (unless partial) |
+
+## Partial Indexes [#partial]
+
+```sql
+-- Only index active users
+CREATE INDEX idx_active_users_email ON users (email)
+WHERE is_active = true;
+
+-- Smaller, faster, only used for active users
+```
+
+* Reduces size and write overhead.
+* Only used when query's `WHERE` matches the predicate.
+
+## Composite (Multi-Column) Indexes [#composite]
+
+```sql
+-- Order matters: leftmost prefix rule
+CREATE INDEX idx_posts_author_status ON posts (author_id, status);
+
+-- Used by: WHERE author_id = ? AND status = ?
+-- Also by: WHERE author_id = ? (leftmost prefix)
+-- NOT used by: WHERE status = ? (not leftmost)
+```
+
+* Column order = query pattern order.
+* Equality columns first, then range columns.
+
+## Covering Indexes (Include) [#covering]
+
+```sql
+-- Include non-key columns to avoid table lookup
+CREATE INDEX idx_users_email_name ON users (email) INCLUDE (name, role);
+
+-- Query: SELECT name, role FROM users WHERE email = ?
+-- Index-only scan (no heap fetch)
+```
+
+* `INCLUDE` columns stored in index but not sorted.
+* Enables **index-only scans** — no heap access needed.
+
+## `EXPLAIN ANALYZE` [#explain]
+
+```sql
+EXPLAIN ANALYZE SELECT * FROM users WHERE email = 'ada@ex.com';
+```
+
+Output key terms:
+| Term | Meaning |
+| --- | --- |
+| `Seq Scan` | Full table scan (no index used) |
+| `Index Scan` | B-tree index used |
+| `Index Only Scan` | Covering index (no heap fetch) |
+| `Bitmap Index Scan` | Multiple indexes combined |
+| `rows=X` | Estimated rows |
+| `actual time=Y` | Actual execution time |
+
+## Maintaining Indexes [#maintenance]
+
+* `ANALYZE` — updates statistics for planner.
+* `REINDEX` — rebuilds bloated indexes.
+* `pg_stat_user_indexes` — monitor usage (`idx_scan`, `idx_tup_read`).
+
+```sql
+-- Find unused indexes
+SELECT schemaname, tablename, indexname, idx_scan
+FROM pg_stat_user_indexes
+WHERE idx_scan = 0 AND schemaname = 'public';
+```
+
+This completes Module 20. The next module covers Prisma ORM: [Module 22: Prisma ORM](../module-22/m22-0).

@@ -3,4 +3,90 @@ title: "How You Should Solve Your Errors Before Deploying Your App"
 description: "Lesson 13.5.2: How You Should Solve Your Errors Before Deploying Your App."
 ---
 
-Run the build command. If you see errors, then just read them and understand it, it's so simple :)
+Run the build command. If you see errors, read them and understand them — most deployment failures are caught at build time.
+
+## Local Build First [#local-build]
+
+```bash
+bun run build
+# or
+tsc
+```
+
+* **TypeScript errors** → fix types before deploying. `tsc` with `strict: true` catches `any`, null dereferences, missing returns.
+* **Missing imports** → check `tsconfig.json` paths and `node_modules`.
+* **Unused variables** — enable `"noUnusedLocals": true`, `"noUnusedParameters": true` in `tsconfig.json` to catch dead code.
+
+## Common Build Errors [#common-build-errors]
+
+| Error | Meaning | Fix |
+| --- | --- | --- |
+| `Property 'x' does not exist on type 'Y'` | Type mismatch | Check imports, add type definitions, or fix property name |
+| `Cannot find module '...'` | Import path wrong | Check `tsconfig.json` `paths`, file existence, `node_modules` |
+| `Argument of type 'X' not assignable to 'Y'` | Function signature mismatch | Adjust function params or cast with validation |
+| `Object is possibly 'null'` | Strict null checks | Add null check (`if (x) {...}`) or non-null assertion (`x!`) if certain |
+
+## Run the Compiled Output [#run-compiled]
+
+```bash
+bun run build && node dist/server.js
+```
+
+If this works locally, the code is sound. Deployment failures are usually environment configuration, not code.
+
+## Environment Variable Checklist [#env-checklist]
+
+Before deploying, verify every `process.env.X` in your code has a value in the target platform:
+
+```bash
+# Find all env usages
+grep -r "process.env\." src/ --include="*.ts"
+```
+
+For each:
+1. Is it required? → Add to platform's env vars.
+2. Has a default? → Verify default is production-safe.
+3. Is it a secret? → Never in code; inject via platform secrets.
+
+## Database Migration [#db-migration]
+
+```bash
+# Local test
+DATABASE_URL="prod-url" bunx prisma migrate deploy
+# or your SQL migration runner
+```
+
+* Run against a **staging** database first.
+* Verify schema matches: `bunx prisma db pull` (Prisma) or `\d` in psql.
+
+## Vercel-Specific Checks [#vercel-checks]
+
+1. **Function size limit** (50MB) — `bun run build` then check `dist/` size. Large dependencies? Use `external` in `tsconfig.json` or bundle with esbuild.
+2. **Runtime** — Vercel uses Node.js; ensure `package.json` `"type": "module"` matches your imports.
+3. **Cold starts** — First request after idle is slower. Keep initialization light (no heavy sync work at module top-level).
+
+## Debugging Failed Deploys [#debugging]
+
+1. **Vercel dashboard** → Deployments → click failed deploy → **Logs** tab.
+2. Look for the first error (red text).
+3. Search the error message — most are common (missing env, build error, timeout).
+4. If logs are unclear, add `console.log` at startup and redeploy.
+
+```ts title="src/server.ts"
+// Top of file
+console.log("Starting server...");
+console.log("NODE_ENV:", process.env.NODE_ENV);
+console.log("PORT:", process.env.PORT);
+```
+
+## Pre-Deploy Checklist [#checklist]
+
+- [ ] `bun run build` passes with zero errors.
+- [ ] `node dist/server.js` starts and serves `/api/health` locally.
+- [ ] All `process.env.*` variables documented and set in target platform.
+- [ ] Database migrated and accessible from deployment network.
+- [ ] `FRONTEND_ORIGIN` / `BETTER_AUTH_URL` match deployed URLs.
+- [ ] No secrets in code, `.env`, or `vercel.json`.
+- [ ] `.gitignore` excludes `dist/`, `node_modules/`, `.env*`.
+
+The deployment is the last 10% — the first 90% is building it right locally.

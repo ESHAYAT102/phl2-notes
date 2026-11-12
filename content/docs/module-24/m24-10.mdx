@@ -5,4 +5,136 @@ description: "Lesson 24.10: Authentication Middleware — Part 3 (Session and Ac
 
 Review the middleware as a sequence of checks: establish the session, validate the account state, and enforce the required access rule. A middleware example alone is not evidence that an entire application is production-ready.
 
-Finalizing and testing the project.
+Parts 1 and 2 established identity and role. Real handlers need one more distinction — *state* (is this account fit to act right now?) and *ownership* (does this record belong to the caller?) — checked in a fixed order so the response always tells the client what to fix.
+
+## The Order of Checks [#the-order]
+
+1. **Authentication** — is there a valid session? `401` if not (`requireAuth`).
+2. **Account state** — is the account allowed to act? Unverified email → `403`.
+3. **Access rule** — does the role permit this operation? Wrong role → `403` (`requireRole`).
+4. **Record ownership** — does the specific row belong to this caller (or is the caller an admin)? Wrong record → `403` or `404`.
+
+Checks run outside-in because each cheaper, broader question filters out requests before the expensive, specific one: a database read of the post only happens for callers who already passed steps 1–3.
+
+## An Account-State Guard [#account-state]
+
+Sign-in gating from [24.3](./m24-3) covers new sign-ups; accounts created before that rule, imported, or created by scripts can still be unverified. Re-check state where it matters:
+
+```ts title="./src/middleware/requireVerified.ts"
+import type { NextFunction, Request, Response } from "express";
+
+export function requireVerified(req: Request, res: Response, next: NextFunction) {
+  if (!req.user) {
+    return res.status(401).json({ success: false, message: "Authentication required" });
+  }
+  if (!req.user.emailVerified) {
+    return res.status(403).json({
+      success: false,
+      message: "Verify your email address first",
+    });
+  }
+  next();
+}
+```
+
+This guard runs *after* `requireAuth`, so it reads `req.user` instead of doing its own session lookup — and its position in the chain is part of its contract. The same shape works for other state: if you later model suspensions or bans as user fields, they become additional `403` branches here rather than new middleware.
+
+## A Complete Protected Operation: Deleting a Post [#complete-example]
+
+Ownership is not knowable in middleware — the record has not been read yet. It belongs in the handler, immediately after the record lookup:
+
+```ts title="./src/modules/post/post.routes.ts"
+import { Router } from "express";
+import { prisma } from "../../prisma";
+import { requireAuth } from "../../middleware/requireAuth";
+import { requireRole } from "../../middleware/requireRole";
+
+const router = Router();
+
+// Owner may delete their own post; admin may delete any post.
+router.delete("/posts/:id", requireAuth, async (req, res, next) => {
+  try {
+    const post = await prisma.post.findUnique({
+      where: { id: req.params.id },
+    });
+
+    if (!post) {
+      return res.status(404).json({ success: false, message: "Post not found" });
+    }
+
+    const isOwner = post.authorId === req.user!.id;
+    const isAdmin = req.user!.role === "admin";
+
+    if (!isOwner && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: "You can only delete your own posts",
+      });
+    }
+
+    await prisma.post.delete({ where: { id: post.id } });
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// Moderation route that is role-gated before any record is touched.
+router.delete(
+  "/posts/:id/force",
+  requireRole("admin"),
+  async (req, res, next) => {
+    try {
+      const post = await prisma.post.findUnique({ where: { id: req.params.id } });
+      if (!post) {
+        return res.status(404).json({ success: false, message: "Post not found" });
+      }
+      await prisma.post.delete({ where: { id: post.id } });
+      res.json({ success: true });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+export default router;
+```
+
+Decisions embedded here, and why:
+
+* **`404` before `403` for a missing record.** Confirming existence of resources the caller may not touch leaks information; for public posts existence is not secret, so `404` for everyone who cannot see it is the simple consistent rule. Pick one convention and keep it.
+* **Ownership is checked against the row, not the request.** The caller claims nothing about which post is theirs; `post.authorId` is the authority.
+* **Role and ownership are different routes to the same action.** `isOwner || isAdmin` in the handler is a per-record rule; `requireRole("admin")` on `/force` is a whole-route rule. Do not try to express both as roles.
+* **`req.user!`** is safe here only because `requireAuth` ran first — that is the chain position contract again. If the route can be reached without the guard, the same line throws at runtime.
+
+## Testing the Matrix [#testing-matrix]
+
+Drive each row once; a passing run covers every branch above:
+
+| Request | Expected |
+| --- | --- |
+| No cookie, any route | `401` |
+| Valid cookie, unverified account, delete route | `403` "verify your email" |
+| Valid session, `role: "user"`, deleting someone else's post | `403` "only your own posts" |
+| Valid session, owner deleting own post | `200`, row gone |
+| Valid session, `role: "admin"`, deleting any post | `200` |
+| Valid session, post id that does not exist | `404` |
+| Expired session (wait out `expiresIn`, or delete the session row) | `401` |
+| Ten sign-in attempts inside 10 seconds | `429` (if the limit is enabled) |
+
+With `curl`, reuse the cookie jar from [24.8](./m24-8): `-c cookies.txt` on sign-in, `-b cookies.txt` on each call, and vary one thing per row.
+
+## What This Still Does Not Prove [#limits]
+
+<Callout type="warning">
+  A correct middleware chain is not a production-ready application. This
+  example has no request logging or audit trail, no rate limiting on your own
+  API routes (Better Auth's limiter covers only its own endpoints — see
+  [24.7](./m24-7)), no input validation on bodies and params, and no tests
+  that would catch the next regression. Each of those is separate work; do not
+  read a green test run of these four checks as evidence they exist.
+</Callout>
+
+Two performance notes while you are here: `getSession` reads the database on every request, so a route chain that runs `requireAuth` and a second session lookup pays for both — pass the resolved `req.user` forward instead. And every deleted or expired session row eventually accumulates; pruning old sessions is a maintenance task for your deployment, not something Better Auth does implicitly.
+
+The full module's pieces — setup ([24.1](./m24-1)), fields ([24.2](./m24-2)), verification ([24.3](./m24-3)–[24.5](./m24-5)), social sign-in ([24.6](./m24-6)), configuration ([24.7](./m24-7)), and these middleware parts — now compose into one policy: every request is identified, every account is fit to act, every role matches the operation, and every record belongs to the caller.

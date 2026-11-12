@@ -3,4 +3,76 @@ title: "pgAdmin Basics"
 description: "Lesson 17.2: pgAdmin Basics."
 ---
 
-pgAdmin is available as `pgadmin4` in the AUR.
+pgAdmin is a web-based GUI for PostgreSQL administration. It runs as a desktop application or in a browser.
+
+## Installation [#installation]
+
+| Platform | Command |
+| --- | --- |
+| **Arch (AUR)** | `yay -S pgadmin4` or `paru -S pgadmin4` |
+| **Ubuntu** | `sudo apt install pgadmin4` |
+| **macOS** | `brew install --cask pgadmin4` |
+| **Windows** | Download from pgadmin.org |
+| **Docker** | `docker run -d --name pgadmin -e PGADMIN_DEFAULT_EMAIL=admin@ex.com -e PGADMIN_DEFAULT_PASSWORD=secret -p 5050:80 dpage/pgadmin4` |
+
+## First Launch [#first-launch]
+
+Docker is the quickest way to try it:
+
+```bash
+docker run -d --name pgadmin \
+  -e PGADMIN_DEFAULT_EMAIL=admin@ex.com \
+  -e PGADMIN_DEFAULT_PASSWORD=secret \
+  -p 5050:80 \
+  dpage/pgadmin4
+```
+
+1. Open `http://localhost:5050` (Docker) or launch the desktop app.
+2. Log in with the email/password you set.
+3. Right-click **Servers** → **Register** → **Server**.
+4. **General** tab: Name = "Local PostgreSQL".
+5. **Connection** tab:
+   * Host: `localhost` (or `host.docker.internal` from Docker)
+   * Port: `5432`
+   * Username: `postgres` (or your user)
+   * Password: your password
+6. Click **Save**.
+
+## Key Features [#features]
+
+| Feature | Purpose |
+| --- | --- |
+| **Object Browser** (left) | Tree view of databases, schemas, tables, indexes, functions. |
+| **Query Tool** | SQL editor with syntax highlighting, autocomplete, execution plan. |
+| **Data Grid** | View/edit table data inline; filter, sort, export CSV. |
+| **ERD Tool** | Generate entity-relationship diagrams from existing schema. |
+| **Dashboard** | Server activity, locks, connections, storage graphs. |
+| **Backup/Restore** | GUI for `pg_dump`/`pg_restore`. |
+
+## Query Tool Tips [#query-tool]
+
+* **F5** or ▶ — Execute.
+* **F7** — Explain Analyze.
+* **Ctrl+Space** — Autocomplete.
+* **Right-click result** → Copy as CSV/JSON/INSERT statements.
+* **Explain tab** — Visual query plan with costs.
+
+## ERD Tool [#erd-tool]
+
+1. Right-click a database → **ERD Tool**.
+2. Drag tables onto canvas.
+3. Relationships auto-detected from FKs.
+4. Export as PNG/SVG for documentation.
+
+## When to Use pgAdmin vs `psql` [#when]
+
+| Task | Prefer |
+| --- | --- |
+| Ad-hoc queries, scripting | `psql` |
+| Exploring schema visually | pgAdmin |
+| Writing complex queries with autocomplete | pgAdmin |
+| Quick data browsing/editing | pgAdmin |
+| Automation, CI/CD | `psql` / SQL files |
+| Server monitoring | pgAdmin dashboard |
+
+The next lesson covers Beekeeper Studio: [Install Beekeeper Studio](./m17-3).

@@ -5,4 +5,95 @@ description: "Lesson 23.6: Defining Post and Comment Models using Prisma Schema.
 
 The post and comment models define the data available to the API. Review identifiers, required fields, defaults, and relation fields before writing queries against them.
 
-Setting up the model in the schema file.
+## Post Model [#post-model]
+
+```prisma title="prisma/schema.prisma"
+model Post {
+  id          String      @id @default(uuid())
+  title       String
+  content     String
+  tags        String[]    @default([])
+  isFeatured  Boolean     @default(false)
+  status      PostStatus  @default(DRAFT)
+  authorId    String
+  author      User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([authorId])
+  @@index([status])
+  @@map("posts")
+}
+```
+
+Line-by-line:
+
+* `id String @id @default(uuid())` — UUID primary key; no sequence or ID leak.
+* `tags String[]` — PostgreSQL `text[]` array; `@default([])` avoids null.
+* `isFeatured Boolean @default(false)` — boolean flag for homepage highlights.
+* `status PostStatus @default(DRAFT)` — enum defined below; drafts are not public.
+* `authorId` + `author` — the owning side of the one-to-many from User. `onDelete: Cascade` means deleting a user hard-deletes their posts (a policy choice; see [Indexing, Mapping and Self-Relations](./m23-7) for alternatives).
+* `@@index([authorId])` — speeds up "my posts" lookups; `@@index([status])` speeds up public listing filters.
+
+## Comment Model [#comment-model]
+
+```prisma title="prisma/schema.prisma"
+model Comment {
+  id        String      @id @default(uuid())
+  content   String
+  postId    String
+  post      Post        @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User        @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parentId  String?
+  parent    Comment?    @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]   @relation("CommentReplies")
+  status    CommentStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([postId])
+  @@index([authorId])
+  @@index([parentId])
+  @@map("comments")
+}
+```
+
+Key points:
+
+* `parentId?` + `parent` + `replies` — self-relation for threaded replies. The relation name `"CommentReplies"` ties both sides together. `onDelete: Cascade` on the parent side means deleting a parent comment cascades to its replies (the behavior explored in [Delete Comment with Cascade](../module-27/m27-9)).
+* Three indexes: by post (fetch all comments for a post), by author (moderation), by parent (fetch direct replies).
+* `status` defaults to `PENDING` — admin approval required before public visibility (see [Admin Comment Status Management](../module-28/m28-1)).
+
+## Enums [#enums]
+
+```prisma title="prisma/schema.prisma"
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum CommentStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+```
+
+Enums are stored as text in PostgreSQL and validated by Prisma — no separate lookup tables needed.
+
+## Generating and Migrating [#generating-migrating]
+
+```bash title="terminal"
+bunx prisma generate   # creates the typed client in node_modules/@prisma/client
+bunx prisma migrate dev --name init_posts_comments
+```
+
+`generate` reads the schema and rewrites the client; `migrate dev` creates and applies a migration file, prompts for a name (`init_posts_comments`), and runs it against `DATABASE_URL`. Run both after every schema change — `generate` alone does not touch the database, and `migrate` alone has nothing to apply if the client was not regenerated.
+
+## Better Auth User Extension [#better-auth-user]
+
+The `User` model is created by Better Auth (see [Module 24](../module-24/m24-1)). The relations above (`author` on `Post` and `Comment`) point at that model. Prisma allows relations across models it did not generate as long as the field names match. The Better Auth schema includes `id String @id @default(uuid())`, so `authorId` references it correctly.
+
+The next lesson covers indexes, mapping, and self-relations in more depth: [Indexing, Mapping and Self-Relations in Prisma Schema](./m23-7).

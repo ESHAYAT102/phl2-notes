@@ -3,31 +3,110 @@ title: "Create a Simple Server with Express.js and TypeScript"
 description: "Lesson 12.1: Create a Simple Server with Express.js and TypeScript."
 ---
 
-Express supplies routing and middleware around Node.js HTTP handling. Separate application setup from the listening server, then use TypeScript to describe the handler inputs and shared application types.
+Express supplies routing, middleware, and request/response helpers around Node.js HTTP handling. Separate application setup from the listening server, then use TypeScript to describe the handler inputs and shared application types.
 
-Created a basic express server.
+## Why Express [#why-express]
+
+| Raw `http` | Express |
+| --- | --- |
+| Manual `if (req.url === ...)` | `app.get("/path", handler)` |
+| Manual body parsing | `app.use(express.json())` |
+| Manual header setting | `res.json(data)` |
+| No middleware chain | `app.use(middleware)` |
+| No router mounting | `app.use("/api", router)` |
+
+Express reduces boilerplate without hiding Node's fundamentals.
+
+## Project Setup [#setup]
+
+```bash
+mkdir express-ts && cd express-ts
+bun init -y
+bun add express
+bun add -d typescript @types/express @types/node tsx
+```
+
+`tsx` runs TypeScript directly (no separate compile step for development).
+
+## Minimal Server [#minimal-server]
 
 ```ts title="./src/server.ts"
 import express, { Request, Response } from "express";
-const app = express();
-const port = 5000;
 
+const app = express();
+const port = Number(process.env.PORT ?? 3000);
+
+// Middleware: parse JSON bodies
+app.use(express.json());
+
+// Route
 app.get("/", (req: Request, res: Response) => {
-  res.send("Hello World!");
+  res.json({ message: "Hello World!" });
 });
 
+// Start
 app.listen(port, () => {
-  console.log(`Port ${port}`);
+  console.log(`Server running on http://localhost:${port}`);
 });
 ```
 
-```bash title="file tree"
+* `express.json()` — middleware that parses `Content-Type: application/json` bodies into `req.body`.
+* `res.json()` — sets `Content-Type: application/json` and stringifies.
+* `Request` / `Response` — TypeScript types from `@types/express`.
+
+## TypeScript Config [#tsconfig]
+
+```json title="tsconfig.json"
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": ["ES2022"],
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "resolveJsonModule": true,
+    "declaration": true,
+    "declarationMap": true,
+    "sourceMap": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}
+```
+
+* `module: "NodeNext"` + `moduleResolution: "NodeNext"` — modern ESM resolution with `import` extensions.
+* `strict: true` — catches `any`, implicit returns, null checks.
+
+## Running [#running]
+
+```bash
+# Development (auto-reload on change)
+bun --watch src/server.ts
+
+# Or with tsx
+npx tsx watch src/server.ts
+
+# Production build
+tsc  # compiles to dist/
+node dist/server.js
+```
+
+## Project Structure [#structure]
+
+```
 .
 ├── bun.lock
 ├── .env
 ├── .gitignore
 ├── package.json
-├── src
-│   └── server.ts
-└── tsconfig.json
+├── tsconfig.json
+└── src
+    └── server.ts
 ```
+
+The next lesson adds PostgreSQL: [Installing PostgreSQL as Database](../module-12/m12-2).

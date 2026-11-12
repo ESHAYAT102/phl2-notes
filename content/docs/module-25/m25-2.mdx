@@ -3,4 +3,87 @@ title: "Designing a Better Authentication System"
 description: "Lesson 25.2: Designing a Better Authentication System."
 ---
 
-Added origin and related dtuff for a better authentication.
+Added origin and related stuff for a better authentication.
+
+## Auth Configuration Recap [#auth-recap]
+
+The authentication layer is configured in [Module 24](../module-24/m24-0) and uses Better Auth with these key decisions:
+
+* **Session cookies** — `HttpOnly`, `Secure` in production, `SameSite: "lax"`. The cookie is set by Better Auth's `/api/auth/*` endpoints and sent automatically by the browser on same-site and cross-origin requests (when `credentials: true`).
+* **Origin validation** — Better Auth checks the `Origin` header on every auth request (see [Fixing Authentication Errors](./m24-3)). The frontend origin must be in `trustedOrigins` or match `BETTER_AUTH_URL`.
+* **Rate limiting** — Built-in limits on sign-in, sign-up, and verification endpoints (see [Advanced Configuration](../module-24/m24-7)).
+
+## Express Middleware Stack [#middleware-stack]
+
+The server mounts middleware in this order (from [Express Server Configuration](../module-23/m23-8)):
+
+```ts title="./src/server.ts" {3,6,9}
+// 1. CORS — allows the frontend origin to read responses
+app.use(cors({ origin: FRONTEND_ORIGIN, credentials: true }));
+
+// 2. Better Auth handler — handles /api/auth/* before body parser
+app.all("/api/auth/*", toNodeHandler(auth));
+
+// 3. JSON parser — for your application routes
+app.use(express.json());
+
+// 4. Your resource routers (some public, some protected)
+app.use("/api/posts", postRouter);        // GET public, POST protected
+app.use("/api/comments", commentRouter);  // all protected
+```
+
+This order ensures:
+* Preflight `OPTIONS` requests pass CORS without hitting auth or body parser.
+* Auth endpoints receive raw bodies (required for Better Auth).
+* Your controllers see parsed `req.body`.
+
+## Protecting Resource Routes [#protecting-routes]
+
+```ts title="./src/modules/post/post.router.ts"
+import { Router } from "express";
+import { PostController } from "./post.controller";
+import { requireAuth } from "@/middlewares/requireAuth";
+import { requireRole } from "@/middlewares/requireRole";
+
+const router = Router();
+
+// Public — anyone can list posts
+router.get("/", PostController.getAllPosts);
+
+// Protected — require valid session
+router.post("/", requireAuth, PostController.createPost);
+router.patch("/:id", requireAuth, PostController.updatePost);
+router.delete("/:id", requireAuth, PostController.deletePost);
+
+// Admin-only — require session + admin role
+router.patch("/:id/feature", requireAuth, requireRole("admin"), PostController.toggleFeatured);
+
+export const postRouter = router;
+```
+
+* `requireAuth` (from [Module 24](../module-24/m24-8)) validates the session and sets `req.user`.
+* `requireRole` (from [Module 24 Part 2](../module-24/m24-9)) checks `req.user.role`.
+* Both return `401` (no session) or `403` (wrong role) before the controller runs.
+
+## Cross-Origin Session Cookie [#cross-origin-cookie]
+
+When the frontend (`localhost:5173`) calls the API (`localhost:3000`):
+
+1. Browser sends `Origin: http://localhost:5173`.
+2. Server CORS allows it, sets `Access-Control-Allow-Credentials: true`.
+3. Browser includes the session cookie (`better-auth.session_token`) in the request.
+4. `requireAuth` calls `auth.api.getSession({ headers: fromNodeHeaders(req.headers) })`.
+5. Better Auth reads the cookie, validates the session, returns user.
+
+If the cookie is missing, expired, or the origin is not trusted, `getSession` returns `null` → `401`.
+
+## Common Misconfigurations [#misconfigurations]
+
+| Symptom | Cause | Fix |
+| --- | --- | --- |
+| Sign-in hangs / empty body | `express.json()` before `toNodeHandler` | Move `toNodeHandler` above `express.json()` |
+| `403 MISSING_OR_NULL_ORIGIN` in Postman | No `Origin` header sent | Add `Origin: http://localhost:3000` in Postman |
+| Cookie not sent cross-origin | `credentials: true` missing in CORS or fetch | Add `credentials: "include"` in frontend fetch; `credentials: true` in Express CORS |
+| `redirect_uri_mismatch` on Google OAuth | `BETTER_AUTH_URL` does not match Google console | Set `BETTER_AUTH_URL` to the exact API origin |
+
+The authentication system design is complete when every route has the right middleware, CORS allows the real frontend origin, and the session cookie flows correctly in both same-origin and cross-origin scenarios. The next lesson fetches posts: [Fetching All Posts from the Database](./m25-3).

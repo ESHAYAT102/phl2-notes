@@ -3,6 +3,110 @@ title: "Non-Primitive Types"
 description: "Lesson 5.5: Non-Primitive Types."
 ---
 
-# Tuple [#tuple]
+Non-primitive types represent structured data: arrays, tuples, objects, and custom type aliases.
 
-Arrays and objects are non-primitive values. A tuple describes an array with a defined type at each position, such as a name followed by an age. Use a regular array type when every element follows the same type and the length can vary.
+## Arrays [#arrays]
+
+```ts
+// Homogeneous array
+const scores: number[] = [100, 95, 87];
+const names: string[] = ["Ada", "Alan", "Grace"];
+
+// Readonly (prevents mutation)
+const readonlyScores: readonly number[] = [1, 2, 3];
+// readonlyScores.push(4); // Error
+```
+
+* `number[]` — homogeneous array.
+* `readonly T[]` — prevents push/pop/splice (compile-time only).
+
+## Tuples [#tuples]
+
+```ts
+// Fixed length, known type per position
+const user: [string, number, boolean] = ["Ada", 36, true];
+
+// Access
+const name = user[0];    // string
+const age = user[1];     // number
+
+// Destructuring
+const [name, age, active] = user;
+```
+
+* Fixed length, fixed type per position.
+* Use when structure is fixed (e.g., `[string, number]` for key-value pairs).
+* `readonly [string, number]` — prevents mutation.
+
+## Objects [#objects]
+
+```ts
+// Inline type
+const user: { name: string; age: number; active: boolean } = {
+  name: "Ada",
+  age: 36,
+  active: true,
+};
+
+// Type alias (reusable)
+type User = {
+  name: string;
+  age: number;
+  active: boolean;
+};
+
+const admin: User = { name: "Ada", age: 36, active: true };
+```
+
+## Optional Properties [#optional]
+
+```ts
+type User = {
+  name: string;
+  middleName?: string;  // optional
+  lastName: string;
+};
+
+const user: User = {
+  name: "Ada",
+  lastName: "Lovelace",
+  // middleName omitted
+};
+
+// Access with optional chaining
+const initial = user.middleName?.[0]; // string | undefined
+```
+
+* `?` after property name = optional.
+* Access returns `string | undefined`.
+
+## Readonly Properties [#readonly]
+
+```ts
+type User = {
+  readonly id: string;
+  name: string;
+};
+
+const user: User = { id: "1", name: "Ada" };
+// user.id = "2"; // Error: Cannot assign to 'id'
+```
+
+* `readonly` prevents reassignment at compile time.
+* Does not freeze at runtime (use `Object.freeze` for that).
+
+## Type Aliases [#type-aliases]
+
+```ts
+type Point = [number, number];
+type User = { name: string; age: number };
+type ID = string | number;
+
+const origin: Point = [0, 0];
+const userId: ID = "user-123";
+```
+
+* `type` keyword creates a named reference to any type.
+* Reusable, self-documenting.
+
+The next lesson covers object literals and optional types in more detail: [Object, Literal and Optional Type](./m5-6).

@@ -3,14 +3,74 @@ title: "Data Anomalies and Types of Anomalies in DBMS"
 description: "Lesson 16.1: Data Anomalies and Types of Anomalies in DBMS."
 ---
 
-Data duplication can create insertion, update, and deletion anomalies. Examine which facts are repeated across rows and what must change together when one of those facts is updated.
+Data duplication creates insertion, update, and deletion anomalies. Examine which facts are repeated across rows and what must change together when one of those facts is updated.
 
-#### What are anomalies? [#what-are-anomalies]
+## What Are Anomalies? [#what-are-anomalies]
 
-Anomalies in databases refer to inconsistencies or unexpected issues that can occur during data manipulation or retrieval.
+An **anomaly** is a situation where a database operation produces an unintended side effect — typically because the same fact is stored in multiple places and not all copies are updated together.
 
-#### There are three main types of anomalies. [#there-are-three-main-types-of-anomalies]
+## The Three Types [#three-types]
 
-* Update
-* Delete
-* Insert
+### Insertion Anomaly [#insertion]
+
+Cannot add a fact because it requires another fact that doesn't exist yet.
+
+```text
+-- Table: student_course(student_id, student_name, course_id, course_name)
+-- To add a new course, you must also add a student
+-- To add a new student, you must also add a course
+```
+
+**Fix:** Separate `students` and `courses` tables; link with a junction table `enrollments`.
+
+### Update Anomaly [#update]
+
+Changing one fact requires updating multiple rows; missing one leaves the database inconsistent.
+
+```text
+-- Table: student_course
+-- Changing "CS101" course name from "Intro" to "Fundamentals"
+-- Must update every row where course_id = 'CS101'
+-- If one row is missed, the same course has two names
+```
+
+**Fix:** Store course name once in `courses` table; `enrollments` only references `course_id`.
+
+### Deletion Anomaly [#deletion]
+
+Deleting one fact unintentionally deletes another fact.
+
+```text
+-- Table: student_course
+-- Student "Ada" drops course "CS101" (delete her enrollment row)
+-- If "Ada" was the only student in "CS101", the course name is lost
+```
+
+**Fix:** Separate tables — deleting an enrollment doesn't delete the course.
+
+## Root Cause: Redundancy [#root-cause]
+
+All three anomalies stem from **storing the same fact in multiple rows**. Normalization eliminates redundancy by ensuring each fact lives in exactly one place.
+
+## Example: Unnormalized Table [#example]
+
+| student_id | student_name | course_id | course_name | grade |
+| --- | --- | --- | --- | --- |
+| 1 | Ada | CS101 | Intro to CS | A |
+| 1 | Ada | CS102 | Data Structures | B |
+| 2 | Alan | CS101 | Intro to CS | A |
+
+* `student_name` repeated for each course → update anomaly on name change.
+* `course_name` repeated for each student → update anomaly on course rename.
+* Cannot add a course without a student → insertion anomaly.
+* Deleting Alan's row loses CS101 name if he was the only one → deletion anomaly.
+
+## Normalized Structure [#normalized]
+
+```
+students(id, name)
+courses(id, name)
+enrollments(student_id, course_id, grade)
+```
+
+Each fact stored once. The next lesson covers the theory behind this: [Normalization and Functional Dependency](./m16-2).

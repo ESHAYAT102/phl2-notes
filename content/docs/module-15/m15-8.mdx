@@ -3,8 +3,104 @@ title: "Foreign Keys Explained"
 description: "Lesson 15.8: Foreign Keys Explained."
 ---
 
-A foreign key is an attribute in one table that refers to the primary key of another table, creating a relationship between the two tables.
+A **foreign key** is an attribute (or set of attributes) in one table that refers to the primary key of another table, creating a relationship between the two tables.
 
-Foreign keys are basically symlinks, they are used as a refference or address to the main row.
+## Definition [#definition]
 
-Only a primary key can be used as a foreign key.
+> A foreign key in table `Child` is a column (or columns) that references the primary key of table `Parent`. Every non-null value in the foreign key must exist as a primary key value in the parent table.
+
+```sql
+CREATE TABLE posts (
+  id UUID PRIMARY KEY,
+  author_id UUID NOT NULL,
+  title VARCHAR(200) NOT NULL,
+  ...
+  FOREIGN KEY (author_id) REFERENCES users (id)
+);
+```
+
+* `author_id` in `posts` → foreign key.
+* `users.id` → referenced primary key.
+* The database **rejects** any `author_id` that does not exist in `users.id`.
+
+## Referential Integrity [#referential-integrity]
+
+Foreign keys enforce **referential integrity**:
+
+| Operation | Behavior (Default) | Options |
+| --- | --- | --- |
+| Insert child with non-existent parent | **Reject** | — |
+| Update child FK to non-existent parent | **Reject** | — |
+| Delete parent with existing children | **Reject** | `ON DELETE CASCADE` / `SET NULL` / `RESTRICT` / `NO ACTION` |
+| Update parent PK (rare) | **Reject** | `ON UPDATE CASCADE` / `SET NULL` / `RESTRICT` |
+
+### Cascade Options [#cascade]
+
+```sql
+-- Delete user → delete their posts
+FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE CASCADE
+
+-- Delete user → set author_id to NULL (requires nullable FK)
+FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE SET NULL
+
+-- Delete user → block if posts exist (default)
+FOREIGN KEY (author_id) REFERENCES users (id) ON DELETE RESTRICT
+```
+
+* `CASCADE` — propagate delete/update to children.
+* `SET NULL` — orphan children (FK becomes NULL; column must be nullable).
+* `RESTRICT` / `NO ACTION` — block parent change if children exist (default).
+
+## Only Primary Keys Can Be Referenced [#only-pk]
+
+> **Only a primary key (or a unique constraint) can be the target of a foreign key.**
+
+```sql
+-- Valid: references PK
+FOREIGN KEY (user_id) REFERENCES users (id)
+
+-- Valid: references UNIQUE column
+FOREIGN KEY (email) REFERENCES users (email)
+
+-- Invalid: references non-unique column
+FOREIGN KEY (name) REFERENCES users (name)  -- ERROR
+```
+
+The referenced columns must be **unique** — otherwise the database cannot guarantee which parent row the child points to.
+
+## Foreign Keys Are Not Indexed Automatically [#not-indexed]
+
+In PostgreSQL, **foreign key columns are not indexed by default**. Add an index for join performance:
+
+```sql
+CREATE INDEX idx_posts_author_id ON posts (author_id);
+```
+
+Without it, `DELETE FROM users WHERE id = ?` must scan `posts` sequentially to check for referencing rows.
+
+## Naming Convention [#naming]
+
+```sql
+-- Child table: singular parent + _id
+author_id      -- references users(id)
+post_id        -- references posts(id)
+category_id    -- references categories(id)
+
+-- Composite FK: both columns named
+(order_id, product_id)  -- references order_items(order_id, product_id)
+```
+
+## Visual [#visual]
+
+```
+users (parent)                    posts (child)
++----+-------+                  +----+-----------+-----------+
+| id | name  |                  | id | author_id | title     |
++----+-------+                  +----+-----------+-----------+
+| 1  | Ada   | ──────▶ FK ──────▶ | 1  | 1         | "Hello"   |
+| 2  | Alan  |                  | 2  | 1         | "World"   |
++----+-------+                  | 3  | 2         | "Test"    |
+                               +----+-----------+-----------+
+```
+
+The next lesson covers the database design process: [Database Design Process — Step-By-Step](./m15-9).

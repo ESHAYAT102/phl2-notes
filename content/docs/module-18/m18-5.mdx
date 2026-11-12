@@ -3,6 +3,136 @@ title: "Filtering with AND and OR"
 description: "Lesson 18.5: Filtering with AND and OR."
 ---
 
-The OR operator is just like in normal if functions in other programming languages. It's used with WHERE.
+The `AND` and `OR` operators combine conditions in `WHERE`, `HAVING`, and `CHECK` clauses. Understanding precedence and short-circuit behavior avoids subtle bugs.
 
-The AND operator is also almost the same. It's used with WHERE and can also be used with OR.
+## Precedence [#precedence]
+
+| Operator | Precedence | Associativity |
+| :--- | :--- | :--- |
+| Comparison (`=`, `<`, `IN`, `LIKE`, etc.) | 1 (highest) | Left |
+| `NOT` | 2 | Right |
+| `AND` | 3 | Left |
+| `OR` | 4 (lowest) | Left |
+
+**Rule:** `AND` binds tighter than `OR`. Use parentheses to make grouping explicit.
+
+## Truth Tables [#truth-tables]
+
+### AND
+
+| A | B | A AND B |
+| :--- | :--- | :--- |
+| true | true | true |
+| true | false | false |
+| false | true | false |
+| false | false | false |
+| NULL | true | NULL |
+| NULL | false | false |
+| NULL | NULL | NULL |
+
+### OR
+
+| A | B | A OR B |
+| :--- | :--- | :--- |
+| true | true | true |
+| true | false | true |
+| false | true | true |
+| false | false | false |
+| NULL | true | true |
+| NULL | false | NULL |
+| NULL | NULL | NULL |
+
+**Key insight:** `NULL` propagates — `NULL AND false` = `false`, but `NULL AND true` = `NULL`.
+
+## Short-Circuit Evaluation [#short-circuit]
+
+PostgreSQL evaluates left-to-right and stops as soon as the result is determined:
+
+```sql
+-- If role = 'user', 'admin' check never runs
+WHERE role = 'admin' OR role = 'moderator'
+
+-- If is_active = false, age check skipped
+WHERE is_active = true AND age > 18
+```
+
+* Use short-circuit for performance (cheap check first) and safety (avoid errors):
+  ```sql
+  -- Safe: if jsonb_col is NULL, ->> returns NULL, no error
+  WHERE jsonb_col IS NOT NULL AND jsonb_col ->> 'key' = 'value'
+  ```
+
+## Common Patterns [#patterns]
+
+### Multiple Required Conditions (AND)
+
+```sql
+WHERE is_active = true
+  AND role = 'admin'
+  AND created_at > '2024-01-01'
+```
+
+### Alternatives (OR)
+
+```sql
+WHERE role = 'admin' OR role = 'moderator'
+```
+
+### Mixed (Parentheses Required)
+
+```sql
+-- "Admin OR moderator" AND active
+WHERE (role = 'admin' OR role = 'moderator') AND is_active = true
+
+-- Without parens: role='admin' OR (moderator AND active) — WRONG
+```
+
+### IN as Cleaner OR
+
+```sql
+-- Instead of: role = 'admin' OR role = 'moderator' OR role = 'editor'
+WHERE role IN ('admin', 'moderator', 'editor')
+```
+
+### NOT with AND/OR (De Morgan's Laws)
+
+```sql
+-- NOT (A AND B) = (NOT A) OR (NOT B)
+WHERE NOT (is_active = true AND role = 'admin')
+-- Equivalent:
+WHERE is_active = false OR role != 'admin'
+
+-- NOT (A OR B) = (NOT A) AND (NOT B)
+WHERE NOT (role = 'admin' OR role = 'moderator')
+-- Equivalent:
+WHERE role != 'admin' AND role != 'moderator'
+```
+
+## NULL and AND/OR [#null-and-or]
+
+| Expression | Result |
+| :--- | :--- |
+| `true AND NULL` | `NULL` |
+| `false AND NULL` | `false` |
+| `true OR NULL` | `true` |
+| `false OR NULL` | `NULL` |
+
+**Practical impact:**
+
+```sql
+-- If email is NULL, this returns NULL (not true/false) → row filtered out
+WHERE email LIKE '%@example.com' AND is_active = true
+
+-- Fix: explicit null check
+WHERE email IS NOT NULL AND email LIKE '%@example.com' AND is_active = true
+```
+
+## Best Practices [#best-practices]
+
+1. **Always use parentheses** when mixing `AND` and `OR`.
+2. **Put cheap/likely-false checks first** in `AND` (short-circuit).
+3. **Put cheap/likely-true checks first** in `OR`.
+4. **Use `IN`/`NOT IN`** for multiple equality checks.
+5. **Beware `NULL`** — add explicit `IS NULL`/`IS NOT NULL` when needed.
+
+The next lesson covers comparison operators, `BETWEEN`, and `IN`: [Comparison, BETWEEN and IN](./m18-6).

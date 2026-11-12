@@ -3,26 +3,104 @@ title: "Getter and Setter"
 description: "Lesson 7.6: Getter and Setter."
 ---
 
+Getters and setters control access to private state, enabling validation, computed values, and read-only properties.
+
+## Syntax [#syntax]
+
 ```ts
-class BankAcc {
+class BankAccount {
   constructor(
-    protected readonly userId: number,
-    public userName: string,
-    private userBalance: number
+    public readonly accountId: string,
+    public ownerName: string,
+    private _balance: number = 0
   ) {}
 
-  set add(balance: number) {
-    this.userBalance += balance;
+  // Getter: read access
+  get balance(): number {
+    return this._balance;
   }
 
-  get balance() {
-    return this.userBalance;
+  // Setter: controlled write
+  set deposit(amount: number) {
+    if (amount <= 0) {
+      throw new Error("Deposit must be positive");
+    }
+    this._balance += amount;
+  }
+
+  set withdraw(amount: number) {
+    if (amount <= 0) throw new Error("Withdrawal must be positive");
+    if (amount > this._balance) throw new Error("Insufficient funds");
+    this._balance -= amount;
   }
 }
 
-const MyAcc = new BankAcc(111, "Eshayat", 80);
-
-MyAcc.add = 100; // [!code highlight]
-
-console.log(MyAcc.balance); // [!code highlight]
+const acc = new BankAccount("ACC-123", "Ada", 100);
+acc.deposit = 50;   // calls setter
+console.log(acc.balance); // 150 (getter)
 ```
+
+* `get` — reads like a property, executes function.
+* `set` — assigns like a property, executes function with one parameter.
+* Cannot have setter without getter (but can have getter without setter).
+
+## Use Cases [#use-cases]
+
+| Scenario | Example |
+| --- | --- |
+| **Validation** | Reject negative deposits |
+| **Computed values** | `get fullName()` combines first/last |
+| **Read-only** | Getter only, no setter |
+| **Lazy initialization** | Compute on first access, cache result |
+| **Side effects** | Log changes, trigger events |
+
+## Read-Only Property [#readonly]
+
+```ts
+class User {
+  constructor(private _id: string, public name: string) {}
+
+  get id(): string {
+    return this._id; // read-only: no setter
+  }
+}
+
+const u = new User("1", "Ada");
+// u.id = "2"; // Error: no setter
+```
+
+## Smart Accessors [#smart]
+
+```ts
+class Temperature {
+  private _celsius: number = 0;
+
+  get celsius(): number {
+    return this._celsius;
+  }
+
+  set celsius(value: number) {
+    if (value < -273.15) throw new Error("Below absolute zero");
+    this._celsius = value;
+  }
+
+  get fahrenheit(): number {
+    return this._celsius * 9 / 5 + 32;
+  }
+
+  set fahrenheit(value: number) {
+    this.celsius = (value - 32) * 5 / 9;
+  }
+}
+
+const t = new Temperature();
+t.celsius = 25;
+console.log(t.fahrenheit); // 77
+t.fahrenheit = 100;
+console.log(t.celsius);    // 37.78
+```
+
+* Getters/setters can compute derived values.
+* Internal storage can differ from exposed API.
+
+The next lesson covers static members: [Static Members in TypeScript](./m7-7).

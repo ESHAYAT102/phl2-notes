@@ -3,27 +3,72 @@ title: "Write \"Hello World\" in Go"
 description: "Lesson 63.3: Write \"Hello World\" in Go."
 ---
 
-## Getting Things Ready [#getting-things-ready]
+## Project Structure [#structure]
 
-Create a project directory for Go (mkdir code/go)
-Create a `main.go` file in the project directory (touch code/go/main.go)
+```
+myproject/
+├── go.mod          # Module definition
+├── main.go         # Entry point
+└── (other files)
+```
 
-## Write the code [#write-the-code]
+## Code [#code]
 
-Simple "Hello World":
+Create `main.go`:
 
 ```go title="main.go"
 package main
 
-import (
-    "fmt"
-)
+import "fmt"
 
 func main() {
-    fmt.Println("Hello World!")
+    fmt.Println("Hello, World!")
 }
 ```
 
-## Run The Code [#run-the-code]
+### Breakdown [#breakdown]
 
-Enter `go run main.go` in the terminal to run the code. Make sure you're in the right directory.
+| Line | Purpose |
+| --- | --- |
+| `package main` | Every Go file starts with a package declaration. `main` is special — it defines the executable entry point. |
+| `import "fmt"` | Imports the standard library's `fmt` package for formatted I/O. |
+| `func main()` | The `main` function is the program's entry point. |
+| `fmt.Println(...)` | Prints to stdout with a newline. |
+
+## Running [#running]
+
+```bash
+# Run directly (compiles + runs)
+go run main.go
+# Hello, World!
+
+# Or build a binary
+go build -o hello main.go
+./hello
+# Hello, World!
+```
+
+## Module Initialization [#module-init]
+
+```bash
+# If not already done:
+go mod init github.com/yourname/hello
+```
+
+This creates `go.mod`:
+
+```text
+module github.com/yourname/hello
+
+go 1.22
+```
+
+## Common Issues [#issues]
+
+| Issue | Fix |
+| --- | --- |
+| `no required module provides package ...` | Run `go mod tidy` |
+| `package main` expected | Ensure `package main` at top |
+| `undefined: fmt` | Add `import "fmt"` |
+
+The next lesson covers variables: [Variables in Go](./m63-4).

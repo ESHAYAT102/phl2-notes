@@ -5,4 +5,71 @@ description: "Lesson 29.2: Handling Prisma Client Validation Errors."
 
 Prisma Client validation errors indicate that a query does not match the expected client API. Identify the invalid input or query shape before converting the error into the application's response format.
 
-Prisma errors handled so that the user gets a message if their missing out any fields while creating a post.
+## What Triggers Validation Errors [#triggers]
+
+`Prisma.PrismaClientValidationError` is thrown when the **TypeScript types** passed to a Prisma method do not match the generated client API. Common causes:
+
+* Missing required fields in `create`/`update` data.
+* Extra fields not in the model.
+* Wrong type for a field (e.g., string for an Int).
+* Invalid relation syntax (e.g., `connect` where `create` is expected).
+
+These are **development-time bugs** — they mean your code passes data Prisma cannot understand. In production they should not occur if TypeScript compiles cleanly.
+
+## Example [#example]
+
+```ts
+// Bug: missing required `title`
+await prisma.post.create({ data: { content: "Hello" } });
+// Throws: PrismaClientValidationError: Missing required field 'title'
+```
+
+## Handling in Global Error Handler [#handling]
+
+From [Lesson 29.1](./m29-1):
+
+```ts
+if (err instanceof Prisma.PrismaClientValidationError) {
+  return res.status(400).json({ error: "Invalid query parameters" });
+}
+```
+
+* Returns `400` — the request is malformed from Prisma's perspective.
+* Message is generic — the detailed error (which field, expected type) is logged server-side, not sent to the client. Clients cannot fix a Prisma validation error; it indicates a server bug.
+
+## Why Not Expose Details [#why-not-expose]
+
+The validation error message includes internal schema details (model names, field types, relation names). Exposing it:
+
+* Leaks schema structure to potential attackers.
+* Confuses API consumers — they cannot fix a server-side type mismatch.
+* Makes error messages brittle — schema changes alter the message.
+
+## Preventing Validation Errors [#prevention]
+
+1. **Use Zod schemas** that match Prisma models — validate input before it reaches Prisma.
+2. **TypeScript strict mode** — catches missing/extra fields at compile time.
+3. **Generated types** — `Prisma.PostCreateInput` ensures the data object matches the model.
+4. **Integration tests** — run `prisma generate` and compile in CI; a schema change that breaks code fails the build.
+
+## Testing [#testing]
+
+You cannot easily trigger this from a correct API call. To verify the handler works, temporarily inject a bug:
+
+```ts
+// In a test route
+app.get("/__test/prisma-validation", async (_req, res, next) => {
+  try {
+    await prisma.post.create({ data: { content: "no title" } });
+  } catch (err) {
+    next(err); // should hit global handler → 400
+  }
+});
+```
+
+```bash
+curl http://localhost:3000/__test/prisma-validation
+# 400 {"error":"Invalid query parameters"}
+```
+
+Remove the test route after verifying. The next lesson covers known request errors: [Managing Prisma Client Known Request Errors](./m29-3).

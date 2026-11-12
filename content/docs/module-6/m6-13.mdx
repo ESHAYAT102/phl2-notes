@@ -3,12 +3,79 @@ title: "Module Summary"
 description: "Lesson 6.13: Module Summary."
 ---
 
-Review the following concepts:
+## Key Concepts [#key-concepts]
 
-* type assertion
-* generic
-* constrain
-* keyof
-* conditional type
-* type definition by looping
-* utilities
+| Topic | Description |
+| --- | --- |
+| **Generics** | `<T>` parameterizes types; `Array<T>`, `Promise<T>`, custom `type Box<T> = { value: T }` |
+| **Generic Functions** | `<T>(arg: T) => T` — type inferred from arguments |
+| **Constraints** | `<T extends Shape>` — restricts type parameter; enables property access |
+| **`keyof`** | `keyof T` = union of property keys; enables type-safe property access |
+| **Conditional Types** | `T extends U ? X : Y` — type-level if/else; distributes over unions |
+| **`infer`** | Captures type in conditional: `T extends (infer E)[] ? E : never` |
+| **Mapped Types** | `{ [K in keyof T]: T[K] }` — iterate keys, transform values |
+| **Utility Types** | `Partial`, `Required`, `Readonly`, `Pick`, `Omit`, `Record`, `Exclude`, `Extract`, `ReturnType`, `Awaited` |
+| **Enums** | `enum`, `const enum` — named constants; prefer unions for most cases |
+
+## Key Utility Types [#utilities]
+
+| Utility | Transforms |
+| --- | --- |
+| `Partial<T>` | All properties optional |
+| `Required<T>` | All properties required |
+| `Readonly<T>` | All properties readonly |
+| `Pick<T, K>` | Select subset of keys |
+| `Omit<T, K>` | Remove keys |
+| `Record<K, T>` | Map keys to value type |
+| `Exclude<T, U>` | Remove `U` from union `T` |
+| `Extract<T, U>` | Keep only `U` from union `T` |
+| `ReturnType<T>` | Extract function return type |
+| `Parameters<T>` | Extract function parameter tuple |
+| `Awaited<T>` | Unwrap `Promise` |
+| `NonNullable<T>` | Remove `null`/`undefined` |
+
+## Key Patterns [#patterns]
+
+| Pattern | Example |
+| --- | --- |
+| Generic container | `type Box<T> = { value: T }` |
+| Generic function | `const id = <T>(x: T) => x` |
+| Constraint | `<T extends { id: string }>` |
+| Key-safe access | `get(obj, key)` with `key: keyof T` |
+| Type-level if | `T extends U ? X : Y` |
+| Extract inner type | `T extends Promise<infer R> ? R : T` |
+| Transform object | `{ [K in keyof T]: Transform<T[K]> }` |
+
+The whole module in one file:
+
+```ts
+// Generic container + generic function
+type Box<T> = { value: T };
+const box = <T>(value: T): Box<T> => ({ value });
+
+// Constraint
+const pluck = <T extends { id: string }>(items: T[]) => items.map((i) => i.id);
+
+// keyof for safe access
+const get = <T, K extends keyof T>(obj: T, key: K): T[K] => obj[key];
+
+// Conditional type with infer
+type Unwrap<T> = T extends Promise<infer R> ? R : T;
+type A = Unwrap<Promise<string>>; // string
+
+// Mapped type
+type Optional<T> = { [K in keyof T]?: T[K] };
+```
+
+## Module 6 Checklist [#checklist]
+
+- [ ] Write a generic type alias
+- [ ] Write a generic function with inference
+- [ ] Add a constraint with `extends`
+- [ ] Use `keyof` for type-safe property access
+- [ ] Write a conditional type with `infer`
+- [ ] Create a mapped type with modifiers
+- [ ] Use `Partial`, `Pick`, `Omit` in practice
+- [ ] Choose between enum and union
+
+This completes Module 6. The next module covers advanced TypeScript patterns: [Module 7: Advanced TypeScript](../module-7/m7-0).

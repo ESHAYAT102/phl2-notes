@@ -3,30 +3,84 @@ title: "Selection Sort Implementation"
 description: "Lesson 4.9: Selection Sort Implementation."
 ---
 
-# Selection sorting [#selection-sorting]
+Selection sort in JavaScript with step-by-step explanation.
 
-## Creation [#creation]
+## Implementation [#implementation]
 
-```js
+```js title="selection-sort.js"
 const selectionSort = (array) => {
-  for (let i = 0; i < array.length - 1; i++) {
+  // Work on a copy to avoid mutating the caller's array
+  const arr = [...array];
+  const n = arr.length;
+
+  for (let i = 0; i < n - 1; i++) {
     let minIndex = i;
-    for (let j = i + 1; j < array.length; j++) {
-      if (array[j] < array[minIndex]) {
+
+    // Scan unsorted suffix for the smallest value
+    for (let j = i + 1; j < n; j++) {
+      if (arr[j] < arr[minIndex]) {
         minIndex = j;
       }
     }
+
+    // Swap if a smaller element was found
     if (minIndex !== i) {
-      [array[i], array[minIndex]] = [array[minIndex], array[i]];
+      [arr[i], arr[minIndex]] = [arr[minIndex], arr[i]];
     }
   }
+
+  return arr; // sorted copy
 };
 ```
+
+## Line-by-Line [#line-by-line]
+
+| Line | Purpose |
+| --- | --- |
+| `const arr = [...array]` | Copy input — pure function, no mutation. |
+| `for (let i = 0; i < n - 1; i++)` | Outer loop: each pass fixes position `i`. Last element is automatically correct. |
+| `let minIndex = i` | Assume current position holds the minimum. |
+| `for (let j = i + 1; j < n; j++)` | Inner loop: scan suffix for smaller value. |
+| `if (arr[j] < arr[minIndex]) minIndex = j` | Update minimum index when found. |
+| `if (minIndex !== i) swap` | Only swap if minimum moved. |
 
 ## Usage [#usage]
 
 ```js
-selectionSort([5, 3, 8, 4, 2]);
+const data = [5, 3, 8, 4, 2];
+const sorted = selectionSort(data);
+
+console.log(sorted); // [2, 3, 4, 5, 8]
+console.log(data);   // [5, 3, 8, 4, 2] — unchanged
 ```
 
-It won't generate a console output but it will sort the array.
+## In-Place Variant [#in-place]
+
+If mutation is acceptable (e.g., sorting a large array to save memory):
+
+```js
+const selectionSortInPlace = (arr) => {
+  const n = arr.length;
+  for (let i = 0; i < n - 1; i++) {
+    let minIndex = i;
+    for (let j = i + 1; j < n; j++) {
+      if (arr[j] < arr[minIndex]) minIndex = j;
+    }
+    if (minIndex !== i) [arr[i], arr[minIndex]] = [arr[minIndex], arr[i]];
+  }
+  return arr; // same reference, now sorted
+};
+```
+
+## When to Use Selection Sort [#when-use]
+
+| Scenario | Verdict |
+| --- | --- |
+| Tiny arrays (< 50) | Acceptable; simpler than quicksort |
+| Nearly sorted data | **Bad** — still `O(n²)`; use insertion sort |
+| Memory constrained | Good — `O(1)` space, in-place |
+| General purpose | **Bad** — use `Array.sort()` (`O(n log n)`) |
+
+In production JavaScript, **always use `Array.sort()`** — it's Timsort (adaptive, stable, `O(n log n)`). Selection sort is a teaching tool for understanding `O(n²)` and in-place swapping.
+
+The next lesson compares insertion vs selection sort: [Closing Remarks](./m4-11).

@@ -3,17 +3,88 @@ title: "Generic Constraints in TypeScript"
 description: "Lesson 6.6: Generic Constraints in TypeScript."
 ---
 
-Use `extends` to sctrictly require values. Example:
+Use `extends` to restrict a type parameter to subtypes of a specific shape. This allows the generic code to safely access properties known to exist on the constraint.
+
+## Syntax [#syntax]
 
 ```ts
-type Student = { id: number; name: string }; // [!code highlight]
+type Student = { id: number; name: string };
 
-const addStudent = <T extends Student>(info: T) => { // [!code highlight]
-  return { // [!code highlight]
-    course: "Next Level Web Development", // [!code highlight]
-    ...info, // [!code highlight]
-  }; // [!code highlight]
-}; // [!code highlight]
-
-const result = addStudent({ id: 10, name: "Eshayat" }); // [!code highlight]
+function addStudent<T extends Student>(info: T) {
+  return {
+    course: "Next Level Web Development",
+    ...info,
+  };
+}
 ```
+
+* `<T extends Student>` — `T` must have at least `id: number` and `name: string`.
+* Inside the function, you can access `info.id` and `info.name` safely.
+
+## Usage [#usage]
+
+```ts
+const result = addStudent({ id: 10, name: "Eshayat", age: 16 });
+// result: { course: "...", id: 10, name: "Eshayat", age: 16 }
+// Extra properties preserved
+```
+
+* Argument can have extra properties beyond the constraint.
+* Return type includes all properties: `Student & { course: string }`.
+
+## Constraint on Interface [#interface-constraint]
+
+```ts
+interface HasId {
+  id: string;
+}
+
+function logId<T extends HasId>(item: T): string {
+  return item.id; // Safe: T guaranteed to have id
+}
+
+logId({ id: "1", name: "Ada" });     // OK
+logId({ id: "2", value: 42 });       // OK
+logId({ name: "No ID" });            // Error: missing 'id'
+```
+
+## Multiple Constraints [#multiple-constraints]
+
+```ts
+interface HasId { id: string; }
+interface HasName { name: string; }
+
+function log<T extends HasId & HasName>(item: T) {
+  console.log(item.id, item.name);
+}
+```
+
+* `extends A & B` — must satisfy both.
+
+## Constraint on Type Parameter [#type-param-constraint]
+
+```ts
+type WithId<T> = T & { id: string };
+
+function addId<T>(obj: T): WithId<T> {
+  return { ...obj, id: crypto.randomUUID() };
+}
+
+const user = { name: "Ada" };
+const withId = addId(user); // { name: "Ada", id: "..." }
+```
+
+* Constraints can be on the type parameter itself.
+
+## Default Type Parameter [#default]
+
+```ts
+type Container<T = string> = { value: T };
+
+const strBox: Container = { value: "hello" };    // Container<string>
+const numBox: Container<number> = { value: 42 }; // Container<number>
+```
+
+* `T = Default` — used when no explicit type provided.
+
+The next lesson covers `keyof` with generics: [keyof Constraint with Generics](./m6-7).

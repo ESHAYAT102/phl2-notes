@@ -1,0 +1,94 @@
+---
+title: "Module Summary"
+description: "Lesson 64.11: Module Summary."
+---
+
+## Key Concepts [#key-concepts]
+
+| Topic | Description |
+| --- | --- |
+| **Anonymous Functions** | Function literals, closures, IIFE |
+| **Function Parameters** | Pass by value, variadic, pointers |
+| **Return Values** | Multiple returns, named returns, naked returns |
+| **Control Flow** | `if`, `for`, `switch`, `select`, `break`, `continue`, labels |
+| **`defer`** | LIFO cleanup, resource management |
+| **`panic`/`recover`** | Exceptional error handling |
+| **Error Handling** | Error values, wrapping, sentinel errors, type assertions |
+| **Context** | Cancellation, timeouts, request-scoped values |
+
+## Key Patterns [#patterns]
+
+| Pattern | Example |
+| --- | --- |
+| Error wrapping | `fmt.Errorf("op: %w", err)` |
+| Early return | `if err != nil { return err }` |
+| Resource cleanup | `defer f.Close()` |
+| Timeout | `ctx, cancel := context.WithTimeout(...)` |
+| Cancellation | `select { case <-ctx.Done(): return ctx.Err() }` |
+| Error sentinel | `errors.Is(err, ErrNotFound)` |
+| Error type assertion | `errors.As(err, &myErr)` |
+
+The module's core loop in one program:
+
+```go
+package main
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"time"
+)
+
+var ErrNotFound = errors.New("not found")
+
+func findUser(id string) (string, error) {
+	if id == "" {
+		return "", fmt.Errorf("findUser: %w", ErrNotFound)
+	}
+	return "Ada", nil
+}
+
+func main() {
+	// Multiple returns + early return
+	name, err := findUser("1")
+	if err != nil {
+		fmt.Println("error:", err)
+		return
+	}
+
+	// Sentinel inspection
+	_, err = findUser("")
+	fmt.Println(errors.Is(err, ErrNotFound)) // true
+
+	// Timeout via context
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel() // LIFO cleanup
+	select {
+	case <-time.After(100 * time.Millisecond):
+	case <-ctx.Done():
+		fmt.Println("timed out:", ctx.Err())
+	}
+
+	fmt.Println(name)
+	_ = os.Stdout
+}
+```
+
+## Module 64 Checklist [#checklist]
+
+- [ ] Write an anonymous function / closure
+- [ ] Write a function with variadic parameters
+- [ ] Use multiple return values with error
+- [ ] Use `defer` for cleanup
+- [ ] Write a `select` statement with timeout
+- [ ] Use `break`/`continue` with labels
+- [ ] Use `defer` with `recover` for panic handling
+- [ ] Wrap errors with `fmt.Errorf("...: %w", err)`
+- [ ] Use `errors.Is` / `errors.As` for error inspection
+- [ ] Pass `context.Context` through call chain
+- [ ] Use `context.WithTimeout` for timeouts
+- [ ] Use `context.WithValue` for request-scoped data
+
+This completes Module 64. The next module covers Go concurrency: [Module 65: Concurrency in Go](../module-65/m65-0).

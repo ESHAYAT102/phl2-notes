@@ -3,21 +3,100 @@ title: "Object, Literal and Optional Type"
 description: "Lesson 5.6: Object, Literal and Optional Type."
 ---
 
-# Optional Type [#optional-type]
+Object types define the shape of structured data. Optional properties and literal types add precision.
 
-Place `?` after an object property name to make that property optional. Reading it may produce `undefined`, so narrow the value or use optional chaining before accessing a nested property.
+## Object Type [#object-type]
 
 ```ts
-const user: {
+type User = {
   firstName: string;
-  middleName?: string; // [!code highlight]
+  middleName?: string;   // optional
   lastName: string;
   age: number;
-} = {
+};
+
+const user: User = {
   firstName: "Eshayat",
   lastName: "Al-Wasiu",
   age: 16,
+  // middleName omitted
 };
 ```
 
-A literal type restricts a value to a specific string, number, or boolean literal. A `readonly` property prevents reassignment through that type during type checking; it does not freeze the object at runtime.
+* `?` after property = optional (can be omitted).
+* Optional property type becomes `T | undefined`.
+
+## Optional Property Access [#optional-access]
+
+```ts
+const user: User = { firstName: "Ada", lastName: "Lovelace", age: 36 };
+
+// Safe access
+const middleInitial = user.middleName?.[0]; // string | undefined
+const fullName = `${user.firstName} ${user.middleName ?? ""} ${user.lastName}`;
+
+// Without narrowing, TypeScript warns
+// const len = user.middleName.length; // Error: possibly undefined
+```
+
+* Use optional chaining (`?.`) or nullish coalescing (`??`) to handle `undefined`.
+
+## Literal Types [#literal]
+
+```ts
+// Restricts to exact values
+type Role = "admin" | "user" | "guest";
+
+let role: Role = "admin";
+role = "user";    // OK
+role = "owner";   // Error: Type '"owner"' not assignable to type 'Role'
+
+// Numeric literals
+type DiceRoll = 1 | 2 | 3 | 4 | 5 | 6;
+const roll: DiceRoll = 4; // OK
+
+// Boolean literals
+type Switch = true | false;
+const on: Switch = true;
+```
+
+* Restricts variable to exact values.
+* Used for enums, config options, state machines.
+
+## Readonly Properties [#readonly]
+
+```ts
+type Config = {
+  readonly apiUrl: string;
+  timeout: number;
+};
+
+const config: Config = {
+  apiUrl: "https://api.example.com",
+  timeout: 5000,
+};
+
+// config.apiUrl = "other"; // Error: Cannot assign to 'apiUrl'
+```
+
+* `readonly` prevents reassignment in TypeScript.
+* Does not freeze at runtime — use `Object.freeze()` for runtime immutability.
+
+## Combining: Optional + Readonly + Literal [#combined]
+
+```ts
+type User = {
+  readonly id: string;
+  name: string;
+  role: "admin" | "user" | "guest";
+  middleName?: string;
+};
+
+const admin: User = {
+  id: "1",
+  name: "Ada",
+  role: "admin",
+};
+```
+
+The next lesson covers functions: [Functions in TypeScript](./m5-7).

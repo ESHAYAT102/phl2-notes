@@ -3,6 +3,69 @@ title: "Intro to SQL"
 description: "Lesson 17.1: Intro to SQL."
 ---
 
-SQL expresses operations on relational data. Separate statements that define a schema from statements that read or modify the rows stored in that schema.
+SQL (Structured Query Language) expresses operations on relational data. Separate statements that define a schema from statements that read or modify the rows stored in that schema.
 
-SQL = Structured Query Language
+## SQL Sub-Languages [#sub-languages]
+
+| Category | Commands | Purpose |
+| --- | --- | --- |
+| **DDL** (Data Definition Language) | `CREATE`, `ALTER`, `DROP`, `TRUNCATE` | Define schema objects (tables, indexes, views). |
+| **DML** (Data Manipulation Language) | `INSERT`, `UPDATE`, `DELETE`, `MERGE` | Modify table data. |
+| **DQL** (Data Query Language) | `SELECT`, `WITH` | Retrieve data. |
+| **DCL** (Data Control Language) | `GRANT`, `REVOKE` | Manage permissions. |
+| **TCL** (Transaction Control Language) | `COMMIT`, `ROLLBACK`, `SAVEPOINT` | Manage transactions. |
+
+## Statement Terminator [#terminator]
+
+Every SQL statement ends with a semicolon (`;`). In `psql`, you can also use `\g` to execute the previous statement.
+
+## Identifiers and Quoting [#identifiers]
+
+* **Unquoted** — folded to lowercase: `MyTable` → `mytable`.
+* **Double-quoted** — case-sensitive: `"MyTable"` preserves case.
+* **Best practice:** Use lowercase, no quotes: `users`, `created_at`.
+
+```sql
+CREATE TABLE users (...);           -- table name: users
+CREATE TABLE "Users" (...);         -- table name: Users (case-sensitive)
+```
+
+## Comments [#comments]
+
+```sql
+-- Single line comment
+
+/*
+  Multi-line comment
+  spans multiple lines
+*/
+```
+
+## Running SQL [#running]
+
+```bash
+# Interactive
+psql -d blog_db
+
+# From file
+psql -d blog_db -f schema.sql
+
+# One-liner
+psql -d blog_db -c "SELECT * FROM users;"
+```
+
+## The `SELECT` Statement [#select]
+
+```sql
+SELECT column1, column2, ...
+FROM table_name
+WHERE condition
+ORDER BY column1 [ASC|DESC]
+LIMIT count OFFSET offset;
+```
+
+* **`SELECT *`** — all columns (avoid in production code).
+* **`DISTINCT`** — remove duplicate rows.
+* **`AS`** — column alias: `SELECT name AS full_name FROM users`.
+
+The next lesson covers pgAdmin: [pgAdmin Basics](./m17-2).

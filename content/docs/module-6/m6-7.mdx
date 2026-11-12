@@ -3,6 +3,10 @@ title: "keyof Constraint with Generics"
 description: "Lesson 6.7: keyof Constraint with Generics."
 ---
 
+`keyof T` produces a union of all property keys of `T`. Combined with generics, it enables type-safe property access.
+
+## `keyof` Basics [#keyof-basics]
+
 ```ts
 type User = {
   id: string;
@@ -10,15 +14,84 @@ type User = {
   age: number;
 };
 
-const getKeyFromObject = <T>(obj: T, key: keyof T) => {
-  return obj[key];
-};
-
-const me: User = {
-  id: "WASD1234",
-  name: "Eshayat",
-  age: 16,
-};
-
-console.log(getKeyFromObject(me, "name"));
+type UserKeys = keyof User; // "id" | "name" | "age"
 ```
+
+* `keyof T` — union of all public property keys of `T`.
+* Returns string literal union.
+
+## Generic Property Access [#generic-access]
+
+```ts
+type User = {
+  id: string;
+  name: string;
+  age: number;
+};
+
+function getProperty<T>(obj: T, key: keyof T) {
+  return obj[key];
+}
+
+const me = { id: "WASD1234", name: "Eshayat", age: 16 };
+
+console.log(getProperty(me, "name")); // "Eshayat"
+console.log(getProperty(me, "age"));  // 16
+// getProperty(me, "email"); // Error: "email" not in keyof User
+```
+
+* `key: keyof T` — ensures key exists on `T`.
+* Return type: `T[keyof T]` (union of all property types).
+
+## Return Type Precision [#return-type]
+
+```ts
+function getProperty<T, K extends keyof T>(obj: T, key: K): T[K] {
+  return obj[key];
+}
+
+const user = { id: "1", name: "Ada", age: 36 };
+
+const name = getProperty(user, "name"); // string
+const age = getProperty(user, "age");   // number
+```
+
+* `<K extends keyof T>` — key is a specific property.
+* Return type `T[K]` — exact type of that property.
+
+## `keyof` with `Record` [#record]
+
+```ts
+type Config = Record<"theme" | "lang", string>;
+
+const settings: Config = {
+  theme: "dark",
+  lang: "en",
+};
+
+function setConfig<K extends keyof Config>(key: K, value: Config[K]) {
+  // ...
+}
+
+setConfig("theme", "light"); // OK
+// setConfig("font", "sans"); // Error
+```
+
+* `keyof Record<K, V>` = `K`.
+
+## `keyof typeof` [#typeof]
+
+```ts
+const defaults = {
+  theme: "dark",
+  lang: "en",
+  timeout: 5000,
+} as const;
+
+type Defaults = typeof defaults;        // { readonly theme: "dark"; ... }
+type DefaultKeys = keyof Defaults;      // "theme" | "lang" | "timeout"
+```
+
+* `keyof typeof obj` — keys of a value (with `as const` for literal types).
+
+The next lesson covers enums: [Enums](./m6-8).

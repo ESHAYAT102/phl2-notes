@@ -3,10 +3,63 @@ title: "Types of Database Models"
 description: "Lesson 15.3: Types of Database Models."
 ---
 
-Types of database models:
+A database model defines the logical structure for storing and organizing data. Different models optimize for different access patterns.
 
-* Hierarchical
-* Network
-* Relational
-* Document
-* Key value
+## Major Model Types [#model-types]
+
+| Model | Structure | Best For | Examples |
+| --- | --- | --- | --- |
+| **Hierarchical** | Tree (parent→child, one parent per child) | Fixed, deep hierarchies (org charts, file systems) | IMS, Windows Registry |
+| **Network** | Graph (records + sets, many-to-many) | Complex many-to-many without normalization | IDMS, CODASYL |
+| **Relational** | Tables (rows/columns, FK relations) | General purpose, ad-hoc queries, ACID | PostgreSQL, MySQL, SQL Server, Oracle |
+| **Document** | JSON-like documents (nested, flexible schema) | Semi-structured, varying attributes, rapid iteration | MongoDB, Couchbase, Firestore |
+| **Key-Value** | `key → blob` (opaque value) | Ultra-fast lookups, caching, session store | Redis, DynamoDB, etcd |
+| **Column-Family** | Rows with column families (wide rows) | Time-series, analytics, sparse data | Cassandra, HBase, ScyllaDB |
+| **Graph** | Nodes + edges (properties on both) | Relationships as first-class (social, fraud) | Neo4j, Amazon Neptune, ArangoDB |
+
+## Relational Model (This Course) [#relational]
+
+The relational model is the one this course uses, so it is worth seeing it as actual SQL:
+
+```sql
+CREATE TABLE students (
+  id    INT PRIMARY KEY,
+  name  TEXT NOT NULL,
+  email TEXT UNIQUE
+);
+
+CREATE TABLE enrollments (
+  student_id INT REFERENCES students(id),
+  course_id  INT,
+  grade      CHAR(2),
+  PRIMARY KEY (student_id, course_id)
+);
+```
+
+* **Relation** = table (set of tuples): `students`.
+* **Tuple** = row (one entity instance): one `INSERT`ed record.
+* **Attribute** = column (one property): `name`, `email`.
+* **Domain** = data type + constraints: `TEXT NOT NULL`, `TEXT UNIQUE`.
+* **Key** = attribute(s) uniquely identifying a tuple: `id`.
+* **Foreign Key** = attribute referencing another relation's key: `student_id REFERENCES students(id)`.
+
+Relational databases dominate general-purpose applications because:
+* **SQL** — declarative, standardized, powerful.
+* **ACID** — strong consistency guarantees.
+* **Maturity** — decades of optimization, tooling, expertise.
+* **Flexibility** — schema changes via `ALTER TABLE`; ad-hoc queries without code changes.
+
+## Choosing a Model [#choosing]
+
+| Requirement | Suggested Model |
+| :--- | :--- |
+| Complex queries, joins, transactions | Relational |
+| Rapid schema changes, nested data | Document |
+| Simple lookups by ID, high throughput | Key-Value |
+| Relationships are the data (social, recommendations) | Graph |
+| Time-series, metrics, IoT | Column-Family / Time-Series DB |
+| Deep, fixed hierarchies | Hierarchical |
+
+**Polyglot persistence** — using multiple databases for different subsystems — is common in large systems. Start with relational; add others when a specific need justifies the complexity.
+
+The next lesson covers table anatomy: [The Anatomy of a Table or Relation](./m15-4).

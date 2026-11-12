@@ -5,4 +5,128 @@ description: "Lesson 28.7: Post Deletion (User-Owned and Admin-Level Access)."
 
 Define separate deletion rules for owners and administrators. Apply the rule to the located post before deleting it, and distinguish access denial from a missing record.
 
-Allowing the user to delete their own post and the admin to delete any post.
+## Deletion Rules [#deletion-rules]
+
+| Caller | May delete |
+| --- | --- |
+| Post author | Yes (own posts) |
+| Admin | Yes (any post) |
+| Other users | No |
+| Guest | No |
+
+Same pattern as comment deletion: `post.authorId === user.id || user.role === "admin"`.
+
+## Service [#service]
+
+```ts title="./src/modules/post/post.service.ts"
+import { NotFoundError, ForbiddenError } from "@/common/errors";
+
+type DeletePostParams = {
+  postId: string;
+  requesterId: string;
+  requesterRole: string;
+};
+
+const deletePost = async ({ postId, requesterId, requesterRole }: DeletePostParams) => {
+  const isAdmin = requesterRole === "admin";
+
+  const post = await prisma.post.findUnique({
+    where: { id: postId },
+    select: { id: true, authorId: true },
+  });
+
+  if (!post) {
+    throw new NotFoundError("Post");
+  }
+
+  const isAuthor = post.authorId === requesterId;
+  if (!isAdmin && !isAuthor) {
+    throw new ForbiddenError("You can only delete your own posts");
+  }
+
+  await prisma.post.delete({ where: { id: postId } });
+
+  return { deleted: true, id: postId };
+};
+```
+
+* `select: { id, authorId }` — minimal fetch for auth check.
+* Hard delete — cascades to comments via schema `onDelete: Cascade`.
+
+## Controller [#controller]
+
+```ts title="./src/modules/post/post.controller.ts"
+const deletePost = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { id } = req.params;
+    const requesterId = req.user!.id;
+    const requesterRole = req.user!.role;
+
+    const result = await postService.deletePost({
+      postId: id,
+      requesterId,
+      requesterRole,
+    });
+
+    res.status(200).json(result);
+  } catch (err) {
+    if (err instanceof NotFoundError) return res.status(404).json({ error: err.message });
+    if (err instanceof ForbiddenError) return res.status(403).json({ error: err.message });
+    next(err);
+  }
+};
+```
+
+## Router [#router]
+
+```ts title="./src/modules/post/post.router.ts"
+router.delete("/:id", requireAuth, PostController.deletePost);
+// Admin can also use the same endpoint (requireAuth + ownership check passes for admin)
+// Or a separate admin-only delete if you want audit logging:
+router.delete("/:id/admin", requireAuth, requireRole("admin"), PostController.deletePost);
+```
+
+The single endpoint works for both because the service checks `isAdmin || isAuthor`. A separate admin-only route is only needed if the audit trail or logic differs.
+
+## Soft Delete Alternative [#soft-delete]
+
+If posts must be recoverable:
+
+```prisma
+model Post {
+  // ...
+  deletedAt DateTime?
+  // ...
+}
+```
+
+```ts
+await prisma.post.update({
+  where: { id: postId },
+  data: { deletedAt: new Date(), status: "ARCHIVED" },
+});
+```
+
+And add `deletedAt: null` to all `where` clauses. The course uses hard delete.
+
+## Testing [#testing]
+
+```bash title="terminal"
+# Author deletes own post
+curl -X DELETE http://localhost:3000/api/posts/abc-123 -b cookies.txt
+# {"deleted":true,"id":"abc-123"}
+
+# Admin deletes any post
+curl -X DELETE http://localhost:3000/api/posts/abc-123 -b admin-cookies.txt
+# {"deleted":true,"id":"abc-123"}
+
+# Other user → 403
+curl -X DELETE http://localhost:3000/api/posts/abc-123 -b other-cookies.txt
+# {"error":"You can only delete your own posts"}
+
+# Non-existent → 404
+curl -X DELETE http://localhost:3000/api/posts/does-not-exist -b cookies.txt
+# {"error":"Post not found"}
+```
+
+The next lesson covers analytics endpoints: [Statistics and Analytics API: Part 1 and 2](./m28-8).

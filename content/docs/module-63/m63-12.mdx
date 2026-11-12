@@ -1,0 +1,140 @@
+---
+title: "Maps in Go"
+description: "Lesson 63.12: Maps in Go."
+---
+
+## Map Basics [#basics]
+
+```go
+// Declaration
+m := map[string]int{"a": 1, "b": 2}
+
+// Make (initialized, not nil)
+m := make(map[string]int)
+m["a"] = 1
+
+// Nil map (read-only, panic on write)
+var m map[string]int
+// m["x"] = 1 // panic: assignment to nil map
+```
+
+* Map is a reference type — assignment copies reference.
+* Keys must be comparable (not slices, maps, functions).
+* Values can be any type.
+
+## Operations [#operations]
+
+```go
+m := map[string]int{"a": 1, "b": 2}
+
+// Insert / Update
+m["c"] = 3
+m["a"] = 10
+
+// Read
+v := m["a"]      // 10 (zero value if missing)
+v, ok := m["z"]  // 0, false
+
+// Delete
+delete(m, "b")
+
+// Length
+len(m) // 2
+
+// Iterate
+for k, v := range m {
+    fmt.Println(k, v)
+}
+
+// Clear (Go 1.21+)
+clear(m)
+```
+
+## Zero Value [#zero]
+
+```go
+var m map[string]int // nil
+m["x"] = 1 // PANIC!
+
+// Always initialize:
+m := make(map[string]int)
+```
+
+## Map as Set [#set]
+
+```go
+set := make(map[string]bool)
+set["a"] = true
+set["b"] = true
+
+if set["a"] { ... } // Check existence
+delete(set, "b")
+```
+
+## Key Types [#key-types]
+
+```go
+// Valid keys (comparable)
+map[int]string
+map[string]string
+map[struct{}]bool  // Empty struct as key
+map[interface{}]int // Any comparable
+
+// Invalid keys (not comparable)
+map[]int string      // Slice
+map[map]int string   // Map
+map[func()]string    // Function
+```
+
+## Map of Slices [#map-slices]
+
+```go
+m := map[string][]int{
+    "evens": {2, 4, 6},
+    "odds":  {1, 3, 5},
+}
+m["evens"] = append(m["evens"], 8)
+```
+
+## Concurrency [#concurrency]
+
+```go
+// NOT safe for concurrent access
+// Use sync.Map or mutex
+
+var mu sync.Mutex
+m := make(map[string]int)
+
+func set(k string, v int) {
+    mu.Lock()
+    m[k] = v
+    mu.Unlock()
+}
+```
+
+* Standard map is **not** goroutine-safe.
+* Use `sync.RWMutex` or `sync.Map` for concurrent access.
+
+## Common Patterns [#patterns]
+
+```go
+// Group by key
+func groupBy(items []Item, keyFunc func(Item) string) map[string][]Item {
+    groups := make(map[string][]Item)
+    for _, item := range items {
+        groups[keyFunc(item)] = append(groups[keyFunc(item)], item)
+    }
+    return groups
+}
+
+// Count frequencies
+func freq(words []string) map[string]int {
+    f := make(map[string]int)
+    for _, w := range words {
+        f[w]++
+    }
+    return f
+}
+```
+
+The next lesson covers structs: [Structs in Go](./m63-13).

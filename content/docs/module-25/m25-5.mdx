@@ -5,36 +5,96 @@ description: "Lesson 25.5: Advanced Search with OR and HAS Conditions."
 
 OR conditions accept a record when at least one alternative matches. A list-membership condition checks the contents of an array field; it is different from combining conditions on separate fields.
 
-Modified the previous code to search from content too and also added some conditions.
+## Searching Across Multiple Fields [#multi-field-search]
 
-Code:
+The search parameter now matches title, content, **and** tags — any of them containing the term:
+
+```ts title="./src/modules/post/post.service.ts"
+if (search) {
+  where.OR = [
+    { title: { contains: search, mode: "insensitive" } },
+    { content: { contains: search, mode: "insensitive" } },
+    { tags: { has: search, mode: "insensitive" } },
+  ];
+}
+```
+
+* `title` / `content` — `contains` with `insensitive` mode.
+* `tags` — **`has`** checks if the array contains the exact element. `mode: "insensitive"` makes the element comparison case-insensitive (PostgreSQL `ILIKE` on each element).
+
+`has` is for **array columns** (`tags String[]`). It is not the same as `contains` on a string column — `has` means "this element is in the array", `contains` means "this substring is in the string".
+
+## Filtering by Tags: `has` vs `hasEvery` [#tag-filters]
+
+Two distinct tag queries:
+
+| Query | Meaning | Prisma |
+| --- | --- | --- |
+| `?search=typescript` | "typescript" in title **OR** content **OR** tags | `tags: { has: "typescript" }` |
+| `?tags=typescript,prisma` | **Both** "typescript" **AND** "prisma" in tags | `tags: { hasEvery: ["typescript","prisma"] }` |
 
 ```ts
-const getAllPosts = async (payload: { search: string | undefined }) => {
-  const allPosts = await prisma.post.findMany({
-    where: {
-      OR: [
-        {
-          title: {
-            contains: payload.search as string,
-            mode: "insensitive",
-          },
-        },
-        {
-          content: {
-            contains: payload.search as string,
-            mode: "insensitive",
-          },
-        },
-        {
-          tags: {
-            has: payload.search as string,
-            mode: "insensitive",
-          },
-        },
-      ],
-    },
-  });
-  return allPosts;
-};
+// Search (OR across fields, includes tags)
+if (search) {
+  where.OR = [
+    { title: { contains: search, mode: "insensitive" } },
+    { content: { contains: search, mode: "insensitive" } },
+    { tags: { has: search, mode: "insensitive" } },
+  ];
+}
+
+// Explicit tag filter (AND across tags)
+if (tags.length > 0) {
+  where.tags = { hasEvery: tags };
+}
 ```
+
+`hasEvery` requires **every** element in the array to be present. Use `hasSome` if you want "match any of these tags" instead.
+
+## Combining Search and Tag Filters [#combining]
+
+Both can apply simultaneously:
+
+```bash
+# Posts containing "react" in title/content/tags AND also tagged "hooks" and "typescript"
+GET /api/posts?search=react&tags=hooks,typescript
+```
+
+The `where` object accumulates both conditions:
+
+```ts
+where.OR = [...]        // from search
+where.tags = { hasEvery: tags } // from explicit tags
+```
+
+Prisma combines them with `AND` — a post must satisfy the search OR-group **and** have all explicit tags.
+
+## Empty Array and Undefined [#empty-cases]
+
+| Parameter | Value in service | Condition added? |
+| --- | --- | --- |
+| `search` absent | `undefined` | No |
+| `search=""` | `undefined` (controller normalizes) | No |
+| `tags` absent | `[]` | No (`tags.length === 0`) |
+| `tags=typescript` | `["typescript"]` | Yes (`hasEvery`) |
+
+The controller normalizes `tags` to an array (split by comma); an absent or empty parameter becomes `[]`, so `tags.length > 0` correctly skips the filter.
+
+## Testing the Conditions [#testing]
+
+```bash title="terminal"
+# Search term in any field (including tags array)
+curl "http://localhost:3000/api/posts?search=prisma"
+
+# Explicit tag filter: must have BOTH tags
+curl "http://localhost:3000/api/posts?tags=typescript,prisma"
+
+# Combined: search in title/content/tags AND must have "tutorial" tag
+curl "http://localhost:3000/api/posts?search=hello&tags=tutorial"
+
+# Case insensitivity
+curl "http://localhost:3000/api/posts?search=TYPESCRIPT"
+curl "http://localhost:3000/api/posts?tags=TYPESCRIPT,PRISMA"
+```
+
+The next lesson covers filtering by a dedicated tags endpoint: [Filtering Posts by Tags](./m25-6).

@@ -1,77 +1,114 @@
 ---
-title: "If, Else, and Switch"
-description: "Lesson 64.3: If, Else, and Switch."
+title: "Return Values in Go"
+description: "Lesson 64.3: Return Values in Go."
 ---
 
-## `if` [#if]
-
-`if` condition:
+## Single Return [#single]
 
 ```go
-package main
-
-import "fmt"
-
-func isAduld(age int) bool {
-	if age >= 18 {
-		return true
-	}
-	return false
-}
-
-func main() {
-	age := 18
-	fmt.Print(isAduld(age))
+func add(a, b int) int {
+    return a + b
 }
 ```
 
-### Conditional Variable [#conditional-variable]
-
-You can store the returned value of a condition in a variable:
+## Multiple Returns [#multi]
 
 ```go
-isAdult := age >= 18
+func div(a, b float64) (float64, error) {
+    if b == 0 {
+        return 0, errors.New("division by zero")
+    }
+    return a / b, nil
+}
+
+result, err := div(10, 2)
 ```
 
-Code example:
+* Idiomatic: `(value, error)` or `(value, bool)`.
+
+## Named Return Values [#named]
 
 ```go
-package main
-
-import "fmt"
-
-func main() {
-	age := 18
-	isAdult := age >= 18
-
-	fmt.Print(isAdult)
+func div(a, b float64) (result float64, err error) {
+    if b == 0 {
+        err = errors.New("division by zero")
+        return
+    }
+    result = a / b
+    return
 }
 ```
 
-## `else` [#else]
+* Initialized to zero values.
+* `return` without values returns named values.
+* Use sparingly — can reduce clarity.
 
-Using `else` is very simple. If the function is returning something then it's not even required
-(this code does the exact same thing as the first code of this page because the function is returning a value)
+## Blank Identifier for Unused Returns [#blank]
 
 ```go
-package main
+// Ignore error (discouraged)
+result, _ := div(10, 2)
 
-import "fmt"
+// Ignore value
+_, err := div(10, 0)
+```
 
-func isAduld(age int) bool {
-	if age >= 18 {
-		return true
-	} else {
-		return false
-	}
-}
+* `_` discards value.
+* Use sparingly — handle errors properly.
 
-func main() {
-	age := 18
-	fmt.Print(isAduld(age))
+## Returning Pointers [#pointers]
+
+```go
+func newUser(name string) *User {
+    return &User{Name: name} // Safe: escapes to heap
 }
 ```
 
-## `else if` [#else-if]
+* Returning pointer to local variable is safe — Go escapes to heap.
 
-`else if` is the same thing as `if`, just used for multi conditioning.
+## Returning Multiple Values of Different Types [#diff-types]
+
+```go
+func parse(input string) (int, float64, string, error) {
+    // ...
+    return 42, 3.14, "hello", nil
+}
+```
+
+## Early Return Pattern [#early-return]
+
+```go
+func process(data []byte) (Result, error) {
+    if len(data) == 0 {
+        return Result{}, ErrEmpty
+    }
+    if !valid(data) {
+        return Result{}, ErrInvalid
+    }
+    // Happy path
+    return doProcess(data), nil
+}
+```
+
+* Check errors early, return immediately.
+* Reduces nesting.
+
+## `defer` with Returns [#defer]
+
+```go
+func readFile(path string) (string, error) {
+    f, err := os.Open(path)
+    if err != nil {
+        return "", err
+    }
+    defer f.Close() // Runs before return
+
+    b, err := io.ReadAll(f)
+    return string(b), err
+}
+```
+
+* `defer` runs after return values evaluated, before function exits.
+* Useful for cleanup (close, unlock, etc.).
+
+The next lesson covers control flow: [Control Flow in Go](./m64-4).

@@ -3,4 +3,84 @@ title: "Install Beekeeper Studio"
 description: "Lesson 17.3: Install Beekeeper Studio."
 ---
 
-Available as `beekeeper-studio` in the AUR.
+Beekeeper Studio is a cross-platform, open-source SQL editor with a clean UI. It supports PostgreSQL, MySQL, SQLite, SQL Server, and more.
+
+## Installation [#installation]
+
+| Platform | Command |
+| --- | --- |
+| **Arch (AUR)** | `yay -S beekeeper-studio` or `paru -S beekeeper-studio` |
+| **Ubuntu** | Download `.deb` from beekeeperstudio.io |
+| **macOS** | `brew --cask beekeeper-studio` |
+| **Windows** | Download `.exe` from beekeeperstudio.io |
+| **AppImage** (Linux) | Download from GitHub releases |
+
+```bash
+# Arch
+paru -S beekeeper-studio
+
+# macOS
+brew install --cask beekeeper-studio
+
+# Verify it launched
+beekeeper-studio --version
+```
+
+## First Connection [#first-connection]
+
+1. Launch Beekeeper Studio.
+2. Click **New Connection**.
+3. **Driver:** PostgreSQL.
+4. Fill in:
+   * **Name:** "Local Dev"
+   * **Host:** `localhost`
+   * **Port:** `5432`
+   * **Database:** `blog_db`
+   * **Username:** `blog_user`
+   * **Password:** your password
+   * **SSL:** `Prefer` (or `Require` for production)
+5. Click **Test** → **Connect**.
+
+## Key Features [#features]
+
+| Feature | Description |
+| --- | --- |
+| **Tabbed Query Editor** | Multiple queries, each in its own tab. |
+| **Smart Autocomplete** | Tables, columns, functions, keywords. |
+| **Data Viewer** | Spreadsheet-like grid; inline edit, filter, sort. |
+| **Export** | CSV, JSON, SQL (INSERT), Markdown, Excel. |
+| **SSH Tunneling** | Connect to remote DB via SSH without exposing port. |
+| **SSL Support** | Toggle SSL mode; manage certificates. |
+| **Dark/Light Theme** | System or manual toggle. |
+| **Keyboard Shortcuts** | Vim mode optional. |
+
+## SSH Tunnel Example [#ssh-tunnel]
+
+For a remote DB on `db.example.com` behind a bastion:
+
+1. **Connection** tab: Host `localhost`, Port `5432`.
+2. **SSH Tunnel** tab:
+   * Host: `bastion.example.com`
+   * Port: `22`
+   * User: `deploy`
+   * Private Key: select `.ssh/id_ed25519`
+3. Click **Test** → connects through bastion to remote DB.
+
+## When to Use Beekeeper vs pgAdmin [#when]
+
+| Aspect | Beekeeper Studio | pgAdmin |
+| --- | --- | --- |
+| **UI Feel** | Modern, native app | Web-based, heavier |
+| **Multi-DB Support** | PG, MySQL, SQLite, SQL Server, Redis | PG only |
+| **SSH Tunneling** | Built-in, easy | Possible, more config |
+| **Schema Visualization** | Basic | Advanced ERD tool |
+| **Server Monitoring** | Minimal | Full dashboard |
+| **License** | MIT (open source) | PostgreSQL License |
+
+## Recommendation [#recommendation]
+
+* **Daily development** — Beekeeper Studio (faster, cleaner).
+* **Schema design, ERD, server admin** — pgAdmin.
+* **Scripting, CI/CD** — `psql` (not a GUI).
+
+The next lesson covers numeric types: [Integer and Boolean Types](./m17-4).

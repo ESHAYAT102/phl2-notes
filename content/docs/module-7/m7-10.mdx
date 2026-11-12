@@ -1,6 +1,117 @@
 ---
-title: "Encapsulation, the fourth pillar of OOP"
-description: "Lesson 7.10: Encapsulation, the fourth pillar of OOP."
+title: "Encapsulation, the Fourth Pillar of OOP"
+description: "Lesson 7.10: Encapsulation, the Fourth Pillar of OOP."
 ---
 
-Encapsulation keeps an object's internal state behind a defined API. Access modifiers limit direct access, while methods and accessors control valid updates. An abstract class serves a different purpose: it defines a contract and shared implementation for subclasses.
+Encapsulation keeps an object's internal state behind a defined API. Access modifiers limit direct access, while methods and accessors control valid updates.
+
+## Access Modifiers [#modifiers]
+
+| Modifier | Class | Subclass | Outside |
+| --- | --- | --- | --- |
+| `public` | ✓ | ✓ | ✓ |
+| `protected` | ✓ | ✓ | ✗ |
+| `private` | ✓ | ✗ | ✗ |
+| `#private` (JS) | ✓ | ✗ | ✗ |
+
+```ts
+class BankAccount {
+  public readonly accountId: string;    // anywhere
+  protected ownerName: string;          // class + subclasses
+  private _balance: number = 0;         // class only
+  #pin: string;                         // truly private (JS)
+
+  constructor(id: string, owner: string, pin: string) {
+    this.accountId = id;
+    this.ownerName = owner;
+    this.#pin = pin;
+  }
+}
+```
+
+* Default is `public`.
+* `#private` (stage 3) — truly private at runtime (not just compile-time).
+
+## Encapsulation in Practice [#practice]
+
+```ts
+class BankAccount {
+  private _balance: number = 0;
+
+  get balance(): number {
+    return this._balance;
+  }
+
+  deposit(amount: number): void {
+    if (amount <= 0) throw new Error("Amount must be positive");
+    this._balance += amount;
+  }
+
+  withdraw(amount: number): void {
+    if (amount <= 0) throw new Error("Amount must be positive");
+    if (amount > this._balance) throw new Error("Insufficient funds");
+    this._balance -= amount;
+  }
+}
+
+const acc = new BankAccount();
+acc.deposit(100);
+acc.withdraw(30);
+// acc._balance = 1000; // Error: private
+```
+
+* Private state + public methods = controlled access.
+* Validation in methods, not scattered in callers.
+
+## `protected` for Subclass Access [#protected]
+
+```ts
+class Animal {
+  protected name: string;
+
+  constructor(name: string) {
+    this.name = name;
+  }
+}
+
+class Dog extends Animal {
+  bark() {
+    console.log(`${this.name} barks`); // OK: protected accessible in subclass
+  }
+}
+```
+
+* `protected` = accessible in class and subclasses, not outside.
+* Use when subclass needs to read/write parent's internal state.
+
+## Read-Only and Immutable State [#readonly]
+
+```ts
+class Config {
+  public readonly apiUrl: string;
+  public readonly timeout: number;
+
+  constructor(apiUrl: string, timeout: number = 5000) {
+    this.apiUrl = apiUrl;
+    this.timeout = timeout;
+  }
+}
+
+const cfg = new Config("https://api.ex.com");
+// cfg.apiUrl = "other"; // Error: readonly
+```
+
+* `readonly` — assignable only in constructor.
+* Compile-time only; use `Object.freeze()` for runtime immutability.
+
+## Encapsulation Summary [#summary]
+
+| Principle | Implementation |
+| --- | --- |
+| **Hide state** | `private` / `#private` fields |
+| **Control access** | Getters/setters with validation |
+| **Subclass access** | `protected` for inheritance |
+| **Immutability** | `readonly` + constructor-only init |
+| **Factory control** | `private` constructor + static factories |
+
+The next lesson summarizes the module: [Module Summary](./m7-11).

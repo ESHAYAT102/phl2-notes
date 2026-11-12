@@ -5,4 +5,118 @@ description: "Lesson 22.5: Writing Prisma Schema and Model Relations."
 
 Define models around the entities and relationships in the data model. Distinguish the relation field used by Prisma from the scalar field that stores a foreign-key value.
 
-Install the Prisma extension to get syntax highlighting, formatting, and intellisense in the .prisma files.
+## Model Definition [#model-definition]
+
+```prisma
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  name      String?
+  posts     Post[]
+  profile   Profile?
+}
+
+model Post {
+  id        Int      @id @default(autoincrement())
+  title     String
+  content   String?
+  author    User     @relation(fields: [authorId], references: [id])
+  authorId  Int
+}
+```
+
+## Relation Syntax [#relation-syntax]
+
+### One-to-Many [#one-to-many]
+
+```prisma
+model User {
+  posts Post[]  // relation field (virtual, no DB column)
+}
+
+model Post {
+  author   User  @relation(fields: [authorId], references: [id])
+  authorId Int    // scalar field (FK column in DB)
+}
+```
+
+* **Side with `@relation`** — defines the foreign key.
+* **Other side** — array of related models (no `@relation` needed if unambiguous).
+
+### One-to-One [#one-to-one]
+
+```prisma
+model User {
+  profile Profile?
+}
+
+model Profile {
+  id     Int  @id @default(autoincrement())
+  bio    String
+  user   User @relation(fields: [userId], references: [id])
+  userId Int  @unique  // FK + unique = one-to-one
+}
+```
+
+* `@unique` on FK makes it one-to-one.
+* `?` on one side = optional relation.
+
+### Many-to-Many [#many-to-many]
+
+```prisma
+model Post {
+  tags Tag[]
+}
+
+model Tag {
+  posts Post[]
+}
+```
+
+* Prisma creates an implicit junction table (`_PostToTag`).
+* Or explicit junction for payload:
+
+```prisma
+model Post {
+  tags PostTag[]
+}
+
+model Tag {
+  posts PostTag[]
+}
+
+model PostTag {
+  post   Post @relation(fields: [postId], references: [id])
+  postId Int
+  tag    Tag  @relation(fields: [tagId], references: [id])
+  tagId  Int
+
+  @@id([postId, tagId])  // composite PK
+}
+```
+
+## Scalar vs Relation Fields [#scalar-vs-relation]
+
+| Type | Example | DB Column |
+| --- | --- | --- |
+| **Scalar** | `email String` | Yes |
+| **Scalar (FK)** | `authorId Int` | Yes |
+| **Relation** | `author User @relation(...)` | No (virtual) |
+
+* Only scalar fields become database columns.
+* Relation fields are resolved at query time via joins.
+
+## Attributes Reference [#attributes]
+
+| Attribute | Purpose |
+| --- | --- |
+| `@id` | Primary key |
+| `@unique` | Unique constraint |
+| `@default(value)` | Default value |
+| `@updatedAt` | Auto-update timestamp |
+| `@relation(...)` | Define FK relation |
+| `@@index([...])` | Multi-column index |
+| `@@unique([...])` | Composite unique |
+| `@@id([...])` | Composite PK |
+
+The next lesson covers enums and advanced relations: [Prisma Model Relations and Enums](./m22-6).

@@ -3,8 +3,67 @@ title: "Install Go"
 description: "Lesson 63.2: Install Go."
 ---
 
-Linux - `pacman -S go`
+## Installation by Platform [#by-platform]
 
-MacOS - `brew install go`
+### Linux (Arch/Manjaro) [#arch]
+```bash
+sudo pacman -S go
+```
 
-Windows - from Go website
+### Linux (Ubuntu/Debian) [#ubuntu]
+```bash
+sudo apt update && sudo apt install golang-go
+# For newer versions, use the official tarball from go.dev
+```
+
+### macOS [#macos]
+```bash
+brew install go
+```
+
+### Windows [#windows]
+Download the installer from [go.dev/dl](https://go.dev/dl/) and run it.
+
+### Verify [#verify]
+```bash
+go version
+# go version go1.22.0 linux/amd64
+```
+
+## Environment Setup [#env-setup]
+
+### GOPATH (Legacy) [#gopath]
+Older Go versions required `GOPATH`. Modern Go (1.11+) uses **modules** by default.
+
+```bash
+# Optional: set GOPATH for legacy projects
+export GOPATH=$HOME/go
+export PATH=$PATH:$GOPATH/bin
+```
+
+### Module Mode (Default) [#modules]
+```bash
+# Initialize a new module
+mkdir myproject && cd myproject
+go mod init github.com/user/myproject
+```
+
+This creates `go.mod` — the module definition file.
+
+## Editor Setup [#editor]
+
+| Editor | Extension |
+| --- | --- |
+| VS Code | Go (by Google) |
+| GoLand | Built-in |
+| Vim/Neovim | vim-go, gopls |
+| Zed | Built-in |
+
+## Verify Installation [#verify]
+```bash
+go version
+go env
+# GOMODCACHE, GOPROXY, GOOS, GOARCH, etc.
+```
+
+The next lesson writes your first program: [Write "Hello World" in Go](./m63-3).

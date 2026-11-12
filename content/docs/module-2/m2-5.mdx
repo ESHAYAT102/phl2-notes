@@ -3,70 +3,117 @@ title: "From Simple Totals to Powerful Aggregation (Reduce)"
 description: "Lesson 2.5: From Simple Totals to Powerful Aggregation (Reduce)."
 ---
 
-# Array [#array]
+`reduce` combines array elements into a single result. It is the most general array method — `map`, `filter`, `find`, and others can all be written with `reduce` — but its flexibility means it's often overused. Use it when the output is **not** an array of the same shape.
 
-## `reduce` method [#reduce-method]
+## Signature [#signature]
 
-`reduce(callback, initialValue)` combines array elements into one result. The callback receives the accumulator and current element; its return value becomes the accumulator for the next iteration. The initial value determines the starting state and also lets an empty array return a defined result.
+```js
+array.reduce((accumulator, currentValue, index, array) => nextAccumulator, initialValue);
+```
 
-<CodeBlockTabs defaultValue="code">
-  <CodeBlockTabsList>
-    <CodeBlockTabsTrigger value="code">
-      code
-    </CodeBlockTabsTrigger>
+* **`accumulator`** — the running result; starts as `initialValue`, then becomes each callback's return value.
+* **`currentValue`** — the current element.
+* **`initialValue`** — **required** for empty arrays; without it, `reduce` throws on empty array and uses the first element as initial (which changes behavior for non-commutative operations).
 
-    <CodeBlockTabsTrigger value="result">
-      result
-    </CodeBlockTabsTrigger>
-  </CodeBlockTabsList>
+## Simple Aggregation: Sum [#sum]
 
-  <CodeBlockTab value="code">
-    ```js
-    const cartItems = [
-      { id: "p-002", name: "iPhone 15 Pro", price: 1000, quantity: 1 },
-      { id: "p-002", name: "iPhone Charger", price: 40, quantity: 1 },
-      { id: "p-002", name: "MagSafe Charger for iPhone", price: 50, quantity: 1 },
-      { id: "p-001", name: "iPhone 15 case", price: 80, quantity: 3 },
-      { id: "p-003", name: "14 inch M5 MacBook Pro", price: 2000, quantity: 1 },
-    ];
+```js
+const cartItems = [
+  { id: "p-002", name: "iPhone 15 Pro", price: 1000, quantity: 1 },
+  { id: "p-002", name: "iPhone Charger", price: 40, quantity: 1 },
+  { id: "p-002", name: "MagSafe Charger", price: 50, quantity: 1 },
+  { id: "p-001", name: "iPhone 15 case", price: 80, quantity: 3 },
+  { id: "p-003", name: "14 inch M5 MacBook Pro", price: 2000, quantity: 1 },
+];
 
-    const subtotal = cartItems.reduce((subtotal, product) => {
-      // [!code highlight]
-      return subtotal + product.price * product.quantity; // [!code highlight]
-    }, 0); // [!code highlight]
+const subtotal = cartItems.reduce((sum, item) => {
+  return sum + item.price * item.quantity;
+}, 0);
 
-    console.log(subtotal);
-    ```
+console.log(subtotal); // 3330
+```
 
-    ```js
-    const driver = [
-      { name: "Lewis Hamilton", score: 105 },
-      { name: "Michael Schumacher", score: 91 },
-      { name: "Max Verstappen", score: 68 },
-      { name: "Sebastian Vettel", score: 53 },
-      { name: "Alain Prost", score: 51 },
-    ];
+* `initialValue: 0` — ensures `0` for empty cart.
+* The callback is pure: `acc + item.price * item.quantity`.
 
-    const bestScorer = driver.reduce((bestDriver, driver) => {
-      // [!code highlight]
-      if (bestDriver.score > driver.score) {
-        // [!code highlight]
-        return bestDriver; // [!code highlight]
-      } // [!code highlight]
-      return driver; // [!code highlight]
-    }, driver[0]); // [!code highlight]
+## Finding an Extremum: Best Scorer [#extremum]
 
-    console.log(bestScorer);
-    ```
-  </CodeBlockTab>
+```js
+const drivers = [
+  { name: "Lewis Hamilton", score: 105 },
+  { name: "Michael Schumacher", score: 91 },
+  { name: "Max Verstappen", score: 68 },
+  { name: "Sebastian Vettel", score: 53 },
+  { name: "Alain Prost", score: 51 },
+];
 
-  <CodeBlockTab value="result">
-    ```bash
-    3330
-    ```
+const best = drivers.reduce((bestDriver, driver) => {
+  if (bestDriver.score > driver.score) return bestDriver;
+  return driver;
+}, drivers[0]); // safe because array is non-empty
 
-    ```bash
-    { name: "Lewis Hamilton", score: 105 }
-    ```
-  </CodeBlockTab>
-</CodeBlockTabs>
+console.log(best); // { name: "Lewis Hamilton", score: 105 }
+```
+
+* Initial value is `drivers[0]` — works because we know the array has at least one element.
+* For empty-safe code with a custom initial, use a sentinel: `reduce((best, d) => d.score > best.score ? d : best, { score: -Infinity })`.
+
+## Building Objects: Grouping / Indexing [#grouping]
+
+`reduce` excels at building lookup tables.
+
+### Count Occurrences
+
+```js
+const options = ["A", "C", "B", "A", "B", "B", "C", "A", "B", "D", "A", "C", "B", "A"];
+
+const counts = options.reduce((table, response) => {
+  table[response] = (table[response] ?? 0) + 1;
+  return table;
+}, {});
+
+console.log(counts); // { A: 5, C: 3, B: 5, D: 1 }
+```
+
+* `initialValue: {}` — empty object to accumulate.
+* `table[response] ?? 0` — handles first occurrence (defaults to 0).
+* Returns the same `table` each iteration (mutation is fine here; it's local).
+
+### Group by Property
+
+```js
+const posts = [
+  { id: 1, category: "tech" },
+  { id: 2, category: "life" },
+  { id: 3, category: "tech" },
+];
+
+const byCategory = posts.reduce((groups, post) => {
+  const cat = post.category;
+  (groups[cat] ??= []).push(post);
+  return groups;
+}, {});
+
+// { tech: [{id:1,...}, {id:3,...}], life: [{id:2,...}] }
+```
+
+* Nullish assignment `??=` creates the array on first use.
+
+## When NOT to Use `reduce` [#when-not]
+
+| Task | Better alternative |
+| --- | --- |
+| Transform each element → new array | `map` |
+| Keep some elements → new array | `filter` |
+| Find first match | `find` |
+| Check if any match | `some` |
+| Check if all match | `every` |
+| Flatten one level | `flat` |
+
+`reduce` obscures intent when a named method exists. Use it for **aggregation to a non-array** (number, object, single value).
+
+## Performance Note [#performance]
+
+`reduce` is a single pass — `O(n)` time, `O(1)` extra space (unless the accumulator grows, like an object). It avoids intermediate arrays from chaining `map`/`filter`. For hot paths on large arrays, a `for..of` loop with local variables is slightly faster (no callback overhead), but `reduce` is clean and idiomatic.
+
+The next lesson applies `reduce` to a scenario: [Scenario-Based Activity: Grouping Data](./m2-7).

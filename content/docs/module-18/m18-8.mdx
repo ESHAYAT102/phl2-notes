@@ -3,8 +3,131 @@ title: "NOT and Scalar Functions"
 description: "Lesson 18.8: NOT and Scalar Functions."
 ---
 
-NOT is like using `!` in an if function to flip the value.
+`NOT` negates a boolean expression. Scalar functions transform column values in the result or in predicates.
 
-UPPER makes a new column with the values of the selected column in all uppercase.
+## `NOT` [#not]
 
-CONCAT is used to join multiple values of multiple columns.
+```sql
+WHERE NOT is_active
+WHERE NOT (role = 'admin')
+WHERE email NOT LIKE '%@spam.com'
+WHERE age NOT BETWEEN 18 AND 65
+WHERE role NOT IN ('banned', 'deleted')
+```
+
+* `NOT` has higher precedence than `AND`/`OR` — binds to the immediate operand.
+* `NOT (A AND B)` = `(NOT A) OR (NOT B)` (De Morgan).
+* `NOT (A OR B)` = `(NOT A) AND (NOT B)`.
+
+### `NOT` with NULL [#not-null]
+
+| Expression | Result |
+| --- | --- |
+| `NOT true` | `false` |
+| `NOT false` | `true` |
+| `NOT NULL` | `NULL` |
+
+* `NOT NULL` is `NULL` — not `true`, not `false`.
+* Row filtered out in `WHERE` (only `true` passes).
+
+```sql
+WHERE NOT (email IS NULL)     -- same as: email IS NOT NULL
+WHERE NOT (email = 'test')    -- NULL if email is NULL
+```
+
+## Scalar Functions in SELECT [#scalar-select]
+
+Transform values in the output:
+
+```sql
+SELECT
+  UPPER(name) AS upper_name,
+  LOWER(email) AS lower_email,
+  CONCAT(first_name, ' ', last_name) AS full_name,
+  LENGTH(bio) AS bio_length,
+  NOW() AS query_time,
+  EXTRACT(YEAR FROM created_at) AS created_year
+FROM users;
+```
+
+### Common String Functions [#string-funcs]
+
+| Function | Example | Result |
+| --- | --- | --- |
+| `UPPER(str)` | `UPPER('Ada')` | `'ADA'` |
+| `LOWER(str)` | `LOWER('ADA')` | `'ada'` |
+| `INITCAP(str)` | `INITCAP('ada lovelace')` | `'Ada Lovelace'` |
+| `TRIM(str)` | `TRIM('  hi  ')` | `'hi'` |
+| `LTRIM(str)` / `RTRIM(str)` | `LTRIM('  hi')` | `'hi'` |
+| `CONCAT(str1, str2, ...)` | `CONCAT('a', 'b')` | `'ab'` |
+| `CONCAT_WS(sep, ...)` | `CONCAT_WS(', ', 'a', 'b')` | `'a, b'` |
+| `LENGTH(str)` / `CHAR_LENGTH(str)` | `LENGTH('hi')` | `2` |
+| `SUBSTRING(str FROM start [FOR len])` | `SUBSTRING('hello' FROM 2 FOR 3)` | `'ell'` |
+| `REPLACE(str, from, to)` | `REPLACE('hi', 'i', 'o')` | `'ho'` |
+| `SPLIT_PART(str, delim, n)` | `SPLIT_PART('a,b,c', ',', 2)` | `'b'` |
+| `REGEXP_REPLACE(str, pattern, repl)` | `REGEXP_REPLACE('a1b2', '\d', 'X')` | `'aXbX'` |
+
+### Common Date/Time Functions [#date-funcs]
+
+| Function | Example | Result |
+| --- | --- | --- |
+| `NOW()` | `NOW()` | Current `TIMESTAMPTZ` |
+| `CURRENT_DATE` | `CURRENT_DATE` | Today's date |
+| `CURRENT_TIMESTAMP` | `CURRENT_TIMESTAMP` | Same as `NOW()` |
+| `AGE(ts)` | `AGE(NOW(), '2000-01-01')` | `INTERVAL` |
+| `DATE_TRUNC('unit', ts)` | `DATE_TRUNC('day', NOW())` | Midnight today |
+| `EXTRACT(field FROM ts)` | `EXTRACT(YEAR FROM NOW())` | `2024` |
+| `ts AT TIME ZONE 'zone'` | `NOW() AT TIME ZONE 'UTC'` | `TIMESTAMP` in zone |
+
+### Common Math Functions [#math-funcs]
+
+| Function | Example |
+| --- | --- |
+| `ABS(n)` | Absolute value |
+| `ROUND(n [, d])` | Round to `d` decimals |
+| `CEIL(n)` / `FLOOR(n)` | Up / down |
+| `POWER(n, p)` | `n^p` |
+| `SQRT(n)` | Square root |
+| `RANDOM()` | `0.0 <= x < 1.0` |
+
+## Scalar Functions in WHERE [#scalar-where]
+
+```sql
+-- Case-insensitive search
+WHERE LOWER(email) = LOWER('ADA@EX.COM')
+-- Better: ILIKE
+WHERE email ILIKE 'ada@ex.com'
+
+-- Search by year
+WHERE EXTRACT(YEAR FROM created_at) = 2024
+
+-- Name length
+WHERE LENGTH(name) > 20
+
+-- Recent: last 7 days
+WHERE created_at >= NOW() - INTERVAL '7 days'
+```
+
+**Performance note:** Functions on columns prevent index use:
+```sql
+-- Can't use index on created_at
+WHERE EXTRACT(YEAR FROM created_at) = 2024
+
+-- Better: range query uses index
+WHERE created_at >= '2024-01-01' AND created_at < '2025-01-01'
+```
+
+## Coalesce and Nullif [#coalesce-nullif]
+
+```sql
+-- COALESCE: first non-NULL
+SELECT COALESCE(email, 'no-email@ex.com') FROM users;
+
+-- NULLIF: return NULL if equal
+SELECT NULLIF(email, '') FROM users;  -- empty string → NULL
+
+-- Combined: treat empty as NULL, then fallback
+SELECT COALESCE(NULLIF(email, ''), 'no-email@ex.com') FROM users;
+```
+
+The next lesson covers aggregate functions: [Aggregate Functions Explained](./m18-9).

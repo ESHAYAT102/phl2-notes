@@ -3,37 +3,43 @@ title: "API Routes and the Difference Between GET and POST"
 description: "Lesson 11.3: API Routes and the Difference Between GET and POST."
 ---
 
-Use the request method and path together to select an operation. A GET handler reads a resource; a POST handler processes a submitted representation to create a resource or perform an action.
+Use the request method and path together to select an operation. A `GET` handler reads a resource; a `POST` handler processes a submitted representation to create a resource or perform an action.
+
+## Method Semantics [#method-semantics]
+
+| Method | Purpose | Idempotent | Safe | Body? |
+| --- | --- | --- | --- | --- |
+| `GET` | Retrieve a resource | Yes | Yes | No |
+| `POST` | Create a resource or trigger action | No | No | Yes |
+| `PUT` | Replace a resource | Yes | No | Yes |
+| `PATCH` | Partially update a resource | No | No | Yes |
+| `DELETE` | Remove a resource | Yes | No | No |
+
+* **Safe** = does not modify server state (read-only).
+* **Idempotent** = repeating the request has the same effect as doing it once.
+
+## Raw Node HTTP Handler [#raw-handler]
 
 ```ts title="./src/server.ts"
-import http, { IncomingMessage, Server, ServerResponse } from "http";
+import http, { IncomingMessage, ServerResponse } from "http";
 import config from "./config";
 
-const server: Server = http.createServer(
-  (req: IncomingMessage, res: ServerResponse) => {
-    console.log("Server Running...");
-
-    if (req.url == "/" && req.method == "GET") {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(
-        JSON.stringify({
-          message: "Hello from NodeJS with TypeScript...",
-          path: req.url,
-        })
-      );
+const server = http.createServer(
+  async (req: IncomingMessage, res: ServerResponse) => {
+    // Route by method + path
+    if (req.url === "/" && req.method === "GET") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ message: "Hello from Node.js with TypeScript" }));
+      return;
     }
 
-    if (req.url == "/api" && req.method == "GET") {
-      res.writeHead(200, { "content-type": "application/json" });
-      res.end(
-        JSON.stringify({
-          message: "Health status - ok",
-          path: req.url,
-        })
-      );
+    if (req.url === "/api" && req.method === "GET") {
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ message: "Health status - ok" }));
+      return;
     }
 
-    if (req.url == "/api/users" && req.method == "POST") {
+    if (req.url === "/api/users" && req.method === "POST") {
       let body = "";
 
       req.on("data", (chunk) => {
@@ -41,23 +47,73 @@ const server: Server = http.createServer(
       });
 
       req.on("end", () => {
-        // [!code highlight]
         try {
-          // [!code highlight]
-          console.log(JSON.parse(body)); // [!code highlight]
-          res.end(body); // [!code highlight]
-        } catch (err: any) {
-          // [!code highlight]
-          console.log(err.message); // [!code highlight]
-        } // [!code highlight]
-      }); // [!code highlight]
+          const parsed = JSON.parse(body);
+          console.log("Received:", parsed);
+          res.writeHead(201, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(parsed));
+        } catch (err) {
+          res.writeHead(400, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ error: "Invalid JSON" }));
+        }
+      });
+      return;
     }
+
+    // Not found
+    res.writeHead(404, { "Content-Type": "application/json" });
+    res.end(JSON.stringify({ error: "Not found" }));
   }
 );
 
 server.listen(config.port, () => {
-  console.log(`Server Port: ${config.port}`);
+  console.log(`Server running on port ${config.port}`);
 });
 ```
 
-Created a POST method that takes an object and returns it.
+Key points:
+
+* **Body accumulation** — `data` events fire for each chunk; concatenate strings. For large bodies, stream to a parser.
+* **`end` event** — body complete; parse and respond.
+* **Error handling** — `JSON.parse` throws on invalid JSON; catch and return `400`.
+* **Status codes** — `201 Created` for successful creation, `400 Bad Request` for client errors.
+
+## GET vs POST in Practice [#get-vs-post]
+
+| Aspect | `GET /api/users` | `POST /api/users` |
+| --- | --- | --- |
+| **Intent** | List users | Create a user |
+| **Body** | None (ignored) | JSON with user data |
+| **Response** | `200` + array | `201` + created user |
+| **Caching** | Cacheable (with headers) | Never cached |
+| **Bookmarkable** | Yes (URL only) | No (requires body) |
+
+## Why Not Put Everything in GET [#why-not-get]
+
+```text
+GET /api/users?action=create&name=John&email=john@example.com
+```
+
+* Violates HTTP semantics — `GET` must be safe.
+* Exposes data in URLs (logs, history, referer headers).
+* Length limits on URLs (~2KB in some browsers/proxies).
+* Cannot send binary data or complex nested objects.
+
+## Testing with curl [#testing-curl]
+
+```bash
+# GET
+curl http://localhost:3000/api
+
+# POST
+curl -X POST http://localhost:3000/api/users \
+  -H "Content-Type: application/json" \
+  -d '{"name":"John","email":"john@example.com"}'
+
+# Invalid JSON → 400
+curl -X POST http://localhost:3000/api/users \
+  -H "Content-Type: application/json" \
+  -d 'not json'
+```
+
+The next lesson extracts routing into a reusable module: [Creating a Custom Router](../module-11/m11-4).

@@ -5,4 +5,117 @@ description: "Lesson 22.4: Your First Prisma Query and Migration."
 
 A migration records a schema change, while a Prisma Client query operates on data. Apply the intended schema changes and generate the client before relying on the model API in application code.
 
-`npx prisma generate` generates all the possible types for a prisma model.
+## The Workflow [#workflow]
+
+```
+Edit schema.prisma
+      │
+      ▼
+npx prisma generate   (regenerates TypeScript types)
+      │
+      ▼
+npx prisma migrate dev --name descriptive_name
+      │
+      ▼
+Use Prisma Client in code
+```
+
+## Step 1: Define a Model [#define-model]
+
+```prisma
+// prisma/schema.prisma
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  name      String?
+  createdAt DateTime @default(now())
+}
+```
+
+## Step 2: Generate Client [#generate]
+
+```bash
+npx prisma generate
+```
+
+Creates `node_modules/@prisma/client/index.d.ts` with:
+```ts
+type User = { id: number; email: string; name: string | null; createdAt: Date; }
+```
+
+## Step 3: Create Migration [#migration]
+
+```bash
+npx prisma migrate dev --name add_user_model
+```
+
+* Creates `prisma/migrations/<timestamp>_add_user_model/migration.sql`.
+* Applies SQL to database.
+* Runs `prisma generate` automatically.
+
+## Step 4: Query Data [#query]
+
+```ts
+import { PrismaClient } from '@prisma/client';
+const prisma = new PrismaClient();
+
+// Create
+const user = await prisma.user.create({
+  data: { email: 'ada@ex.com', name: 'Ada' },
+});
+
+// Read
+const allUsers = await prisma.user.findMany();
+const oneUser = await prisma.user.findUnique({ where: { email: 'ada@ex.com' } });
+
+// Update
+const updated = await prisma.user.update({
+  where: { id: user.id },
+  data: { name: 'Ada Lovelace' },
+});
+
+// Delete
+await prisma.user.delete({ where: { id: user.id } });
+```
+
+## Migration vs `db push` [#push]
+
+| Command | Use Case |
+| --- | --- |
+| `migrate dev` | **Development** — creates history, versioned, reviewable |
+| `db push` | **Prototyping** — no history, fast, not for production |
+
+* `db push` syncs schema directly — no migration file created.
+* Use `migrate dev` for anything you'll commit.
+
+## Seeding [#seeding]
+
+```json
+// package.json
+{
+  "prisma": { "seed": "tsx prisma/seed.ts" }
+}
+```
+
+```ts
+// prisma/seed.ts
+import { PrismaClient } from '@prisma/client';
+const prisma = new PrismaClient();
+
+async function main() {
+  await prisma.user.createMany({
+    data: [
+      { email: 'ada@ex.com', name: 'Ada' },
+      { email: 'alan@ex.com', name: 'Alan' },
+    ],
+  });
+}
+
+main().catch(console.error).finally(() => prisma.$disconnect());
+```
+
+```bash
+npx prisma db seed
+```
+
+The next lesson covers writing schema with relations: [Writing Prisma Schema and Model Relations](./m22-5).

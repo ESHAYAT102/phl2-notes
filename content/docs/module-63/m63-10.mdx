@@ -1,59 +1,131 @@
 ---
-title: "Multiple and Named Returns"
-description: "Lesson 63.10: Multiple and Named Returns."
+title: "Pointers in Go"
+description: "Lesson 63.10: Pointers in Go."
 ---
 
-Go functions can return more than one value. The most common pattern is a result
-plus an `error`.
+A pointer holds the **memory address** of a value. Go has pointers but no pointer arithmetic (unlike C).
+
+## Basics [#basics]
 
 ```go
-package main
+var x int = 42
+var p *int = &x  // p points to x
 
-import "fmt"
+fmt.Println(x)   // 42
+fmt.Println(p)   // 0xc0000120a8 (address)
+fmt.Println(*p)  // 42 (dereference)
+```
 
-func coffee(kind string, price int) (string, int) {
-	return fmt.Sprintf("%s coffee", kind), price
+* `&x` — address of `x` (pointer to `x`).
+* `*p` — value at address `p` (dereference).
+* `*int` — type: pointer to int.
+
+## Pointer vs Value [#pointer-vs-value]
+
+```go
+func zeroVal(x int) {
+    x = 0 // Modifies copy
+}
+
+func zeroPtr(x *int) {
+    *x = 0 // Modifies original
 }
 
 func main() {
-	drink, price := coffee("Americano", 250)
-	fmt.Printf("%s costs %d taka\n", drink, price)
+    x := 5
+    zeroVal(x)
+    fmt.Println(x) // 5 (unchanged)
+
+    zeroPtr(&x)
+    fmt.Println(x) // 0 (changed)
 }
 ```
 
-Use `_` to ignore a value intentionally:
+## Pointer to Struct [#struct-pointer]
 
 ```go
-drink, _ := coffee("Americano", 250)
+type User struct {
+    Name string
+    Age  int
+}
+
+func birthday(u *User) {
+    u.Age++ // (*u).Age++ — Go auto-dereferences
+}
+
+u := User{Name: "Ada", Age: 35}
+birthday(&u)
+fmt.Println(u.Age) // 36
 ```
 
-## Named Results [#named-results]
+* `u.Age` auto-dereferences — equivalent to `(*u).Age`.
 
-Names in the result list create variables initialized to their zero values:
+## `new` vs `&` [#new-vs-ampersand]
 
 ```go
-package main
+// Using & (preferred)
+p := &User{Name: "Ada"}
 
-import "fmt"
+// Using new (returns *T, zero-valued)
+p := new(User)
+p.Name = "Ada"
+```
 
-func coffee(kind string) (drink string, price int) {
-	drink = fmt.Sprintf("%s coffee", kind)
-	price = 250
-	return
+* `&T{}` — creates value, returns pointer.
+* `new(T)` — allocates zeroed value, returns pointer.
+
+## Nil Pointers [#nil]
+
+```go
+var p *int
+fmt.Println(p) // nil
+
+// Dereferencing nil panics
+// *p = 5 // panic: nil pointer dereference
+
+// Check before dereferencing
+if p != nil {
+    *p = 42
+}
+```
+
+## When to Use Pointers [#when]
+
+| Use Pointers | Use Values |
+| --- | --- |
+| Mutate original | Small, immutable data |
+| Avoid copying large structs | Simple types (int, string) |
+| Need `nil` to represent "none" | Data that should be immutable |
+| Interface methods with pointer receiver | Concurrency (avoid sharing) |
+
+## Pointer to Pointer [#double-pointer]
+
+```go
+func modify(ptr **int) {
+    *ptr = new(int)
+    **ptr = 42
 }
 
 func main() {
-	drink, price := coffee("Americano")
-	fmt.Printf("%s costs %d taka\n", drink, price)
+    var p *int
+    modify(&p)
+    fmt.Println(**p) // 42
 }
 ```
 
-Named results can clarify short functions or documentation, but bare `return`
-statements become difficult to follow in long functions. Prefer explicit returns
-when they make the control flow clearer.
+* Rarely needed; used for output parameters that change the pointer itself.
 
-## Related Concepts [#related-concepts]
+## Pointer Arithmetic (Not Supported) [#no-arithmetic]
 
-* [Basics of Functions](./m63-8)
-* [Functions with Return Values](./m63-9)
-* [Defer with Named Return Values](../module-68/m68-6)
+```go
+// Go does NOT support:
+p := &x
+p++        // Error
+p + 1      // Error
+p[0]       // Error (use slice instead)
+```
+
+* Safety feature — prevents buffer overflows, use-after-free.
+* Use slices/arrays with indexing instead.
+
+The next lesson covers arrays and slices: [Arrays and Slices in Go](./m63-11).

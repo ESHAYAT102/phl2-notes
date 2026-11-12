@@ -5,24 +5,121 @@ description: "Lesson 20.5: Functions Explained."
 
 A database function packages an operation behind a name and parameter list. Follow the example from its inputs through the SQL operation to its return value.
 
-```sql
-create function user_count()
-returns int
-language sql
-as
-$$
-    select count(*) from users
-$$
-select user_count()
-```
+## SQL Functions vs Procedures [#functions-vs-procedures]
+
+| Aspect | Function | Procedure |
+| --- | --- | --- |
+| **Returns** | Value (scalar, set, table) | Nothing (`void`) |
+| **Called by** | `SELECT func(...)` | `CALL proc(...)` |
+| **Use in query** | Yes (`SELECT`, `WHERE`) | No |
+| **Transaction control** | No | Yes (`COMMIT`/`ROLLBACK`) |
+
+## Creating a Function [#creating]
 
 ```sql
-create function delete_user(u_id int)
-returns viod
-language sql
-as
-$$
-    delete from users where id = u_id
-$$
-select delete_user(1)
+CREATE FUNCTION user_count()
+RETURNS INT
+LANGUAGE SQL
+AS $$
+  SELECT COUNT(*) FROM users;
+$$;
 ```
+
+* `RETURNS` — return type (`INT`, `SETOF users`, `TABLE(...)`).
+* `LANGUAGE` — `SQL`, `PLPGSQL`, `PLPYTHON`, etc.
+* Body wrapped in `$$ ... $$` (dollar quoting).
+
+## Calling a Function [#calling]
+
+```sql
+SELECT user_count();  -- returns single integer
+```
+
+## Function with Parameters [#parameters]
+
+```sql
+CREATE FUNCTION get_user_by_email(p_email VARCHAR)
+RETURNS SETOF users
+LANGUAGE SQL
+AS $$
+  SELECT * FROM users WHERE email = p_email;
+$$;
+
+-- Usage
+SELECT * FROM get_user_by_email('ada@ex.com');
+```
+
+* `SETOF` — returns multiple rows of the table type.
+* Parameter names prefixed with `p_` by convention.
+
+## Function with Logic (PL/pgSQL) [#plpgsql]
+
+```sql
+CREATE FUNCTION delete_user(p_id INT)
+RETURNS VOID
+LANGUAGE PLPGSQL
+AS $$
+BEGIN
+  DELETE FROM users WHERE id = p_id;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'User % not found', p_id;
+  END IF;
+END;
+$$;
+```
+
+* `LANGUAGE PLPGSQL` — procedural language.
+* `BEGIN ... END` — block.
+* `RAISE EXCEPTION` — error with message.
+* `FOUND` — special variable set by DML.
+
+## Calling a VOID Function [#void-call]
+
+```sql
+SELECT delete_user(1);  -- returns NULL, but executes DELETE
+-- or
+CALL delete_user(1);    -- preferred for VOID functions
+```
+
+## Function Returning Table [#table-function]
+
+```sql
+CREATE FUNCTION users_by_role(p_role VARCHAR)
+RETURNS TABLE (id INT, name VARCHAR, email VARCHAR)
+LANGUAGE SQL
+AS $$
+  SELECT id, name, email FROM users WHERE role = p_role;
+$$;
+
+-- Usage like a table
+SELECT * FROM users_by_role('admin');
+```
+
+* `RETURNS TABLE (...)` — defines output columns explicitly.
+* Can be used in `FROM` clause like a table.
+
+## Dropping Functions [#dropping]
+
+```sql
+DROP FUNCTION user_count();
+DROP FUNCTION get_user_by_email(VARCHAR);
+-- Must match parameter signature for overloaded functions
+```
+
+## Security: `SECURITY DEFINER` [#security]
+
+```sql
+CREATE FUNCTION get_secret_count()
+RETURNS INT
+LANGUAGE SQL
+SECURITY DEFINER  -- runs with owner's privileges
+AS $$
+  SELECT COUNT(*) FROM secrets;
+$$;
+```
+
+* `SECURITY DEFINER` — runs with function owner's privileges (like setuid).
+* `SECURITY INVOKER` (default) — runs with caller's privileges.
+* Use carefully — can bypass row-level security.
+
+The next lesson covers procedures: [Procedure Example 1 and 2](./m20-6).

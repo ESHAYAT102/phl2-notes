@@ -3,11 +3,132 @@ title: "Prisma Learning Plan and Setting Up Prisma and DB Connection"
 description: "Lesson 22.2: Prisma Learning Plan and Setting Up Prisma and DB Connection."
 ---
 
-* RTFD
-* Prisma Basics
-* Prisma setup + DB connection (PostgreSQL)
-* Basic Prisma Query
-* Prisma + Node + Express (Small Project)
-  * ERD
-  * Requirement Analysis
-  * Project Implementation
+This lesson covers the end-to-end setup: installing Prisma, connecting to PostgreSQL, and running the first migration.
+
+## Learning Path [#learning-path]
+
+1. **Prisma Basics** — schema, client, migrate commands.
+2. **Project Setup** — init, schema, env, connection.
+3. **Modeling** — relations, enums, indexes.
+4. **Queries** — CRUD, relations, transactions.
+4. **Advanced** — middleware, extensions, raw SQL.
+
+## Installation [#installation]
+
+```bash
+# New project
+mkdir my-app && cd my-app
+npm init -y
+npm install prisma --save-dev
+npm install @prisma/client
+
+# Or with bun
+bun add -d prisma
+bun add @prisma/client
+```
+
+## Initialize Prisma [#init]
+
+```bash
+npx prisma init
+# or
+bunx prisma init
+```
+
+Creates:
+```
+prisma/
+└── schema.prisma   # your data model
+.env                # DATABASE_URL
+```
+
+## Configure Connection [#connection]
+
+```prisma
+// schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+```
+
+```bash
+# .env
+DATABASE_URL="postgresql://user:pass@localhost:5432/mydb?schema=public"
+```
+
+* `provider` — database type (see Lesson 22.1).
+* `url` — connection string from `.env`.
+
+## Generate Client [#generate]
+
+```bash
+npx prisma generate
+# or bunx prisma generate
+```
+
+* Reads `schema.prisma`.
+* Generates `@prisma/client` in `node_modules`.
+* Run after **every schema change**.
+
+## First Migration [#first-migration]
+
+```bash
+npx prisma migrate dev --name init
+```
+
+* Creates `prisma/migrations/<timestamp>_init/migration.sql`.
+* Applies it to the database.
+* Prompts for migration name (`init` = initial schema).
+* Runs `prisma generate` automatically.
+
+## Workflow Summary [#workflow]
+
+```bash
+# 1. Edit schema.prisma
+# 2. Generate client (types)
+npx prisma generate
+
+# 3. Create & apply migration
+npx prisma migrate dev --name descriptive_name
+
+# 4. Repeat
+```
+
+## Common Commands [#commands]
+
+| Command | Purpose |
+| --- | --- |
+| `prisma generate` | Regenerate client from schema |
+| `prisma migrate dev` | Create & apply migration (dev) |
+| `prisma migrate deploy` | Apply pending migrations (prod) |
+| `prisma migrate status` | Show migration status |
+| `prisma db push` | Push schema without migration (dev only) |
+| `prisma studio` | Open visual DB browser |
+| `prisma validate` | Check schema syntax |
+
+## Prisma with Express/TypeScript [#express]
+
+```ts
+// src/lib/prisma.ts
+import { PrismaClient } from '@prisma/client';
+
+const globalForPrisma = globalThis as unknown as { prisma: PrismaClient };
+
+export const prisma =
+  globalForPrisma.prisma ??
+  new PrismaClient({
+    log: process.env.NODE_ENV === 'development' ? ['query', 'error', 'warn'] : ['error'],
+  });
+
+if (process.env.NODE_ENV !== 'production') globalForPrisma.prisma = prisma;
+```
+
+* `globalThis` pattern prevents multiple clients in dev (hot reload).
+* `log` option shows SQL in development.
+
+The next lesson covers queries and migrations: [Your First Prisma Query and Migration](./m22-4).
