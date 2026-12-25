@@ -8,7 +8,7 @@ Compared with https://notes.eshayat.com on 2026-11-09.
 - Preserved the original Inter font, theme colours, homepage, card styling, search treatment and compact code-tab labels.
 - Browser comparisons cover home, docs, dark mode, an image lesson, code tabs and mobile screens.
 - Local browser interaction checks passed: search returned results and navigated to a lesson; code tabs switched; mobile menu opened and navigated to a lesson. No page errors were observed in those checks.
-- `/docs/module-8` (Assignment 1) and `/docs/module-14/m14` have no source in this repository and return 404 on the live site, so they were removed from the manifest. The build now fails if a manifest route has no page.
+- Restored `/docs/module-8` (Assignment 1) and `/docs/module-14/m14` (Assignment 2) from the repository's earlier history (commits `8cf5dba` and `91dd796`, reachable from pull request 2). Personal scores and a dead repository link were left out. The build now fails if a manifest route has no page.
 - Removed the project promotion widget as requested.
 
 Screenshots and measured results: /home/esh/Documents/recovered/notes-visual-verification/.

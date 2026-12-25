@@ -435,6 +435,11 @@
     "originalFile": "content/pages/module-7/m7-11/index.mdx"
   },
   {
+    "route": "/docs/module-8",
+    "file": "content/docs/module-8/index.mdx",
+    "originalFile": "content/pages/module-8/index.mdx"
+  },
+  {
     "route": "/docs/module-9/m9",
     "file": "content/docs/module-9/m9.mdx",
     "originalFile": "content/pages/module-9/m9/index.mdx"
@@ -703,6 +708,11 @@
     "route": "/docs/module-13/m13-13",
     "file": "content/docs/module-13/m13-13.mdx",
     "originalFile": "content/pages/module-13/m13-13/index.mdx"
+  },
+  {
+    "route": "/docs/module-14/m14",
+    "file": "content/docs/module-14/m14.mdx",
+    "originalFile": "content/pages/module-14/m14/index.mdx"
   },
   {
     "route": "/docs/module-15/m15-0",
