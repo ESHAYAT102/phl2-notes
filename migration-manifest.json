@@ -436,7 +436,7 @@
   },
   {
     "route": "/docs/module-8",
-    "file": "content/docs/module-8.mdx",
+    "file": "content/docs/module-8/index.mdx",
     "originalFile": "content/pages/module-8/index.mdx"
   },
   {
@@ -1843,11 +1843,5 @@
     "route": "/docs/module-74/m74",
     "file": "content/docs/module-74/m74.mdx",
     "originalFile": "content/pages/module-74/m74/index.mdx"
-  },
-  {
-    "route": "/docs/module-8",
-    "file": "content/docs/module-8.mdx",
-    "originalFile": "https://notes.eshayat.com/docs/module-8",
-    "recovery": "Markdown transcribed from live rendered page; HTML response preserved in notes-visual-verification/module8-responses.json"
   }
 ]
